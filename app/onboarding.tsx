@@ -1,0 +1,164 @@
+import { Ionicons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
+import React from 'react'
+import { Image, Pressable, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+
+// Mirrors colors['text-cta'] in tailwind.config.js — Ionicons color prop
+// can't read Tailwind className, so this stays a plain constant.
+const CTA_WHITE = '#FFFFFF'
+
+const COPY = {
+  heading: 'Beyond the\nsurface.',
+  subtitle:
+    'Discover the deep nutritional profile of your daily wellness habits.',
+  disclaimer: "By continuing, you agree to Varna's Terms of Service."
+}
+
+type FeatureTagProps = {
+  label: string
+  icon?: string
+  strong?: boolean
+  positionClassName: string
+  rotateDeg: string
+}
+
+const FeatureTag = ({
+  label,
+  icon,
+  strong,
+  positionClassName,
+  rotateDeg
+}: FeatureTagProps) => (
+  <View
+    className={`absolute flex-row items-center gap-sm rounded-full border-[4px] border-dashed border-border-tag px-[22px] py-[14px] shadow-soft ${
+      strong ? 'bg-tag-glass-strong' : 'bg-tag-glass'
+    } ${positionClassName}`}
+    style={{ transform: [{ rotate: rotateDeg }] }}
+  >
+    {icon && <Text className='text-[16px] leading-none'>{icon}</Text>}
+    <Text className='font-heading text-tag text-text-primary' numberOfLines={1}>
+      {label}
+    </Text>
+  </View>
+)
+
+const FEATURE_TAGS: FeatureTagProps[] = [
+  {
+    label: 'Mole Tracker',
+    positionClassName: 'top-[8%] left-[8%]',
+    rotateDeg: '-6deg'
+  },
+  {
+    label: 'Lesion Color',
+    icon: '🔍',
+    positionClassName: 'top-[18%] right-0',
+    rotateDeg: '4deg'
+  },
+  {
+    label: 'History Log',
+    strong: true,
+    positionClassName: 'top-[44%] self-center',
+    rotateDeg: '-2deg'
+  },
+  {
+    label: 'Quick AI Scan',
+    positionClassName: 'bottom-[8%] left-0',
+    rotateDeg: '3deg'
+  },
+  {
+    label: 'Derm Finder',
+    positionClassName: 'bottom-0 right-[4%]',
+    rotateDeg: '-4deg'
+  }
+]
+
+type OnboardingProps = {
+  onGetStarted?: () => void
+  onExistingAccount?: () => void
+}
+
+const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
+  const handleGetStarted = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    onGetStarted?.()
+  }
+
+  const handleExistingAccount = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    onExistingAccount?.()
+  }
+
+  return (
+    <SafeAreaView
+      style={{ flex: 1 }}
+      edges={['top', 'bottom']}
+      className='flex-1 bg-bg-primary'
+    >
+      <View className='w-full max-w-[448px] flex-1 self-center px-xl'>
+        {/* Logo */}
+        <View className='items-center pt-2xl'>
+          <Image
+            source={require('../assets/logo/Icon.png')}
+            style={{ width: 30, height: 30 }}
+            resizeMode='contain'
+          />
+        </View>
+
+        {/* Heading */}
+        <Text className='font-heading text-hero text-text-primary text-center pt-lg'>
+          {COPY.heading}
+        </Text>
+
+        {/* Subtitle */}
+        <Text className='font-body text-body text-text-secondary text-center pt-md'>
+          {COPY.subtitle}
+        </Text>
+
+        {/* Feature Tags */}
+        <View className='relative w-full h-[230px] my-2xl'>
+          {/* Glow behind cluster */}
+          <View className='absolute left-1/2 top-1/2 h-[90%] w-[75%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-glow-tag' />
+
+          {FEATURE_TAGS.map(tag => (
+            <FeatureTag key={tag.label} {...tag} />
+          ))}
+        </View>
+
+        {/* Bottom Actions */}
+        <View className='mt-auto gap-md pb-lg'>
+          <Pressable
+            accessibilityRole='button'
+            accessibilityLabel='Get started'
+            testID='onboarding-get-started-button'
+            onPress={handleGetStarted}
+            className='flex-row items-center justify-center gap-[12px] rounded-full bg-cta-bg px-xl py-md shadow-deep active:opacity-80'
+          >
+            <Text className='font-heading text-cta-label text-text-cta'>
+              Get Started
+            </Text>
+            <Ionicons name='arrow-forward' size={16} color={CTA_WHITE} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole='button'
+            accessibilityLabel='I already have an account'
+            testID='onboarding-existing-account-button'
+            onPress={handleExistingAccount}
+            className='items-center active:opacity-70'
+          >
+            <Text className='font-body-semibold text-link text-text-link'>
+              I already have an account
+            </Text>
+          </Pressable>
+
+          <Text className='font-body text-disclaimer text-text-disclaimer text-center'>
+            {COPY.disclaimer}
+          </Text>
+        </View>
+      </View>
+    </SafeAreaView>
+  )
+}
+
+export default Onboarding
