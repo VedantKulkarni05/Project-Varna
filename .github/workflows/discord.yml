@@ -1,0 +1,64 @@
+name: Discord Notification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+jobs:
+  notify-push:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send push notification to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          curl -sf -H "Content-Type: application/json" \
+            -X POST \
+            -d @- \
+            "$DISCORD_WEBHOOK" <<EOF
+          {
+            "embeds": [{
+              "title": "New push to ${{ github.repository }}",
+              "description": "${{ github.event.head_commit.message }}",
+              "url": "${{ github.event.head_commit.url }}",
+              "color": 3447003,
+              "author": {
+                "name": "${{ github.actor }}",
+                "icon_url": "${{ github.event.sender.avatar_url }}"
+              },
+              "fields": [
+                { "name": "Branch", "value": "${{ github.ref_name }}", "inline": true },
+                { "name": "Commit", "value": "\`${{ github.sha }}\`", "inline": true }
+              ]
+            }]
+          }
+          EOF
+
+  notify-pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send PR notification to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          curl -sf -H "Content-Type: application/json" \
+            -X POST \
+            -d @- \
+            "$DISCORD_WEBHOOK" <<EOF
+          {
+            "embeds": [{
+              "title": "PR #${{ github.event.pull_request.number }}: ${{ github.event.pull_request.title }}",
+              "description": "Opened by ${{ github.actor }}",
+              "url": "${{ github.event.pull_request.html_url }}",
+              "color": 15844367,
+              "fields": [
+                { "name": "Base", "value": "${{ github.event.pull_request.base.ref }}", "inline": true },
+                { "name": "Head", "value": "${{ github.event.pull_request.head.ref }}", "inline": true }
+              ]
+            }]
+          }
+          EOF
