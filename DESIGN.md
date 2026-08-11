@@ -132,53 +132,71 @@ This file is the working design reference for Project Varna. It starts with the 
 - Small, low-contrast legal text at the bottom.
 - Used for terms-of-service acknowledgement.
 
-### Bottom Tab Navigation
+### Bottom Tab Navigation (Figma Node: 6:118)
 
+- **Figma Selection Link**: `https://www.figma.com/design/Wu18Ep3JemzWVhR9hNR2fQ/Project-Verna?node-id=6-118&t=59WpOcsWDmYDRIva-4`
 - Reusable five-tab bottom navigation bar with icon + label pairs.
-- Container: pill-shaped dark surface with `#1B1B1B` background, fully rounded corners, and a soft drop shadow.
-- Padding: approximately `37px` horizontal and `16px` vertical.
-- Overall shape is compact and centered, with a fixed-width feel rather than stretching edge-to-edge.
-- Safe-area handling is not shown explicitly in the Figma frame, so the React Native implementation should still respect bottom inset padding when mounted above device gestures.
+- **Container**: Floating pill-shaped dark surface with `#1B1B1B` background, fully rounded corners (`borderRadius: 9999`), and a soft elevation shadow (`shadowColor: '#000'`, `shadowOpacity: 0.25`, `shadowRadius: 10`).
+- **Padding & Dimensions**: Approximately `37px` horizontal (`px-9`) and `16px` vertical (`py-4`).
+- **Positioning**: Floating pill centered horizontally above screen bottom, with margin for safe area (`bottom: 24px` or `useSafeAreaInsets()`). Fixed/compact width feel rather than edge-to-edge full width.
 
-#### Tab Items
+#### Tab Items & Order
 
-- There are 5 tabs: Home, Scan, History, Learn, Profile.
-- Each item is vertically stacked with icon above label.
-- Labels use `Plus Jakarta Sans`, `10px`, bold, with `14px` line height and `0.8px` tracking.
-- Icon sizing varies by tab artwork, approximately `16px` to `26px` wide and `18px` to `26px` tall depending on the icon.
-- The design uses evenly spaced items with about `26.8px` gap between tab groups.
+1. **Home** (`index` / `home`) - Icon: Home (`home` / `home-outline`)
+2. **Scan** (`scan`) - Icon: Camera Scan (`scan` / `scan-outline`)
+3. **History** (`history`) - Icon: Clock Log (`time` / `time-outline`)
+4. **Learn** (`learn`) - Icon: Knowledge Book (`book` / `book-outline`)
+5. **Profile** (`profile`) - Icon: User Profile (`person-circle` / `person-circle-outline`)
 
-#### States
+#### Typography & Color System
 
-- Active tab: Home.
-- Active icon and label use `#49CBEB`.
-- Inactive labels use `rgba(255, 255, 255, 0.6)`.
-- Inactive icons are muted to match the label tone and appear as light gray/white line artwork.
-- No underline, dot, or background pill is shown for the active tab; the state is communicated through color only.
+- **Font Family**: `Plus Jakarta Sans` (`PlusJakartaSans_600SemiBold` / `PlusJakartaSans_700Bold`)
+- **Type Scale**: `10px` size, `14px` line height, `0.8px` letter spacing (uppercase/bold feel).
+- **Active State (`#49CBEB`)**:
+  - Active Tab Icon: `#49CBEB` (Teal Cyan)
+  - Active Tab Label: `#49CBEB` (Teal Cyan)
+- **Inactive State (`rgba(255, 255, 255, 0.6)`)**:
+  - Inactive Tab Icon: `rgba(255, 255, 255, 0.6)` (60% White)
+  - Inactive Tab Label: `rgba(255, 255, 255, 0.6)` (60% White)
+- **Interaction**: Haptic feedback on selection via `Haptics.selectionAsync()` on `tabPress`.
 
-#### Implementation Notes
+#### Implementation Reference for Expo Router (`(tabs)/_layout.tsx`)
 
-- Best modeled as a fixed five-item bottom tab navigator in React Navigation rather than a dynamic list.
-- The component is icon-plus-label, not icon-only.
-- Because the labels are small and tightly tracked, the layout should preserve the original vertical stacking and avoid wrapping.
-- The tab bar should stay compact and centered with pill styling instead of a full-width edge-to-edge bar.
-- If the app uses safe-area insets, add bottom padding in addition to the visual `16px` vertical padding so the bar clears the home indicator.
+To properly match Figma node `6:118` in code:
+```tsx
+<Tabs
+  screenOptions={{
+    headerShown: false,
+    tabBarActiveTintColor: '#49CBEB',
+    tabBarInactiveTintColor: 'rgba(255, 255, 255, 0.6)',
+    tabBarStyle: {
+      backgroundColor: '#1B1B1B',
+      borderTopWidth: 0,
+      elevation: 8,
+      height: 64,
+      borderRadius: 32,
+      marginHorizontal: 16,
+      marginBottom: 20,
+      position: 'absolute',
+    },
+    tabBarLabelStyle: {
+      fontSize: 10,
+      fontFamily: 'PlusJakartaSans_600SemiBold',
+      marginBottom: 4,
+    },
+  }}
+  screenListeners={{
+    tabPress: () => {
+      Haptics.selectionAsync();
+    },
+  }}
+>
+```
 
-## Screens
+## Figma Reference & Selection Links
 
-### Onboarding
-
-- Mobile-first onboarding screen with a centered hero treatment.
-- Structure: top logo, bold headline, short explanatory subtitle, floating feature tag cluster, primary CTA, secondary account link, and footer disclaimer.
-- Visual language: clean white canvas, serif display typography, glassmorphism feature chips, and a dark pill CTA.
-- Key reusable pieces: logo mark, serif headline block, dashed glass pill tags, primary button, secondary link, and disclaimer text.
-
-### Bottom Tab Navigation
-
-- Fixed five-item bottom navigation bar with icon and label pairs.
-- Uses a dark pill container, teal active state, and muted inactive states.
-- Suitable for React Navigation's bottom tabs with custom tabBar rendering.
-- The layout is compact and centered, making it a reusable persistent navigation component rather than a page-specific element.
+- **Main Design Canvas**: `https://www.figma.com/design/Wu18Ep3JemzWVhR9hNR2fQ/Project-Verna`
+- **Bottom Tab Navigation Node**: `https://www.figma.com/design/Wu18Ep3JemzWVhR9hNR2fQ/Project-Verna?node-id=6-118&t=59WpOcsWDmYDRIva-4`
 
 ## Icons
 
@@ -195,3 +213,19 @@ This file is the working design reference for Project Varna. It starts with the 
 - CTA arrow: about `16px`
 - Lightbulb glyph: text-sized, visually aligned with the `20px` tag typography
 - Bottom tab icons: approximately `16px` to `26px` wide and `18px` to `26px` tall depending on the artwork
+
+## Screens
+
+### Onboarding
+
+- Mobile-first onboarding screen with a centered hero treatment.
+- Structure: top logo, bold headline, short explanatory subtitle, floating feature tag cluster, primary CTA, secondary account link, and footer disclaimer.
+- Visual language: clean white canvas, serif display typography, glassmorphism feature chips, and a dark pill CTA.
+- Key reusable pieces: logo mark, serif headline block, dashed glass pill tags, primary button, secondary link, and disclaimer text.
+
+### Bottom Tab Navigation
+
+- Fixed five-item bottom navigation bar with icon and label pairs.
+- Uses a dark pill container, teal active state, and muted inactive states.
+- Suitable for React Navigation's bottom tabs with custom tabBar rendering.
+- The layout is compact and centered, making it a reusable persistent navigation component rather than a page-specific element.

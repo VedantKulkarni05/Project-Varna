@@ -3,6 +3,8 @@ import * as Haptics from 'expo-haptics'
 import React from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useRouter } from 'expo-router'
+
 
 // Mirrors colors['text-cta'] in tailwind.config.js — Ionicons color prop
 // can't read Tailwind className, so this stays a plain constant.
@@ -31,9 +33,8 @@ const FeatureTag = ({
   rotateDeg
 }: FeatureTagProps) => (
   <View
-    className={`absolute flex-row items-center gap-sm rounded-full border-[4px] border-dashed border-border-tag px-[22px] py-[14px] shadow-soft ${
-      strong ? 'bg-tag-glass-strong' : 'bg-tag-glass'
-    } ${positionClassName}`}
+    className={`absolute flex-row items-center gap-sm rounded-full border-[4px] border-dashed border-border-tag px-[22px] py-[14px] shadow-soft ${strong ? 'bg-tag-glass-strong' : 'bg-tag-glass'
+      } ${positionClassName}`}
     style={{ transform: [{ rotate: rotateDeg }] }}
   >
     {icon && <Text className='text-[16px] leading-none'>{icon}</Text>}
@@ -80,7 +81,8 @@ type OnboardingProps = {
 
 const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
   const handleGetStarted = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid)
     onGetStarted?.()
   }
 
@@ -161,4 +163,16 @@ const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
   )
 }
 
-export default Onboarding
+const OnboardingScreen = () => {
+  const router = useRouter()
+
+  return (
+    <Onboarding
+      onGetStarted={() => router.push('/(tabs)')}
+      onExistingAccount={() => router.push('/(tabs)')}
+    />
+  )
+}
+
+export default OnboardingScreen
+

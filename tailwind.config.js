@@ -1,6 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./app/**/*.{js,jsx,ts,tsx}'],
+  content: [
+    './app/**/*.{js,jsx,ts,tsx}',
+    './components/**/*.{js,jsx,ts,tsx}'
+  ],
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
@@ -38,6 +41,7 @@ module.exports = {
       spacing: {
         xs: '4px',
         sm: '8px',
+        '2.5': '10px',
         md: '16px',
         lg: '24px',
         xl: '32px',

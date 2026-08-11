@@ -1,0 +1,40 @@
+{
+  "model_file": "fairdermet_float32.tflite",
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "input_layout": "NHWC",
+  "input_dtype": "float32",
+  "output_shape": [
+    1,
+    8
+  ],
+  "output_name": "risk_logits",
+  "labels": [
+    "Melanoma",
+    "Basal Cell Carcinoma",
+    "Squamous Cell Carcinoma",
+    "Actinic Keratosis",
+    "Melanocytic Nevi",
+    "Benign Keratosis",
+    "Dermatofibroma",
+    "Vascular Lesion"
+  ],
+  "malignant_indices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "clinical_threshold": 0.272,
+  "test_set_metrics": {
+    "overall_accuracy_pct": 76.04,
+    "balanced_accuracy_pct": 74.96,
+    "sensitivity_at_threshold_pct": 96.03,
+    "equalized_odds_gap_pct": 20.71
+  },
+  "sha256": "9279478c711f000c28cf75819b791209d52e881c267e7d49ea9db3b44e2e5f1a"
+}

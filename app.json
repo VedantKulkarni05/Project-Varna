@@ -4,7 +4,7 @@
     "slug": "Project-Varna",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/logo/InnerLogo-Main.png",
     "scheme": "projectvarna",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
