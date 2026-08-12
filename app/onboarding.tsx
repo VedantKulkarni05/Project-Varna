@@ -166,10 +166,12 @@ const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
 const OnboardingScreen = () => {
   const router = useRouter()
 
+
+  
   return (
     <Onboarding
-      onGetStarted={() => router.push('/(tabs)')}
-      onExistingAccount={() => router.push('/(tabs)')}
+      onGetStarted={() => router.push('/(auth)/register')}
+      onExistingAccount={() => router.push('/(auth)/login')}
     />
   )
 }
