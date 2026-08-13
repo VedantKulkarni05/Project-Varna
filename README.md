@@ -1,7 +1,7 @@
 # Project-Varna
 
 <p align="center">
-  <img src="./assets/Banner.png" alt="Project Logo" >
+  <img src="./assets/logo/Banner.png" alt="Project Logo" >
 </p>
 
 Project Varna is an early-stage, fairness-aware smartphone application for early skin cancer risk assessment. This project is just getting started — the app, model, and pipeline described below are the current plan, not a finished product.
