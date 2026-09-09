@@ -223,6 +223,205 @@ To properly match Figma node `6:118` in code:
 - Visual language: clean white canvas, serif display typography, glassmorphism feature chips, and a dark pill CTA.
 - Key reusable pieces: logo mark, serif headline block, dashed glass pill tags, primary button, secondary link, and disclaimer text.
 
+### Dashboard (Home)
+
+**Layout Structure:**
+- Top bar: "Varna" logo (left), profile avatar (right)
+- Greeting: "Good Morning" in serif italic (Cormorant Garamond)
+- Stats row: Three pill cards showing metrics (24 Total Scans, 20 Last Scan, 5 Streak)
+- Primary CTA card: Large dark card with "Ready to Scan?" heading and teal "Start Scan" button
+- Recent Scans section: List of scan thumbnail cards with title, date, and "Low Risk" badge
+
+**Visual Elements:**
+- Background: White (`#FFFFFF`)
+- Stats cards: White background, rounded corners, centered text
+- Primary CTA card: Dark background (`#1D1D1D`), white text, prominent positioning
+- Scan thumbnails: Small square images with rounded corners
+- Risk badges: Teal pill badges ("Low Risk")
+
+**Typography:**
+- Greeting: Large serif italic
+- Stats: Numbers bold, labels small
+- Section headers: "Recent Scans" in medium weight sans-serif
+- Scan titles: Regular sans-serif, smaller gray date text below
+
+### Skin Scan
+
+**Layout Structure:**
+- Top bar: Back arrow (left), "Varna" logo (center), help icon (right)
+- Screen title: "Skin Scan" centered
+- Instructions: "Align the area of interest to begin your analysis"
+- Camera preview: Large square/rounded square region with alignment guides (dashed border, crosshair overlay)
+- Camera controls: Flash and flip camera icons bottom corners of preview
+- Action buttons:
+  - Primary: Dark pill button "Scan Now" with camera icon
+  - Secondary: Teal pill button "Upload from Gallery" with image icon
+- Info tip: Light blue info card with dermatologist advice at bottom
+
+**Visual Elements:**
+- Camera preview area: Light background with dashed teal border
+- Alignment guide: Circular crosshair overlay in center
+- Buttons: Full-width pills, stacked vertically
+- Info card: Light blue/teal background with info icon
+
+**Typography:**
+- Title: Large sans-serif bold
+- Instructions: Medium sans-serif regular
+- Button labels: Sans-serif semibold
+- Info text: Small sans-serif regular
+
+### Symptom Checker
+
+**Layout Structure:**
+- Top bar: Back arrow, "Varna" logo, profile avatar
+- Screen title: "Symptom Checker" centered
+- Instructions: "Please provide details about the lesion to help us analyze it effectively before scanning."
+- Multi-step form with questions:
+  - Step 1: "Where is the lesion?" with body zone selector (tap interaction)
+  - Step 2: "How long have you noticed it?" with time option pills (<1 week, 1-4 weeks, 1+ months)
+  - Step 3: "Any changes recently?" with multi-select pills (Growing, Bleeding, Itching, Color change, None)
+- Bottom CTA: Dark pill button "Analyze Symptoms + Scan"
+
+**Visual Elements:**
+- Body selector: Large illustrated body outline, tappable zones
+- Option pills: Rounded pills, dark when selected, light outline when unselected
+- Multi-select pills: Teal when selected
+- Form steps: Numbered steps with questions and input areas
+
+**Typography:**
+- Title: Large sans-serif bold
+- Step labels: Small gray "STEP 01" etc.
+- Questions: Medium sans-serif semibold
+- Options: Sans-serif regular
+
+### Urgent Result
+
+**Layout Structure:**
+- Top bar: Back arrow, "Varna" logo, profile avatar
+- Alert hero: Large centered alert icon (red triangle with exclamation)
+- Heading: "Urgent Attention Needed" in large serif bold/italic
+- Body text: Multi-line explanation of high-risk result and recommendation
+- Metadata section:
+  - Detection type: "Malignant Class" tag
+  - Confidence level: "High" with percentage bar
+- Primary CTA: Red pill button "Find Dermatologist Now" with icon
+- Secondary action: White outlined pill button "Save & Continue"
+
+**Visual Elements:**
+- Background: White with light pink/red tinted top section
+- Alert icon: Red circle with white exclamation
+- Heading: Dark red text
+- Confidence bar: Red progress bar showing risk level
+- Primary button: Red background, white text
+- Secondary button: White background, dark outline
+
+**Typography:**
+- Heading: Large serif bold/italic (Cormorant Garamond)
+- Body text: Medium sans-serif regular
+- Labels: Small sans-serif semibold uppercase
+- Button text: Sans-serif semibold
+
+### Scan History
+
+**Layout Structure:**
+- Top bar: Back arrow, "Scan History" title, profile avatar
+- Search bar: Light gray rounded search input with magnifying glass icon
+- Filter tabs: Horizontal scrolling pills (All Scans, High Risk, Follow-up, etc.)
+- Scan list: Vertical scrolling list of scan cards
+  - Each card: Thumbnail image (left), title, date/time, risk badge (right)
+- Cards grouped by date or risk level
+
+**Visual Elements:**
+- Search bar: Light gray background, rounded corners
+- Filter pills: Dark background when selected, light outline when unselected
+- Scan cards: White background, subtle shadow, rounded corners
+- Risk badges: Colored pills (Red = High Risk, Teal = Low Risk, Yellow = Medium)
+- Thumbnails: Small rounded square lesion images
+
+**Typography:**
+- Title: Large sans-serif bold
+- Search placeholder: Regular sans-serif
+- Scan titles: Medium sans-serif semibold
+- Dates: Small gray sans-serif regular
+- Filter labels: Small sans-serif semibold
+
+### Lesion Guide (Learn)
+
+**Layout Structure:**
+- Top bar: "Lesion Guide" title (left), profile avatar (right)
+- Description: Short intro text about lesion types and early detection
+- Filter tabs: Horizontal pills (All, Malignant, Benign, Pre-cancer)
+- Grid layout: 2-column card grid showing lesion types
+  - Each card: Large lesion image, lesion name below, category label, severity pill badge
+
+**Visual Elements:**
+- Cards: White background, rounded corners, subtle shadow
+- Images: Large rounded square lesion photos
+- Category labels: Small gray text (e.g., "Melanoma", "Carcinoma")
+- Severity badges: Colored pills (Red = HIGH RISK, Teal = MEDIUM)
+- Filter pills: Similar to Scan History filters
+
+**Typography:**
+- Title: Large sans-serif bold
+- Description: Medium sans-serif regular
+- Lesion names: Medium sans-serif bold
+- Category labels: Small sans-serif regular
+- Badge text: Small sans-serif semibold uppercase
+
+### Profile
+
+**Layout Structure:**
+- Top bar: "Profile" title (center), settings icon (right)
+- Profile header: Centered circular avatar, name, join date below
+- Menu list: Vertical list of navigation items with icons and chevrons
+  - Personal Information
+  - Find a Dermatologist
+  - Privacy & Security
+  - Help & Support
+  - Checkout on Github
+- Sign Out action: Red text link at bottom
+- Bottom tab navigation
+
+**Visual Elements:**
+- Avatar: Large circular profile photo with border
+- Menu items: White background, subtle dividers between items
+- Icons: Small gray icons left-aligned
+- Chevrons: Gray right arrows
+- Sign Out: Red text, center-aligned
+
+**Typography:**
+- Title: Large sans-serif bold
+- Name: Large sans-serif semibold
+- Join date: Small gray sans-serif regular
+- Menu labels: Medium sans-serif regular
+
+### Find a Dermatologist
+
+**Layout Structure:**
+- Top bar: Back arrow, "Find a Dermatologist" title, profile avatar
+- Description: "Connect with certified specialists for a professional evaluation"
+- Search bar: Location/zip code search with location icon
+- Map view: Interactive map showing dermatologist locations with pins
+- "Use Current Location" button overlaid on map
+- Specialist list: Scrollable cards below map
+  - Each card: Doctor photo, name, specialty, distance, rating, light badge, "Book" button
+
+**Visual Elements:**
+- Map: Full-width embedded map with teal location pins
+- Search bar: White rounded input with icon
+- Location button: Small white pill button with location icon
+- Doctor cards: White background, horizontal layout, rounded corners
+- Badges: Light teal pills ("Available Soon", "Next Avail: Tomorrow")
+- Book buttons: Dark pill buttons, right-aligned
+- Rating stars: Small yellow stars with numeric rating
+
+**Typography:**
+- Title: Large sans-serif bold
+- Description: Medium sans-serif regular
+- Doctor names: Medium sans-serif semibold
+- Specialty/distance: Small gray sans-serif regular
+- Badge text: Small sans-serif regular
+
 ### Bottom Tab Navigation
 
 - Fixed five-item bottom navigation bar with icon and label pairs.

@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
+import { useRouter } from 'expo-router'
 import React from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
-
 
 // Mirrors colors['text-cta'] in tailwind.config.js — Ionicons color prop
 // can't read Tailwind className, so this stays a plain constant.
@@ -33,11 +32,12 @@ const FeatureTag = ({
   rotateDeg
 }: FeatureTagProps) => (
   <View
-    className={`absolute flex-row items-center gap-sm rounded-full border-[4px] border-dashed border-border-tag px-[22px] py-[14px] shadow-soft ${strong ? 'bg-tag-glass-strong' : 'bg-tag-glass'
-      } ${positionClassName}`}
+    className={`absolute flex-row items-center gap-sm rounded-full border-[4px] border-dashed border-border-tag px-[22px] py-[14px] shadow-soft ${
+      strong ? 'bg-tag-glass-strong' : 'bg-tag-glass'
+    } ${positionClassName}`}
     style={{ transform: [{ rotate: rotateDeg }] }}
   >
-    {icon && <Text className='text-[16px] leading-none'>{icon}</Text>}
+    {icon && <Text className='text-tag leading-none'>{icon}</Text>}
     <Text className='font-heading text-tag text-text-primary' numberOfLines={1}>
       {label}
     </Text>
@@ -52,7 +52,6 @@ const FEATURE_TAGS: FeatureTagProps[] = [
   },
   {
     label: 'Lesion Color',
-    icon: '🔍',
     positionClassName: 'top-[18%] right-0',
     rotateDeg: '4deg'
   },
@@ -77,11 +76,11 @@ const FEATURE_TAGS: FeatureTagProps[] = [
 type OnboardingProps = {
   onGetStarted?: () => void
   onExistingAccount?: () => void
+  onGuestMode?: () => void
 }
 
-const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
+const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: OnboardingProps) => {
   const handleGetStarted = () => {
-
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid)
     onGetStarted?.()
   }
@@ -91,15 +90,16 @@ const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
     onExistingAccount?.()
   }
 
+  const handleGuestMode = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    onGuestMode?.()
+  }
+
   return (
-    <SafeAreaView
-      style={{ flex: 1 }}
-      edges={['top', 'bottom']}
-      className='flex-1 bg-bg-primary'
-    >
+    <SafeAreaView edges={['top', 'bottom']} className='flex-1 bg-bg-primary'>
       <View className='w-full max-w-[448px] flex-1 self-center px-xl'>
         {/* Logo */}
-        <View className='items-center pt-2xl'>
+        <View className='items-center pt-2xl pb-lg'>
           <Image
             source={require('../assets/logo/Icon.png')}
             style={{ width: 30, height: 30 }}
@@ -108,12 +108,12 @@ const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
         </View>
 
         {/* Heading */}
-        <Text className='font-heading text-hero text-text-primary text-center pt-lg'>
+        <Text className='text-center font-heading text-hero text-text-primary'>
           {COPY.heading}
         </Text>
 
         {/* Subtitle */}
-        <Text className='font-body text-body text-text-secondary text-center pt-md'>
+        <Text className='text-center font-body text-body text-text-secondary pt-md'>
           {COPY.subtitle}
         </Text>
 
@@ -154,7 +154,19 @@ const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
             </Text>
           </Pressable>
 
-          <Text className='font-body text-disclaimer text-text-disclaimer text-center'>
+          <Pressable
+            accessibilityRole='button'
+            accessibilityLabel='Continue as Guest'
+            testID='onboarding-guest-button'
+            onPress={handleGuestMode}
+            className='items-center active:opacity-70'
+          >
+            <Text className='font-body text-disclaimer text-text-secondary'>
+              Continue as Guest (Preview)
+            </Text>
+          </Pressable>
+
+          <Text className='text-center font-body text-disclaimer text-text-disclaimer'>
             {COPY.disclaimer}
           </Text>
         </View>
@@ -166,12 +178,11 @@ const Onboarding = ({ onGetStarted, onExistingAccount }: OnboardingProps) => {
 const OnboardingScreen = () => {
   const router = useRouter()
 
-
-  
   return (
     <Onboarding
       onGetStarted={() => router.push('/(auth)/register')}
       onExistingAccount={() => router.push('/(auth)/login')}
+      onGuestMode={() => router.replace('/(tabs)')}
     />
   )
 }

@@ -33,7 +33,7 @@ module.exports = {
         hero: ['40px', { lineHeight: '50px' }],
         'cta-label': ['24px', { lineHeight: '32px' }],
         tag: ['20px', { lineHeight: '28px' }],
-        tab: ['10px', { lineHeight: '14px', letterSpacing: '0.8px' }],
+        tab: ['10px', { lineHeight: '14px', letterSpacing: '0.5px' }],
         body: ['16px', { lineHeight: '24px' }],
         link: ['14px', { lineHeight: '20px' }],
         disclaimer: ['12px', { lineHeight: '16px' }]

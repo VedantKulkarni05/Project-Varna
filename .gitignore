@@ -84,4 +84,7 @@ app-example
 # generated native folders
 /ios
 /android
-.env
+
+# Project-specific: Screenshots and temporary files
+assets/SC/
+temp/

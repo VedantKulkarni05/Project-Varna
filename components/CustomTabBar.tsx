@@ -13,17 +13,21 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /**
- * Tab bar color tokens.
- * Native icon colors require raw color values rather than NativeWind classes.
+ * Tab bar color tokens matching Figma design.
  */
 const TOKEN = {
-  active: '#49cbeb',
-  inactive: 'rgba(255, 255, 255, 0.6)'
+  active: '#49CBEB',
+  inactive: 'rgba(255, 255, 255, 0.55)'
 } as const
 
 /**
  * Defines the active and inactive Ionicons used by each tab.
- * Keys must match the corresponding Tabs.Screen names.
+ * Perfectly mapped to the Figma design in Design-set1.png:
+ * - Home: House icon
+ * - Scan: Viewfinder / scanner reticle
+ * - History: Clock / timer icon
+ * - Learn: Open book icon
+ * - Profile: Person silhouette
  */
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name']
 
@@ -50,23 +54,17 @@ const TAB_ICONS: Record<string, IconPair> = {
     inactive: 'book-outline'
   },
   profile: {
-    active: 'person-circle',
-    inactive: 'person-circle-outline'
+    active: 'person',
+    inactive: 'person-outline'
   }
 }
 
-/**
- * Used when a route does not have an explicit icon configuration.
- */
 const FALLBACK_ICON: IconPair = {
   active: 'ellipsis-horizontal',
   inactive: 'ellipsis-horizontal-outline'
 }
 
-/**
- * Standard tab icon size defined by the application design system.
- */
-const ICON_SIZE = 20
+const ICON_SIZE = 22
 
 type TabItemProps = {
   index: number
@@ -87,26 +85,17 @@ function TabItem ({
   const iconName = isFocused ? pair.active : pair.inactive
   const iconColor = isFocused ? TOKEN.active : TOKEN.inactive
 
-  /**
-   * Keeps the animated value stable across renders.
-   */
   const scale = useRef(new Animated.Value(isFocused ? 1.05 : 1)).current
 
-  /**
-   * Subtly emphasizes the active tab when selection changes.
-   */
   useEffect(() => {
     Animated.spring(scale, {
       toValue: isFocused ? 1.05 : 1,
       useNativeDriver: true,
-      speed: 12,
-      bounciness: 8
+      speed: 16,
+      bounciness: 4
     }).start()
   }, [isFocused, scale])
 
-  /**
-   * Handles tab selection, haptic feedback, and navigation events.
-   */
   const onPress = useCallback(() => {
     void Haptics.selectionAsync()
 
@@ -121,9 +110,6 @@ function TabItem ({
     }
   }, [isFocused, navigation, route.key, route.name, route.params])
 
-  /**
-   * Preserves React Navigation's standard long-press behavior.
-   */
   const onLongPress = useCallback(() => {
     navigation.emit({
       type: 'tabLongPress',
@@ -131,9 +117,6 @@ function TabItem ({
     })
   }, [navigation, route.key])
 
-  /**
-   * Resolves the visible label from the configured tab label or title.
-   */
   const label = useMemo(() => {
     return typeof options.tabBarLabel === 'string'
       ? options.tabBarLabel
@@ -148,21 +131,26 @@ function TabItem ({
       testID={`tab-${route.name}`}
       onPress={onPress}
       onLongPress={onLongPress}
-      hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
       style={styles.pressable}
     >
       <Animated.View
         style={{
           transform: [{ scale }],
-          alignItems: 'center'
+          alignItems: 'center',
+          justifyContent: 'center'
         }}
       >
         <Ionicons name={iconName} size={ICON_SIZE} color={iconColor} />
 
         <Text
-          className={`mt-xs font-body-semibold text-tab ${
-            isFocused ? 'text-tab-active' : 'text-tab-inactive'
-          }`}
+          style={{
+            marginTop: 4,
+            fontSize: 10,
+            fontFamily: 'PlusJakartaSans_600SemiBold',
+            color: iconColor,
+            letterSpacing: 0.2
+          }}
           numberOfLines={1}
         >
           {label}
@@ -172,9 +160,6 @@ function TabItem ({
   )
 }
 
-/**
- * Prevents unnecessary tab item renders when route focus has not changed.
- */
 const MemoTabItem = React.memo(TabItem, (prev, next) => {
   return prev.isFocused === next.isFocused && prev.route.key === next.route.key
 })
@@ -188,10 +173,10 @@ export default function CustomTabBar ({
 
   return (
     <View
-      className='absolute left-md right-md flex-row items-center justify-evenly rounded-full bg-tab-bar px-sm py-2.5 shadow-deep'
+      className='absolute left-6 right-6 flex-row items-center justify-around rounded-full bg-[#1B1B1B] px-3 py-3'
       style={{
         ...styles.container,
-        bottom: Math.max(insets.bottom + 8, 24)
+        bottom: Math.max(insets.bottom + 16, 28)
       }}
     >
       {state.routes.map((route, index) => {
@@ -216,19 +201,19 @@ export default function CustomTabBar ({
 const styles = StyleSheet.create({
   container: Platform.select({
     ios: {
-      // iOS uses shadow properties instead of elevation.
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.12,
-      shadowRadius: 12
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.4,
+      shadowRadius: 20
     },
     default: {
-      elevation: 8
+      elevation: 16
     }
   }),
   pressable: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    paddingVertical: 2
   }
 })

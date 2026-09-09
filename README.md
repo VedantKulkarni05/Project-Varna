@@ -1,43 +1,108 @@
-# Project-Varna
+# Project Varna
 
 <p align="center">
-  <img src="./assets/logo/Banner.png" alt="Project Logo" >
+  <img src="./assets/logo/Banner.png" alt="Project Logo">
 </p>
 
-Project Varna is an early-stage, fairness-aware smartphone application for early skin cancer risk assessment. This project is just getting started — the app, model, and pipeline described below are the current plan, not a finished product.
+## Project Overview
+
+Project Varna is a privacy-focused mobile application for early-stage skin lesion assessment. It performs on-device machine learning inference without transmitting images to external servers, providing an accessible screening tool designed to perform reliably across diverse skin tones.
+
+## Features
+
+- Fully offline, on-device machine learning inference using TensorFlow Lite
+- Multi-layer image validity gatekeeper to filter non-lesion or degraded inputs before inference
+- Fairness-aware 8-class skin lesion classification
+- Calibrated clinical decision thresholding for malignancy risk stratification
+- Real-time camera viewfinder with capture controls
+- Privacy-first design with local-only data persistence
+
+## Architecture
+
+The screening pipeline processes user images through a multi-stage validation and inference sequence:
+
+```text
+User Image Capture (Vision Camera)
+         │
+         ▼
+Input Validity Gatekeeper (OpenCV)
+  ├── Dual Color-Space Skin Detection (YCrCb / HSV)
+  ├── Structural Complexity Check (Edge Density & Variance)
+  └── Blur and Illumination Validation
+         │
+         ├── [Rejected] ──> Prompt user to retake with guidance
+         │
+         └── [Passed]
+                 │
+                 ▼
+Image Preprocessing (224x224 RGB, Float32, ImageNet Normalization)
+                 │
+                 ▼
+On-Device Inference (ProjectVarnaNet via TensorFlow Lite)
+                 │
+                 ▼
+Risk Assessment Logic (Malignancy Threshold Evaluation)
+                 │
+                 ▼
+Results Display & Local History Storage
+```
 
 ## Tech Stack
- 
-- **Frontend:** React Native (Expo), Expo Router, NativeWind (Tailwind for React Native)
-- **ML (planned):** On-device model, trained separately and dropped into the app later
-- **Backend (planned):** Node.js, Express, MongoDB, Clerk for authentication
 
-## Frontend Setup
- 
-This covers running the app UI only — no ML model or backend required yet.
- 
-**Prerequisites:**
-- Node.js installed
-- Expo CLI (installed automatically via `npx`)
-- Expo Go app on your phone, or an Android/iOS emulator
-**Steps:**
- 
+### Frontend & Mobile Core
+- React Native (0.81) with Expo (SDK 54) and Expo Router
+- NativeWind (Tailwind CSS for React Native)
+- React Native Reanimated and Gesture Handler
+
+### Native Modules & Computer Vision
+- react-native-fast-tflite: On-device TensorFlow Lite runtime via C++ JSI bindings
+- react-native-fast-opencv: Computer vision utilities for image gatekeeping
+- react-native-vision-camera: Camera interface and photo capture
+- expo-dev-client: Custom development builds supporting native modules
+
+### Machine Learning
+- Model: ProjectVarnaNet (MobileNetV3 backbone with fairness-aware training)
+- Format: TensorFlow Lite (`Model_float32.tflite`, 224x224x3 input)
+- Classification: 8 skin lesion categories with aggregate risk scoring
+
+### Authentication & Backend (Optional / Cloud Sync)
+- Clerk for user authentication
+- Node.js, Express, MongoDB (planned for cloud backup)
+
+## Setup Instructions
+
+### Prerequisites
+- Node.js (v18 or higher)
+- npm or yarn
+- EAS CLI: `npm install -g eas-cli`
+- Android device or Android Studio emulator (for native development build)
+
+### 1. Install Dependencies
+
 ```bash
-# install dependencies
 npm install
- 
-# start the dev server
+```
+
+### 2. Build the Custom Development Client
+
+Because the project relies on native C++ libraries (TensorFlow Lite, OpenCV, Vision Camera), a custom development client is required rather than standard Expo Go.
+
+```bash
+# Login to Expo Application Services
+eas login
+
+# Build the development client for Android
+eas build --profile development --platform android
+```
+
+Once the build finishes:
+1. Download and install the generated APK on your Android device.
+2. Open the installed application.
+
+### 3. Start the Development Server
+
+```bash
 npx expo start
 ```
- 
-Then either:
-- Scan the QR code with the Expo Go app on your phone, or
-- Press `a` for Android emulator, or `i` for iOS simulator
-If you've recently changed any styling or config files, do a clean restart instead:
- 
-```bash
-npx expo start 
-        OR
-npx expo start --tunnel
-```
- 
+
+Scan the QR code displayed in the terminal using the custom development client installed on your device to begin development with live reload.
