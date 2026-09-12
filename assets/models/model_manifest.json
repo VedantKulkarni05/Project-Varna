@@ -1,5 +1,5 @@
 {
-  "model_file": "fairdermet_float32.tflite",
+  "model_file": "projectVarnaNet_float32.tflite",
   "input_shape": [
     1,
     224,
