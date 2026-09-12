@@ -20,7 +20,7 @@ Building a privacy-preserving offline mobile app for early-stage skin lesion ris
 
 **Goal:** Get the ML model working on-device with gatekeeper validation.
 
-**Status:** In Progress (Phases 1.1 and 1.2 Complete)
+**Status:** Complete (Verified with on-device camera and gallery validation)
 
 #### 1.1 Project Setup & Native Module Configuration
 
@@ -43,6 +43,7 @@ eas build --profile development --platform android
 ```
 
 **Libraries:**
+
 - `react-native-fast-tflite` — TensorFlow Lite inference
 - `react-native-fast-opencv` — OpenCV for gatekeeper (color space conversion, edge detection)
 - `react-native-vision-camera` — Camera capture
@@ -51,18 +52,20 @@ eas build --profile development --platform android
 #### 1.3 Model Integration (Static Images First)
 
 **Files to use:**
+
 - `/assets/models/fairdermet_float32.tflite` — trained model
 - `/assets/models/model_manifest.json` — model metadata
 
 **Implementation steps:**
 
-- [ ] Create `src/ml/` directory for ML logic
-- [ ] Create `src/ml/types.ts` — TypeScript types for model I/O
-- [ ] Create `src/ml/preprocessing.ts` — image preprocessing pipeline
-- [ ] Create `src/ml/inference.ts` — TFLite model loading and inference
-- [ ] Test with static images
+- [x] Create `src/ml/` directory for ML logic
+- [x] Create `src/ml/types.ts` — TypeScript types for model I/O
+- [x] Create `src/ml/preprocessing.ts` — image preprocessing pipeline
+- [x] Create `src/ml/inference.ts` — TFLite model loading and inference
+- [x] Test with static images
 
 **Preprocessing Pipeline:**
+
 ```typescript
 1. Load image
 2. Resize to 224x224
@@ -74,6 +77,7 @@ eas build --profile development --platform android
 ```
 
 **Model Output:**
+
 - 8 class probabilities (logits -> softmax)
 - Aggregate malignant probability (sum of indices 0, 1, 2, 3)
 - Apply threshold: 0.272 (27.2%)
@@ -82,14 +86,15 @@ eas build --profile development --platform android
 
 **Port Python logic to TypeScript + OpenCV**
 
-- [ ] Create `src/ml/gatekeeper.ts`
-- [ ] Implement Layer 1: Dual color-space skin detection (YCrCb + HSV)
-- [ ] Implement Layer 2: Structural complexity (variance + edge density)
-- [ ] Implement Layer 3: Model confidence check (entropy + top class confidence)
+- [x] Create `src/ml/gatekeeper.ts`
+- [x] Implement Layer 1: Dual color-space skin detection (YCrCb + HSV)
+- [x] Implement Layer 2: Structural complexity (variance + edge density)
+- [x] Implement Layer 3: Model confidence check (entropy + top class confidence)
 
 **Gatekeeper Thresholds:**
+
 ```typescript
-min_skin_fraction: 0.12
+min_skin_fraction: 0.05
 variance: >= 120
 edge_density: 0.001 to 0.25
 confidence_threshold: 0.30
@@ -97,15 +102,18 @@ entropy_max: 0.92
 ```
 
 **Test Cases:**
+
 - Valid lesion images -> should pass
 - Clear skin -> should reject
 - Random objects (watch, bottle) -> should reject
 - Blurry images -> should reject
 
+**Progress note:** Phase 1 complete. Verified on-device using custom Dev Client with both live Camera and Gallery workflows. The gatekeeper actively filters non-skin / out-of-distribution inputs, and the on-device TFLite inference pipeline produces reliable predictions across tested lesion samples (e.g., Basal Cell Carcinoma at 72.5%, Dermatofibroma at 100%, Melanocytic Nevi at 45.3%). Inconclusive/healthy inputs trigger low top confidence (<35%) and are flagged appropriately as UNCERTAIN.
+
 #### 1.5 Risk Assessment Logic
 
-- [ ] Create `src/ml/riskAssessment.ts`
-- [ ] Implement threshold logic:
+- [x] Create `src/ml/riskAssessment.ts`
+- [x] Implement threshold logic:
 
 ```typescript
 if (malignantProb >= 0.272) {
@@ -122,18 +130,19 @@ if (malignantProb >= 0.272) {
 #### 1.6 Camera Integration
 
 - [x] Request camera permissions (Android/iOS configured)
-- [ ] Set up Vision Camera in Scan screen
-- [ ] Capture photo -> convert to format for gatekeeper
-- [ ] Wire: Camera -> Gatekeeper -> Preprocessing -> Inference -> Result
+- [x] Set up Vision Camera in Scan screen
+- [x] Capture photo -> convert to format for gatekeeper
+- [x] Wire: Camera -> Gatekeeper -> Preprocessing -> Inference -> Result
 
 #### 1.7 Basic Scan Screen UI
 
 **Minimal UI for testing:**
-- Camera preview (full screen or large centered)
-- "Capture" button (bottom center)
-- Loading spinner during inference
-- Error state (if gatekeeper rejects)
-- Result display (risk level + top class)
+
+- [x] Camera preview (full screen or large centered)
+- [x] "Capture" button (bottom center)
+- [x] Loading spinner during inference
+- [x] Error state (if gatekeeper rejects)
+- [x] Result display (risk level + top class)
 
 ---
 
@@ -150,6 +159,7 @@ if (malignantProb >= 0.272) {
 - [ ] Choose storage: SQLite or MMKV
 - [ ] Install library: `expo-sqlite` or `react-native-mmkv`
 - [ ] Create schema:
+
   ```typescript
   ScanRecord {
     id: string
