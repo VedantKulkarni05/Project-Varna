@@ -1,7 +1,7 @@
 /**
  * Image Preprocessing Pipeline
  *
- * Converts raw camera images into the exact tensor format expected by fairdermet_float32.tflite.
+ * Converts raw camera images into the exact tensor format expected by projectVarnaNet_float32.tflite.
  * The model was trained with ImageNet normalization, so we must apply the same preprocessing.
  */
 
@@ -18,7 +18,7 @@ const IMAGENET_STD = [0.229, 0.224, 0.225]  // RGB standard deviation values
 
 /**
  * Target dimensions for the model input.
- * fairdermet_float32.tflite expects 224×224×3 RGB images.
+ * projectVarnaNet_float32.tflite expects 224×224×3 RGB images.
  */
 export const MODEL_INPUT_SIZE = 224
 

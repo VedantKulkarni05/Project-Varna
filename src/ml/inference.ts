@@ -8,9 +8,9 @@
 // Import the actual module and extract the TensorflowModel class
 import type { TensorflowModel } from 'react-native-fast-tflite'
 import { loadTensorflowModel } from 'react-native-fast-tflite'
+import manifestData from '../../assets/models/model_manifest.json'
+import modelAsset from '../../assets/models/projectVarnaNet_float32.tflite'
 import type { LesionClass, ModelManifest, ModelOutput } from './types'
-// Import manifest using require for Node compatibility
-const manifestData = require('../../assets/models/model_manifest.json')
 
 /**
  * Cached model instance to avoid reloading on every inference.
@@ -22,7 +22,7 @@ let modelInstance: TensorflowModel | null = null
  * Type-safe model manifest loaded from JSON.
  * We need to cast carefully since the JSON structure might not exactly match our interface
  */
-const manifest = manifestData as ModelManifest
+const manifest = manifestData as unknown as ModelManifest
 
 /**
  * Loads the ProjectVarnaNet TensorFlow Lite model from app assets.
@@ -39,10 +39,7 @@ export async function loadModel(): Promise<TensorflowModel> {
   try {
     console.log('[Inference] Loading model:', manifest.model_file)
 
-    modelInstance = await loadTensorflowModel(
-      require('../../assets/models/projectVarnaNet_float32.tflite'),
-      []
-    )
+    modelInstance = await loadTensorflowModel(modelAsset, [])
 
     console.log('[Inference] Model loaded successfully')
     console.log('[Inference] Input shape:', manifest.input_shape)
@@ -98,9 +95,9 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
     const startTime = Date.now()
 
     // Run inference - returns Promise<ArrayBuffer[]>
-    const inputBuffer = inputTensor.buffer.slice(
-      inputTensor.byteOffset,
-      inputTensor.byteOffset + inputTensor.byteLength
+    const inputBuffer = new ArrayBuffer(inputTensor.byteLength)
+    new Uint8Array(inputBuffer).set(
+      new Uint8Array(inputTensor.buffer, inputTensor.byteOffset, inputTensor.byteLength)
     )
     const outputBuffers = await model.run([inputBuffer])
 
@@ -163,7 +160,7 @@ export function unloadModel(): void {
 
 /**
  * Gets the clinical threshold for malignancy from the manifest.
- * This is the probability cutoff (0.272 = 27.2%) used to classify high vs low risk.
+ * This is the probability cutoff (0.2550 = 25.5%) used to classify high vs low risk.
  *
  * @returns Clinical threshold value
  */

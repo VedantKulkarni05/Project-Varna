@@ -22,3 +22,8 @@ declare module "*.svg" {
   const value: any;
   export default value;
 }
+
+declare module "*.tflite" {
+  const value: number;
+  export default value;
+}

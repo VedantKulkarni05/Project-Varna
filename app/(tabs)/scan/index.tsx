@@ -1,28 +1,28 @@
 import type { SkinAssessmentResult } from '@/src/ml';
-import { runSkinAssessment, formatProbability } from '@/src/ml';
+import { formatProbability, runSkinAssessment } from '@/src/ml';
 import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Dimensions,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    Dimensions,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Camera,
-  CameraDevice,
-  useCameraDevice,
-  useCameraPermission,
-  usePhotoOutput,
+    Camera,
+    CameraDevice,
+    useCameraDevice,
+    useCameraPermission,
+    usePhotoOutput,
 } from 'react-native-vision-camera';
+import { RISK_CONFIDENCE_THRESHOLD } from '../../../src/ml/riskLogic';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const FRAME_SIZE = Math.min(SCREEN_WIDTH * 0.75, 300);
@@ -64,19 +64,15 @@ export default function ScanScreen() {
       setError(null);
       setResult(null);
 
-      // Capture photo using Vision Camera photoOutput
-      const photo = await photoOutput.capturePhoto(
+      // Capture directly to a temporary file to avoid retaining an in-memory Photo object.
+      const photoFile = await photoOutput.capturePhotoToFile(
         {
           flashMode: isTorchEnabled ? 'on' : 'off',
         },
         {}
       );
 
-      // Save photo to temporary file to get a valid filesystem path
-      const filePath = await photo.saveToTemporaryFileAsync();
-
-      // Clean up photo object
-      photo.dispose();
+      const filePath = photoFile.filePath;
 
       console.log('[Camera] Saved photo to temporary file:', filePath);
 
@@ -386,7 +382,8 @@ export default function ScanScreen() {
               {/* Assessment Message / Content */}
               {result.success ? (
                 <>
-                  {result.modelOutput?.topClass && (
+                  {result.modelOutput?.topClass &&
+                    result.modelOutput.topConfidence >= RISK_CONFIDENCE_THRESHOLD && (
                     <View style={styles.classRow}>
                       <Text style={styles.classLabel}>Prediction:</Text>
                       <Text style={styles.className}>

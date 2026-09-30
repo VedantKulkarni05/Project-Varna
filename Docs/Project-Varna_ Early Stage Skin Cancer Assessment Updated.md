@@ -1,9 +1,11 @@
   
 **Project \-Varna**  
-**A Privacy-Preserving Edge Computing Mobile Application for Early-Stage Skin Cancer Assessment and Lesion Risk Screening**   
+**A Privacy-Preserving Edge Computing Mobile Application for Early-Stage Skin Cancer Assessment and Lesion Risk Screening**
 ---
 
-1.  **Problem Statement:** 
+**Phase 1 status:** Complete. The offline camera/gallery scan, gatekeeper, preprocessing, TensorFlow Lite inference, and risk-assessment flow are implemented.
+
+1. **Problem Statement:**
 
 Melanoma and other skin cancers have a high survival rate (\>99%) when detected early, but survival drops sharply (\<27%) when detected late. Access to timely dermatological screening remains limited due to geographic barriers, long specialist wait times (3–6 months in many regions), and high consultation costs — especially in low- and middle-income countries.  
 Existing smartphone skin cancer screening apps attempt to address this gap but suffer from three critical, well-documented weaknesses:
@@ -58,7 +60,7 @@ There is a clear need for a screening tool that is not just accurate, but fair a
 * The system will be evaluated using a held-out stratified test set preserving lesion class and skin-tone distributions.  
 * Fairness will be evaluated using the independent DDI benchmark dataset.  
 * Evaluation metrics will include accuracy, balanced accuracy, sensitivity, specificity, false negative rate, and equalized odds gap across Fitzpatrick skin-tone groups.  
-* A clinically calibrated decision threshold of 0.272 will be used for early-stage skin cancer screening.
+* A clinically calibrated decision threshold of 0.2550 will be used for early-stage skin cancer screening.
 
 ### **Phase 6 — Experimental Explainability Analysis**
 
@@ -71,27 +73,27 @@ There is a clear need for a screening tool that is not just accurate, but fair a
 
 > * **Fairness-by-design training objective:** most existing apps optimize only for overall accuracy; this project explicitly optimizes for a minimum performance gap across skin tones, directly targeting a documented and under-addressed bias problem in dermatological AI.
 
-> 
+>
 
 > * **Input validity gatekeeping before diagnosis:** A lightweight rule-based gatekeeper performs skin-tone analysis, structural image complexity checks, and basic quality assessment to reject invalid or non-skin images before diagnostic inference, improving reliability on real-world user-submitted photos.
 
-> 
+>
 
 > * **Independent fairness evaluation using the DDI benchmark:** The trained model is evaluated on the Stanford AIMI DDI dataset, which provides a more balanced skin-tone distribution than standard dermatology datasets, enabling a more meaningful assessment of demographic fairness.
 
-> 
+>
 
 > * **Mobile-first deployment architecture:** The system is designed specifically for lightweight, real-time execution on consumer smartphones through a React Native application, making the solution practical for low-resource and low-connectivity environments.  
-    
-  ---
 
+  ---
 
 **6\. Feasibility:**
 
 > * **Data**: All required datasets (HAM10000, ISIC 2019, PAD-UFES-20) are public, free, and commonly used in prior research — no data collection burden.  
 > * **Compute**: Model training is feasible on free/low-cost resources (Kaggle P100, Google Colab), since the target model is intentionally lightweight (\~5M parameters, \<6MB quantized).  
-> * **Tools**: Mature, well-documented frameworks are used throughout — PyTorch/TensorFlow for training, TensorFlow Lite for deployment, ReactNative for the app,   
+> * **Tools**: Mature, well-documented frameworks are used throughout — PyTorch/TensorFlow for training, TensorFlow Lite for deployment, ReactNative for the app,
 > * **Timeline**: Achievable within a single academic term by scoping deliverables in phases (data pipeline → model training → gatekeeper → explainability → app integration → evaluation), allowing partial results at each milestone even if later phases run behind schedule.  
+>
   ---
 
 **7\. Expected Outcomes:**
@@ -102,7 +104,6 @@ There is a clear need for a screening tool that is not just accurate, but fair a
 * Build an offline React Native mobile application using an on-device TensorFlow Lite model for real-time risk assessment.  
 * Establish a complete deployment pipeline, including preprocessing, fairness-aware training, evaluation, model conversion, and mobile integration.  
 * Evaluate the system using performance and fairness metrics, while documenting limitations and presenting it as a decision-support tool, not a clinical diagnostic system.
-
 
 ## **Tech Stack — For Model Training (Essentials)**
 
@@ -130,24 +131,22 @@ Will be used as the cloud-based training environment for executing the complete 
 **Custom Input Validity Gatekeeper**  
 Will be implemented as a lightweight rule-based pre-filter using OpenCV and NumPy. It will verify whether an uploaded image contains a valid skin region before passing it to ProjectVarnaNet, helping prevent unreliable predictions from invalid inputs such as objects or unclear images.
 
-                        				
-
-| ML Pipeline Summary |  |
+| ML Pipeline Summary | |
 | ----- | :---- |
-|        **Technology** | **Purpose / Why It's Used** |
+| **Technology** | **Purpose / Why It's Used** |
 | **PyTorch** | Core framework for building and training ProjectVarnaNet |
-| **MobileNetV3-Large (timm)**  | Lightweight pretrained backbone optimized for on-device inference |
-| **Custom Fairness Architecture**  | Fairness Attention Module and fairness-aware loss to reduce skin-tone bias |
+| **MobileNetV3-Large (timm)** | Lightweight pretrained backbone optimized for on-device inference |
+| **Custom Fairness Architecture** | Fairness Attention Module and fairness-aware loss to reduce skin-tone bias |
 | **HAM10000 / ISIC 2019 / PAD-UFES-20** | Public datasets used to train the 8-class lesion classifier |
-| **DDI (Stanford AIMI)**  | Skin-tone-balanced dataset used as a held-out fairness benchmark  |
+| **DDI (Stanford AIMI)** | Skin-tone-balanced dataset used as a held-out fairness benchmark |
 | **OpenCV & Albumentations** | Image preprocessing and data augmentation during training |
 | **ONNX & TensorFlow Lite** | Model export pipeline to convert the trained model into a mobile-ready format |
-| **Kaggle Notebooks (Tesla T4 GPU)**  | Cloud environment used for model training |
+| **Kaggle Notebooks (Tesla T4 GPU)** | Cloud environment used for model training |
 | **Input Validity Gatekeeper** | Rule-based pre-filter to reject invalid or non-skin images before prediction |
 
-| Tech Stack — For App Development |  |
+| Tech Stack — For App Development | |
 | ----- | :---- |
-|        **Technology** | **Purpose / Why It's Used** |
+| **Technology** | **Purpose / Why It's Used** |
 | **React Native (Expo)** | Cross-platform mobile application development for Android and iOS |
 | **TypeScript** | Type-safe development and improved code maintainability |
 | **Expo Router** | File-based navigation and routing within the application |
@@ -157,7 +156,7 @@ Will be implemented as a lightweight rule-based pre-filter using OpenCV and NumP
 | **react-native-fast-tflite** | High-performance TensorFlow Lite inference in React Native |
 | **OpenCV (via react-native-fast-opencv)** | Image preprocessing and input validity checks before inference |
 | **SQLite / MMKV** | Local offline storage for scan history and application data |
-| **Clerk and MongoDB**  | User authentication and account management and Storage |
+| **Clerk and MongoDB** | User authentication and account management and Storage |
 
 **Flow Diagram for ML pipeline**
 
@@ -179,4 +178,3 @@ Will be implemented as a lightweight rule-based pre-filter using OpenCV and NumP
 | 3 | Skin Cancer Detection Across Diverse Skin Tones (Journal of Investigative Dermatology) | Journal of Investigative Dermatology, 2024 | Evaluation of dermatology AI systems across Fitzpatrick skin-tone groups with fairness analysis. | Diverse clinical dermatology datasets | Highlighted significant performance disparities across darker skin tones and emphasized the need for equitable model evaluation. | Primarily focused on fairness analysis and did not propose a complete deployable mobile screening system. |
 | 4 | Achieving Flexible Fairness Metrics in Federated Medical Imaging | Nature Communications, 2025 | Flexible fairness optimization strategies integrated with federated medical imaging frameworks. | Multiple medical imaging datasets | Demonstrated that fairness metrics could be optimized while preserving diagnostic performance in distributed learning environments. | Computationally intensive and designed mainly for federated medical systems rather than lightweight edge devices. |
 | 5 | Privacy Preserving Skin Cancer Diagnosis through Federated Deep Learning and Explainable AI | Scientific Reports, 2025 | Federated deep learning combined with Explainable AI (XAI) techniques for interpretable diagnosis. | Public skin lesion datasets | Improved diagnostic transparency and privacy preservation through explainable model predictions. | Explainability methods increased computational complexity and may be difficult to integrate efficiently in offline mobile applications. |
-

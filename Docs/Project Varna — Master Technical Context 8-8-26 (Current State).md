@@ -203,7 +203,7 @@ A threshold sweep was performed.
 
 Final decision:
 
-**Clinical threshold = 0.272 (**going to adjust this  threshold for now keeping with 0.272**)**
+**Clinical threshold = 0.2550 (25.5%)**
 
 Reason:
 
@@ -337,7 +337,7 @@ Malignant Probability Aggregation
 
 ↓
 
-Threshold (0.272)
+Threshold (0.2550)
 
 ↓
 
@@ -406,7 +406,7 @@ No model conversion to another language is required beyond the existing TensorFl
    - Normalize
    - Run TensorFlow Lite inference
 5. Aggregate malignant probability.
-6. Apply threshold (0.272) (going to adjust this  threshold) .
+6. Apply threshold (0.2550).
 7. Display:
    - Low Risk
    - Medium Risk

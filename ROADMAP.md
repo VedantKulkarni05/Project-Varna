@@ -1,8 +1,8 @@
 # Project Varna — Implementation Roadmap
 
-**Last Updated:** September 9, 2026  
+**Last Updated:** September 30, 2026
 **Project Status:** Active Development  
-**Current Focus:** Phase 1 - Core ML Pipeline
+**Current Focus:** Phase 2 - Local App and Persistence
 
 ---
 
@@ -53,7 +53,7 @@ eas build --profile development --platform android
 
 **Files to use:**
 
-- `/assets/models/fairdermet_float32.tflite` — trained model
+- `/assets/models/projectVarnaNet_float32.tflite` — trained model
 - `/assets/models/model_manifest.json` — model metadata
 
 **Implementation steps:**
@@ -62,7 +62,7 @@ eas build --profile development --platform android
 - [x] Create `src/ml/types.ts` — TypeScript types for model I/O
 - [x] Create `src/ml/preprocessing.ts` — image preprocessing pipeline
 - [x] Create `src/ml/inference.ts` — TFLite model loading and inference
-- [x] Test with static images
+- [x] Validate model output and gatekeeper policies with automated tests
 
 **Preprocessing Pipeline:**
 
@@ -80,7 +80,7 @@ eas build --profile development --platform android
 
 - 8 class probabilities (logits -> softmax)
 - Aggregate malignant probability (sum of indices 0, 1, 2, 3)
-- Apply threshold: 0.272 (27.2%)
+- Apply threshold: 0.2550 (25.5%)
 
 #### 1.4 Gatekeeper Implementation
 
@@ -96,8 +96,8 @@ eas build --profile development --platform android
 ```typescript
 min_skin_fraction: 0.05
 variance: >= 120
-edge_density: 0.001 to 0.25
-confidence_threshold: 0.30
+edge_density: 0.001 to 0.20
+confidence_threshold: 0.45
 entropy_max: 0.92
 ```
 
@@ -108,7 +108,7 @@ entropy_max: 0.92
 - Random objects (watch, bottle) -> should reject
 - Blurry images -> should reject
 
-**Progress note:** Phase 1 complete. Verified on-device using custom Dev Client with both live Camera and Gallery workflows. The gatekeeper actively filters non-skin / out-of-distribution inputs, and the on-device TFLite inference pipeline produces reliable predictions across tested lesion samples (e.g., Basal Cell Carcinoma at 72.5%, Dermatofibroma at 100%, Melanocytic Nevi at 45.3%). Inconclusive/healthy inputs trigger low top confidence (<35%) and are flagged appropriately as UNCERTAIN.
+**Progress note:** Phase 1 complete. The custom Dev Client supports both live Camera and Gallery workflows. The gatekeeper actively filters non-skin and out-of-distribution inputs, while low-confidence model outputs are rejected with retake guidance. Automated policy validation passes; deterministic image-fixture and independent device validation remain follow-up coverage.
 
 #### 1.5 Risk Assessment Logic
 
@@ -116,7 +116,7 @@ entropy_max: 0.92
 - [x] Implement threshold logic:
 
 ```typescript
-if (malignantProb >= 0.272) {
+if (malignantProb >= 0.2550) {
   if (topConfidence < 0.45) {
     return "UNCERTAIN — Recommend Retake or Consult"
   } else {
@@ -146,134 +146,127 @@ if (malignantProb >= 0.272) {
 
 ---
 
-### Phase 2: Essential Screens & Local Storage (MEDIUM PRIORITY)
+### Phase 2: Local App and Persistence (MEDIUM PRIORITY)
 
-**Goal:** Build a usable end-to-end app with local data persistence.
+**Goal:** Build a complete offline app with local persistence. No account or network is required.
 
 **Status:** Not Started
 
 **Depends on:** Phase 1 complete (ML pipeline working)
 
-#### 2.1 Local Storage Setup
+**Source of truth:** SQLite via `expo-sqlite`. MMKV is not used for scan data; it may be used only for small UI preferences.
 
-- [ ] Choose storage: SQLite or MMKV
-- [ ] Install library: `expo-sqlite` or `react-native-mmkv`
-- [ ] Create schema:
+**Offline and guest requirements:** Scanning, saving, history, dashboard, detail view, and deletion must work for a guest with no account and no internet, including on first launch.
 
-  ```typescript
-  ScanRecord {
-    id: string
-    imagePath: string
-    timestamp: Date
-    riskLevel: 'low' | 'high' | 'uncertain'
-    topClass: string
-    malignantProbability: number
-    allProbabilities: Record<string, number>
-    gatekeeperPassed: boolean
-  }
-  ```
+#### 2.1 Database and storage layer
 
-#### 2.2 Implement Dashboard (Home Screen)
+- [ ] Install and configure `expo-sqlite`
+- [ ] Create schema versioning and migrations from day one
+- [ ] Create one repository/storage layer for all screens; screens must not access SQLite directly
+- [ ] Create the scan table with:
+  - [ ] UUID `id`, `createdAt`, `updatedAt`, and nullable `deletedAt` timestamps
+  - [ ] `syncState` (`local-only`, `pending`, or `synced`)
+  - [ ] `ownerId` (empty for guests)
+  - [ ] `modelVersion`
+  - [ ] Relative `imagePath` and `thumbnailPath`
+  - [ ] Risk level, top class, malignant probability, and all probabilities as JSON text
+  - [ ] Optional `bodySite`, `symptomNotes`, and `lesionId`
+- [ ] Create a settings table for sync choice, consent timestamp, and privacy-text version
+- [ ] Compute total scans, last scan date, and streak from stored data rather than persisting derived values
 
-- [ ] Greeting section ("Good Morning")
-- [ ] Stats cards (Total Scans, Last Scan date, Streak)
-- [ ] "Ready to Scan?" CTA card -> navigate to Scan screen
-- [ ] Recent Scans list (last 3-5 scans with thumbnails and risk badges)
-- [ ] Pull stats from local storage
+#### 2.2 Photo lifecycle
 
-#### 2.3 Implement Scan History Screen
+- [ ] Store accepted photos under the app-private documents directory in `scans/<scan-id>/`
+- [ ] Save only when the user selects "Save to History"; rejected images are never saved
+- [ ] Store relative paths only, not absolute device paths
+- [ ] Resize saved images and create a thumbnail at save time
+- [ ] Delete the database row and the scan folder together
 
-- [ ] Load all scans from local storage
-- [ ] Display in chronological order (newest first)
-- [ ] Filter tabs: All / High Risk / Low Risk
-- [ ] Search bar (search by date or class name)
-- [ ] Tap scan -> view detailed results
+#### 2.3 Scan result and persistence flow
 
-#### 2.4 Implement Scan Result Screen
+- [ ] Add risk level, top class, confidence, and expandable class probabilities
+- [ ] Add "Save to History" and "Retake" actions
+- [ ] Copy the accepted temporary photo into permanent storage only on save
+- [ ] Preserve guest ownership when no account exists
 
-- [ ] Risk level (large, prominent)
-- [ ] Top predicted class
-- [ ] Confidence percentage
-- [ ] "Save to History" button
-- [ ] "Retake" button
-- [ ] Option to view all class probabilities (expandable)
+#### 2.4 Scan History and Detail
 
-#### 2.5 Navigation Polish
+- [ ] Show scans newest first
+- [ ] Add All / High Risk / Low Risk filters
+- [ ] Add search by date or class
+- [ ] Open a scan detail view with the full result, photo, notes, and delete action
 
-- [x] Ensure bottom tab navigation works correctly
-- [ ] Add transitions between screens
-- [ ] Handle back button behavior
-- [ ] Add loading states throughout
+#### 2.5 Dashboard
+
+- [ ] Compute total scans, last scan date, and streak from the repository
+- [ ] Show recent scans with thumbnails and risk badges
+- [ ] Add the scan call-to-action
+
+#### 2.6 Privacy tools and navigation
+
+- [ ] Add "Export my data"
+- [ ] Add "Delete all my data", including guest data and photo folders
+- [x] Keep bottom-tab navigation working
+- [ ] Add transitions, back behavior, and loading states
+
+**Definition of done:** A guest with no internet can scan, save, browse, search, open, and delete scans; delete all data; force-close; and reopen without losing saved records.
 
 ---
 
-### Phase 3: Secondary Features & Polish (LOWER PRIORITY)
+### Phase 3: Accounts, Secondary Features, and Cloud Sync (LOWER PRIORITY)
 
-**Goal:** Add secondary features and visual polish.
+**Goal:** Add accounts and secondary features, then optional cloud backup in a risk-controlled sequence.
 
 **Status:** Not Started
 
-**Depends on:** Phase 2 complete (core app functional)
+**Depends on:** Phase 2 complete
 
-#### 3.1 Authentication (Clerk + MongoDB)
+#### 3.1 Accounts and consent
 
-- [x] Set up Clerk authentication (integrated with persistent token cache)
-- [ ] Create backend API (Node.js + Express + MongoDB)
-- [ ] Set up Clerk webhooks -> sync users to MongoDB
-- [ ] Implement JWT-based API authentication
-- [ ] Add login/register screens
+- [x] Keep the existing Clerk integration
+- [ ] Finish login and registration while preserving guest mode
+- [ ] Add a separate, unselected signup consent choice for cloud sync
+- [ ] Make the same sync setting available later in Settings
+- [ ] Store consent choice, timestamp, and privacy-text version locally and in the cloud record
+- [ ] Attach guest scans to a new account by filling `ownerId`
+- [ ] When signing into an existing account with guest scans, ask whether to merge them
+- [ ] Return to guest state on sign-out and isolate scans by owner
 
-#### 3.2 Optional Cloud Sync
+#### 3.2 Secondary features
 
-- [ ] Design sync API endpoints
-- [ ] Implement "Sync to Cloud" toggle in settings
-- [ ] Upload scan metadata (not images, for privacy)
-- [ ] Sync scan history across devices
-- [ ] Handle offline -> online sync conflicts
+- [ ] Learn screen with the lesion guide
+- [ ] Profile, Settings, Privacy, Help, and Sign Out flows
+- [ ] Urgent result screen
+- [ ] Symptom checker
+- [ ] Dermatologist finder
+- [ ] Visual polish, accessibility, responsive layout, and haptics
 
-#### 3.3 Lesion Guide (Learn Screen)
+#### 3.3 Optional cloud sync (last)
 
-- [ ] Create static educational content (8 lesion types)
-- [ ] 2-column grid layout with lesion images
-- [ ] Filter tabs (All / Malignant / Benign)
-- [ ] Tap lesion -> detailed info screen
+- [ ] Build a Node.js + Express backend with MongoDB Atlas; keep credentials on the server
+- [ ] Verify the Clerk token on every request and derive identity from the token, never the request body
+- [ ] Add Clerk user-created and user-deleted webhooks
+- [ ] Add users and scans collections with a unique user ID plus scan ID index
+- [ ] Implement repeat-safe batch upload, changed-scan download, consent update, cloud-delete, and account-delete APIs
+- [ ] Upload scan metadata only; photos remain on the phone by default
+- [ ] Upload pending records after save, on app open with internet, or from a manual "Sync now" action
+- [ ] Use deletion markers and latest-update-wins for the limited mutable fields
+- [ ] Restore metadata on a new phone with placeholder images when photos are unavailable
+- [ ] Explain at opt-in that history is backed up but photos stay on the phone
+- [ ] When sync changes from on to off, stop uploads immediately and offer explicit cloud-delete choices without changing local data
+- [ ] When sync changes from off to on, ask whether to upload existing history or only future scans
+- [ ] Keep local data when signing out, stop cloud access, and remove cloud data from both Clerk and MongoDB on account deletion
 
-#### 3.4 Profile Screen
+---
 
-- [ ] User info display
-- [ ] Menu navigation (Settings, Privacy, Help)
-- [ ] Link to GitHub repo
-- [ ] Sign Out button
+### Cross-phase acceptance tests
 
-#### 3.5 Symptom Checker
-
-- [ ] Multi-step form (body location, duration, changes)
-- [ ] Body zone selector (interactive illustration)
-- [ ] Save symptom data with scan
-- [ ] Optional: use symptoms to adjust risk assessment
-
-#### 3.6 Find a Dermatologist
-
-- [ ] Map integration (Google Maps or similar)
-- [ ] Location search
-- [ ] Static list of dermatologists (or API integration)
-- [ ] "Book" button (placeholder or external link)
-
-#### 3.7 Urgent Result Screen
-
-- [ ] High-risk alert UI (red theme)
-- [ ] Prominent "Find Dermatologist" CTA
-- [ ] Clear explanation of high-risk result
-- [ ] Save & Continue option
-
-#### 3.8 Visual Polish
-
-- [ ] Refine spacing and alignment across all screens
-- [ ] Add micro-interactions (button press states, transitions)
-- [ ] Add haptic feedback where appropriate
-- [ ] Ensure design consistency with DESIGN.md
-- [ ] Test on different screen sizes
-- [ ] Accessibility improvements (contrast, font scaling)
+- [ ] Guest with no internet can scan, save, browse, search, delete, force-close, and reopen without losing data
+- [ ] Deleting a scan removes both its database row and photo folder
+- [ ] Guest-to-account attachment and guest-scan merge choices work correctly
+- [ ] Sync can be toggled on and off with and without internet without losing local data
+- [ ] Interrupted uploads can be retried without duplicate records
+- [ ] Separate accounts on one phone cannot see one another's scans
 
 ---
 
@@ -282,25 +275,30 @@ if (malignantProb >= 0.272) {
 ### Decided
 
 1. Platform: React Native (Expo with EAS Custom Dev Client)
-2. ML Model: `fairdermet_float32.tflite` (already trained)
+2. ML Model: `projectVarnaNet_float32.tflite` (already trained)
 3. Gatekeeper: Port Python logic to TypeScript + OpenCV
-4. Threshold: 0.272 (from model_manifest.json)
+4. Threshold: 0.2550 (from model_manifest.json)
 5. Calibrated gatekeeper thresholds for mobile execution
 6. Phase 1 first: ML pipeline before UI polish
+7. Local scan database: SQLite via `expo-sqlite`
+8. Scan photos: app-private files with relative paths stored in SQLite
+9. Guest mode: core scanning and history work without an account or network
+10. Cloud sync: optional, opt-in, metadata-only backup through a Node.js/Express API and MongoDB Atlas
 
 ### To Decide Later
 
-1. Local storage: SQLite vs MMKV (decide in Phase 2)
-2. Cloud backend hosting: Railway, Render, Vercel, or self-hosted
-3. Map provider for Find a Dermatologist: Google Maps vs Mapbox vs static list
-4. Production deployment: Google Play / TestFlight / APK download
+1. Cloud backend hosting details
+2. Map provider for Find a Dermatologist: Google Maps vs Mapbox vs static list
+3. Production deployment: Google Play / TestFlight / APK download
 
 ---
 
 ## Progress Tracking
 
-- Phase 1: In Progress (30%)
+- Phase 1: Complete (100%)
 - Phase 2: Not Started (0%)
 - Phase 3: Not Started (0%)
 
-**Next Task:** Start Phase 1.3 (Model Integration & Preprocessing Pipeline)
+**Next Task:** Begin Phase 2.1 (SQLite database and storage layer)
+
+**Architecture reference:** `Docs/PROJECT VARNA: DATA ARCHITECTURE AND REMAINING PHASES PLAN.md` is the source of truth for data ownership, photo lifecycle, consent, and sync behavior. This roadmap is the actionable implementation tracker.

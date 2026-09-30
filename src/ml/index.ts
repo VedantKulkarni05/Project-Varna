@@ -13,7 +13,7 @@
  * ```
  */
 
-import { validateGatekeeper } from './gatekeeper.ts'
+import { validateGatekeeper, validateModelConfidence } from './gatekeeper.ts'
 import { loadModel, runInference } from './inference.ts'
 import { preprocessImage } from './preprocessing.ts'
 import { assessRisk } from './riskAssessment.ts'
@@ -61,7 +61,27 @@ export async function runSkinAssessment(imageUri: string): Promise<SkinAssessmen
     console.log('[ML Pipeline] Running inference...')
     const modelOutput = await runInference(inputTensor)
 
-    // Step 3: Assess risk
+    // Step 3: Validate model confidence after inference. This is necessarily
+    // post-inference because entropy and confidence require model output.
+    const confidenceResult = validateModelConfidence(modelOutput.probabilities)
+    if (!confidenceResult.passed) {
+      return {
+        success: false,
+        error: getGatekeeperErrorMessage('low_confidence'),
+        gatekeeper: {
+          ...gatekeeperResult,
+          passed: false,
+          failureReason: 'low_confidence',
+          metrics: {
+            ...gatekeeperResult.metrics!,
+            entropy: confidenceResult.entropy,
+          },
+        },
+        processingTimeMs: Date.now() - startTime,
+      }
+    }
+
+    // Step 4: Assess risk
     console.log('[ML Pipeline] Assessing risk...')
     const riskAssessment = assessRisk(modelOutput)
 
@@ -130,4 +150,3 @@ export type {
 // Re-export utility functions
 export { getClinicalThreshold } from './inference.ts'
 export { formatProbability, getRiskColor, getRiskLevelDescription } from './riskAssessment.ts'
-

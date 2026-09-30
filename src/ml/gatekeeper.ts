@@ -11,25 +11,26 @@
  * helpful feedback to users to retake photos when needed.
  */
 
-import { readAsStringAsync } from 'expo-file-system/legacy'
-import { ColorConversionCodes, DataTypes, OpenCV } from 'react-native-fast-opencv'
+import { ColorConversionCodes, DataTypes, Mat, OpenCV } from 'react-native-fast-opencv'
 import type { GatekeeperResult } from './types'
+import {
+  GATEKEEPER_POLICY,
+  validateConfidence,
+  validateSkinCoverageWithAgreement,
+  validateStructuralMetrics,
+} from './gatekeeperPolicy'
 
 // Calibrated thresholds for real-world mobile capture and diverse skin tones.
 // 1. Minimum skin fraction relaxed to 5% to support close-up lesion framing and varied skin tones.
-// 2. Maximum edge density adjusted to 22% so high-resolution natural skin texture/hair isn't rejected as artificial.
-const MIN_COLORSPACE_FRACTION = 0.05 // 5% minimum skin tone coverage
-const MAX_EDGE_DENSITY = 0.22 // Up to 22% edge density allowed
-
 /**
  * Gatekeeper validation for skin lesion images.
- * Image must pass all three layers to proceed to ML inference.
+ * Runs the two checks that can be evaluated before inference. Confidence and
+ * entropy are evaluated after inference by validateModelConfidence().
  *
  * @param imageUri - Local file path to the image
- * @param probabilities - Optional model output probabilities for confidence/entropy checks
  * @returns GatekeeperResult with validation result and diagnostic metrics
  */
-export async function validateGatekeeper(imageUri: string, probabilities?: number[]): Promise<GatekeeperResult> {
+export async function validateGatekeeper(imageUri: string): Promise<GatekeeperResult> {
   try {
     console.log('[Gatekeeper] Starting validation for:', imageUri)
 
@@ -37,27 +38,26 @@ export async function validateGatekeeper(imageUri: string, probabilities?: numbe
     const imageData = await loadImageWithOpenCV(imageUri)
     console.log('[Gatekeeper] Image loaded and normalized:', imageData.width, 'x', imageData.height)
 
-    // Step 2: Apply 3-layer validation
+    // Step 2: Apply pre-inference validation.
     const colorResult = performColorSpaceValidation(imageData)
     const structuralResult = performStructuralValidation(imageData)
-    const confidenceResult = performConfidenceValidation(probabilities)
-
-    // Step 3: Combine results and determine final validation
-    const passed = colorResult.passed && structuralResult.passed && confidenceResult.passed
+    // Confidence/entropy validation runs after model inference; see
+    // validateModelConfidence(). These pre-inference checks prevent invalid
+    // image inputs from reaching the model.
+    const passed = colorResult.passed && structuralResult.passed
 
     console.log('[Gatekeeper] Validation results:')
     console.log('  Color space passed:', colorResult.passed, 'skin fraction:', colorResult.skinFraction.toFixed(3), 'reasons:', colorResult.reasons)
     console.log('  Structural passed:', structuralResult.passed, 'variance:', structuralResult.variance.toFixed(1), 'edge density:', structuralResult.edgeDensity.toFixed(4), 'reasons:', structuralResult.reasons)
-    console.log('  Confidence passed:', confidenceResult.passed, 'confidence:', confidenceResult.topConfidence.toFixed(3), 'entropy:', confidenceResult.entropy.toFixed(3))
 
     const result: GatekeeperResult = {
       passed,
-      failureReason: passed ? undefined : determineFailureReason(colorResult, structuralResult, confidenceResult),
+      failureReason: passed ? undefined : determineFailureReason(colorResult, structuralResult),
       metrics: {
         skinFraction: colorResult.skinFraction,
         variance: structuralResult.variance,
         edgeDensity: structuralResult.edgeDensity,
-        entropy: confidenceResult.entropy
+        entropy: undefined
       }
     }
 
@@ -73,6 +73,11 @@ export async function validateGatekeeper(imageUri: string, probabilities?: numbe
       failureReason: 'structural_invalid'
     }
   }
+}
+
+/** Validates model confidence after inference. */
+export function validateModelConfidence(probabilities: readonly number[]) {
+  return validateConfidence(probabilities)
 }
 
 /**
@@ -98,8 +103,7 @@ async function loadImageWithOpenCV(imageUri: string): Promise<{ data: Uint8Array
       throw new Error('Image manipulation failed to produce base64 string')
     }
 
-    const OpenCVAny = OpenCV as any
-    const image = OpenCVAny.Mat.createFromBase64(standardizedAsset.base64)
+    const image = Mat.createFromBase64(standardizedAsset.base64)
 
     // Validate that image was loaded successfully
     if (!image || typeof image !== 'object' || !('cols' in image) || !('rows' in image) || image.cols === 0 || image.rows === 0) {
@@ -110,15 +114,15 @@ async function loadImageWithOpenCV(imageUri: string): Promise<{ data: Uint8Array
     const height = image.rows
 
     // Convert to RGB format (OpenCV uses BGR by default)
-    const rgbImage = OpenCVAny.Mat.create(height, width, DataTypes.CV_8UC3)
-    OpenCVAny.cvtColor(image, rgbImage, ColorConversionCodes.COLOR_BGR2RGB)
+    const rgbImage = Mat.create(height, width, DataTypes.CV_8UC3)
+    OpenCV.cvtColor(image, rgbImage, ColorConversionCodes.COLOR_BGR2RGB)
 
     // Extract pixel data as Uint8Array
     const data = rgbImage.toBuffer('uint8').buffer
 
     // Cleanup
-    await OpenCVAny.delete(image)
-    await OpenCVAny.delete(rgbImage)
+    image.release()
+    rgbImage.release()
 
     return { data, width, height }
   } catch (error) {
@@ -159,19 +163,16 @@ function performColorSpaceValidation(imageData: { data: Uint8Array; width: numbe
   const skinMaskYCrCb = detectSkinYCrCb(ycrcbData, width, height)
   const skinMaskHsv = detectSkinHsv(hsvData, width, height)
 
-  // Either detector can provide the skin signal; camera lighting can vary significantly.
+  // Small signals must be confirmed by both detectors. This prevents a warm
+  // metallic/plastic object from passing due to one permissive colour range.
   const ycrcbFraction = calculateMaskFraction(skinMaskYCrCb, width, height)
   const hsvFraction = calculateMaskFraction(skinMaskHsv, width, height)
-  const skinFraction = Math.max(ycrcbFraction, hsvFraction)
-
-  const reasons: string[] = []
-  if (skinFraction < MIN_COLORSPACE_FRACTION) {
-    reasons.push(`Low skin-tone coverage (YCrCb: ${(ycrcbFraction * 100).toFixed(1)}%, HSV: ${(hsvFraction * 100).toFixed(1)}%, need >=${(MIN_COLORSPACE_FRACTION * 100).toFixed(0)}%)`)
-  }
+  const agreedFraction = calculateMaskAgreementFraction(skinMaskYCrCb, skinMaskHsv, width, height)
+  const coverage = validateSkinCoverageWithAgreement(ycrcbFraction, hsvFraction, agreedFraction)
   return {
-    passed: skinFraction >= MIN_COLORSPACE_FRACTION,
-    skinFraction,
-    reasons
+    passed: coverage.passed,
+    skinFraction: coverage.skinFraction,
+    reasons: coverage.reasons,
   }
 }
 
@@ -300,6 +301,14 @@ function calculateMaskFraction(mask: Uint8Array, width: number, height: number):
   return skinPixels / totalPixels
 }
 
+function calculateMaskAgreementFraction(first: Uint8Array, second: Uint8Array, width: number, height: number): number {
+  let matchingSkinPixels = 0
+  for (let index = 0; index < width * height; index += 1) {
+    if (first[index] === 255 && second[index] === 255) matchingSkinPixels += 1
+  }
+  return matchingSkinPixels / (width * height)
+}
+
 /**
  * Layer 2: Structural complexity analysis.
  * Calculates image variance and edge density to detect artificial objects vs clear skin.
@@ -310,7 +319,6 @@ function performStructuralValidation(imageData: { data: Uint8Array; width: numbe
   edgeDensity: number;
   reasons: string[];
 } {
-  const reasons: string[] = []
   const { data, width, height } = imageData
 
   // Convert to grayscale (Y component from RGB)
@@ -327,26 +335,15 @@ function performStructuralValidation(imageData: { data: Uint8Array; width: numbe
   // Calculate variance (contrast)
   const variance = calculateVariance(grayData, width, height)
 
-  // Calculate edge density using gradient magnitude
-  const edgeDensity = calculateEdgeDensity(grayData, width, height)
-
-  // Check rejection criteria (adjusted for better skin lesion detection)
-// Increased minimum variance to ensure sufficient texture/detail (skin has more variation than plain objects)
-// Tightened edge density range to reject both very smooth (artificial) and very complex (toys/watches) images
-  if (variance < 180) {
-    reasons.push(`Low variance (${variance.toFixed(1)}, need >=180) - image may be too uniform/artificial`)  }
-
-  if (edgeDensity < 0.005) {
-    reasons.push(`Low edge density (${(edgeDensity * 100).toFixed(2)}%, need >=0.5%) - image may be too smooth/artificial`)  }
-
-  if (edgeDensity > MAX_EDGE_DENSITY) {
-    reasons.push(`High edge density (${(edgeDensity * 100).toFixed(2)}%, need <=${MAX_EDGE_DENSITY * 100}%) - image may contain complex artificial objects (toys, watches, etc.)`)  }
+  // Use OpenCV Canny, matching the Python reference implementation.
+  const edgeDensity = calculateCannyEdgeDensity(data, width, height)
+  const structuralValidation = validateStructuralMetrics(variance, edgeDensity)
 
   return {
-    passed: variance >= 120 && edgeDensity >= 0.001 && edgeDensity <= MAX_EDGE_DENSITY,
+    passed: structuralValidation.passed,
     variance,
     edgeDensity,
-    reasons
+    reasons: structuralValidation.reasons
   }
 }
 
@@ -363,106 +360,41 @@ function calculateVariance(grayData: Float32Array, width: number, height: number
   return variance / totalPixels
 }
 
-function calculateEdgeDensity(grayData: Float32Array, width: number, height: number): number {
-  // Simplified edge detection using gradient magnitude
-  let edgePixels = 0
+function calculateCannyEdgeDensity(rgbData: Uint8Array, width: number, height: number): number {
+  const rgbImage = Mat.createFromBuffer('uint8', height, width, 3, rgbData)
+  const grayscaleImage = Mat.create(height, width, DataTypes.CV_8UC1)
+  const edgesImage = Mat.create(height, width, DataTypes.CV_8UC1)
 
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const idx = y * width + x
-      const left = grayData[idx - 1]
-      const right = grayData[idx + 1]
-      const up = grayData[idx - width]
-      const down = grayData[idx + width]
-
-      // Calculate gradient magnitude
-      const gradientX = right - left
-      const gradientY = down - up
-      const magnitude = Math.sqrt(gradientX * gradientX + gradientY * gradientY)
-
-      // Threshold for edge detection (adjustable)
-      if (magnitude > 15) {
-        edgePixels++
-      }
+  try {
+    OpenCV.cvtColor(rgbImage, grayscaleImage, ColorConversionCodes.COLOR_RGB2GRAY)
+    OpenCV.Canny(
+      grayscaleImage,
+      edgesImage,
+      GATEKEEPER_POLICY.cannyThreshold1,
+      GATEKEEPER_POLICY.cannyThreshold2,
+    )
+    const edges = edgesImage.toBuffer('uint8').buffer
+    let edgePixels = 0
+    for (const value of edges) {
+      if (value !== 0) edgePixels += 1
     }
+    return edgePixels / (width * height)
+  } finally {
+    rgbImage.release()
+    grayscaleImage.release()
+    edgesImage.release()
   }
-
-  return edgePixels / (width * height)
 }
 
 /**
  * Layer 3: Model confidence validation.
  * Checks prediction confidence and uncertainty using entropy.
  */
-function performConfidenceValidation(probabilities?: number[]): {
-  passed: boolean;
-  topConfidence: number;
-  entropy: number;
-  topClassIdx: number;
-  reasons: string[];
-} {
-  const reasons: string[] = []
-
-  if (!probabilities || probabilities.length === 0) {
-    return {
-      passed: true,
-      topConfidence: 0,
-      entropy: 0,
-      topClassIdx: 0,
-      reasons: []
-    }
-  }
-
-  // Find top prediction
-  let topConfidence = 0
-  let topClassIdx = 0
-  for (let i = 0; i < probabilities.length; i++) {
-    if (probabilities[i] > topConfidence) {
-      topConfidence = probabilities[i]
-      topClassIdx = i
-    }
-  }
-
-  // Calculate entropy (uncertainty measure)
-  const entropy = calculateEntropy(probabilities)
-  const maxEntropy = Math.log(probabilities.length)
-  const normalizedEntropy = entropy / maxEntropy
-
-  // Check rejection criteria (adjusted for better confidence validation thresholds)
-// Increased minimum confidence threshold to reduce false positives
-// Lowered entropy threshold to reject uncertain predictions more aggressively
-  if (topConfidence < 0.5) {
-    reasons.push(`Low prediction confidence (${(topConfidence * 100).toFixed(1)}%, need >=50%)`)  }
-
-  if (normalizedEntropy > 0.85) {
-    reasons.push(`High prediction uncertainty (entropy ${normalizedEntropy.toFixed(2)})`)  }
-
-  return {
-    passed: topConfidence >= 0.3 && normalizedEntropy <= 0.92,
-    topConfidence,
-    entropy: normalizedEntropy,
-    topClassIdx,
-    reasons
-  }
-}
-
-function calculateEntropy(probabilities: number[]): number {
-  let entropy = 0
-  for (let i = 0; i < probabilities.length; i++) {
-    if (probabilities[i] > 0) {
-      entropy -= probabilities[i] * Math.log(probabilities[i])
-    }
-  }
-  return entropy
-}
-
 function determineFailureReason(
   color: { passed: boolean; reasons: string[] },
   structural: { passed: boolean; reasons: string[] },
-  confidence: { passed: boolean; reasons: string[] }
 ): 'no_skin_detected' | 'poor_quality' | 'low_confidence' | 'structural_invalid' {
-  if (!color.passed) return 'poor_quality'
+  if (!color.passed) return 'no_skin_detected'
   if (!structural.passed) return 'structural_invalid'
-  if (!confidence.passed) return 'low_confidence'
-  return 'poor_quality'  // fallback - use 'poor_quality' instead of 'structural_invalid' to match type constraints
+  return 'poor_quality'
 }

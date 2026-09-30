@@ -235,7 +235,7 @@ export default function LoginScreen() {
           {/* Bottom Link */}
           <View className="flex-row justify-center mt-xl">
             <Text className="font-body text-link text-text-secondary">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
             </Text>
 
             <Link href="/(auth)/register">
