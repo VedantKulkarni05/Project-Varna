@@ -3,9 +3,9 @@ PROJECT VARNA: DATA ARCHITECTURE AND REMAINING PHASES PLAN
 1.  SUMMARY OF DECISIONS
 
 
-*   Phase 1 (on-device camera/gallery scan, gatekeeper, TFLite inference, risk result) is complete and stays unchanged.
+*   Phase 1 (on-device camera/gallery scan, gatekeeper, TFLite inference, risk result) is complete. Deterministic fixtures, model-contract validation, preprocessing-contract tests, and an Android repeat-inference procedure have been added; the physical-device memory run remains pending.
 
-*   Local database: SQLite (expo-sqlite). This is the source of truth on the phone.
+*   Local database: SQLite (expo-sqlite). This is the source of truth on the phone. MMKV is not used for scan data.
 
 *   MMKV is not used for scan data. It may be used for tiny UI preferences only, or not at all.
 
@@ -43,7 +43,7 @@ Rules:
 
 *   Save only on "Save to History." Until the user taps it, the captured photo stays in the temporary cache, which the phone may clear at any time. On save, copy the image into the permanent folder.
 
-*   Store relative paths (for example scans//image.jpg), never full paths. Full paths can change after app updates or restores.
+*   Store relative paths (for example `scans/<scan-id>/image.jpg`), never full paths. Full paths can change after app updates or restores.
 
 *   Create a small thumbnail at save time and use it in the dashboard and history lists. Loading full photos into lists makes scrolling slow.
 
@@ -97,7 +97,7 @@ Other rules:
 
 *   Use schema versioning and migrations from day one.
 
-*   Derived values such as total scans, last scan date, and streak are computed from the data and are not stored or synced.
+*   Derived values such as total scans, last scan date, and consecutive-day streak are computed from the data and are not stored or synced.
 
 
 1.  PHASE 2 PLAN (LOCAL APP)
@@ -105,7 +105,7 @@ Other rules:
 
 Goal: a complete, usable app with local persistence. No account or network needed.
 
-Step 1: Database setup. Create the schema, the settings table, migrations, and the storage layer.Step 2: Photo handling. Create the folder structure, copy-on-save, thumbnail generation, and delete-with-photo.Step 3: Scan Result screen. Risk level, top class, confidence, expandable class probabilities, "Save to History," and "Retake."Step 4: Scan History screen. Newest first, filters (All, High Risk, Low Risk), search by date or class, and tap to open details.Step 5: Scan Detail screen. Full result, photo, notes field, and a delete button.Step 6: Dashboard. Total scans, last scan date, streak, and the recent scans list, all computed from the database.Step 7: Privacy tools. "Export my data" and "Delete all my data," working for guests too.Step 8: Navigation polish and loading states.
+Step 1: Database setup is implemented with versioned SQLite migrations, repositories, scan records, and settings. Step 2: Photo handling is implemented with copy-on-save, resized images, thumbnails, relative paths, orphan cleanup, and deletion. Step 3: The Scan Result screen persists accepted results only after "Save to History," with rollback if database insertion fails. Step 4: Scan History is implemented with newest-first ordering, All / High Risk / Follow-up filters, search by date or class, and detail navigation. Step 5: Scan Detail is implemented with the full result, photo, notes, and individual deletion. Step 6: The Dashboard computes totals, last scan date, and a real consecutive-day streak from SQLite. Step 7: Privacy tools remain. Step 8: Navigation polish and loading states remain.
 
 Definition of done: a guest with no internet can scan, save, browse, search, open, and delete scans, and can delete everything. Force-closing and reopening the app loses nothing.
 
@@ -286,10 +286,10 @@ Keep no matter what: Phase 2 completely, guest mode, delete-all, consent screen,
 
 *   Roadmap: change "SQLite or MMKV, decide in Phase 2" to "SQLite decided." Also add the reordered Phase 3 (accounts, secondary features, sync last), and note that sync uploads metadata only.
 
-*   Project document, tech stack table: change "SQLite / MMKV" to SQLite for scan history, with MMKV for small preferences only if used.
+*   Project document, tech stack table: SQLite is now the source of truth for scan history; MMKV is not used for scan records and may be used only for small UI preferences if needed.
 
 *   Project document, tech stack table: the TensorFlow Lite row currently says "Image preprocessing and data augmentation during training," which looks like a copy-paste error. It should describe on-device model inference.
 
-*   README and Technical Handover: the audit found claims about storage that is not built yet and contradictory notes about SQLite/MMKV. Mark storage as Phase 2 (planned) until it exists.
+*   README and Technical Handover: the audit found claims about storage that was not built at the time. SQLite scan persistence, photo lifecycle, history, detail, and dashboard flows are now implemented; privacy export/delete-all and native persistence verification remain.
 
 *   Add one sentence to the project document explaining that cloud sync is optional and opt-in, so it does not conflict with the "fully offline" claim.

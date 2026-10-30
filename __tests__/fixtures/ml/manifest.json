@@ -1,0 +1,18 @@
+{
+  "lesion-like.png": {
+    "purpose": "synthetic lesion-like skin image",
+    "sha256": "c6c57ce22b4d2ba2641ca220f41b8d7fd886bb9a5831ec39bacb992825fbd922"
+  },
+  "clear-skin.png": {
+    "purpose": "uniform skin-colour image",
+    "sha256": "920ced7c199a18189a4cea2e68e5b4c3a01df3972e44056d5cd105d8ad34b096"
+  },
+  "object-like.png": {
+    "purpose": "high-frequency non-skin object proxy",
+    "sha256": "759ef1888aff9e705ddcc1dc9e5ef932b811e626e75ac49a32dd28edc322b279"
+  },
+  "blurry.png": {
+    "purpose": "low-detail blurred image",
+    "sha256": "c9deedf551de8a823f5ea1d5b882f323018f25833fcf955f696c0e9df358016c"
+  }
+}

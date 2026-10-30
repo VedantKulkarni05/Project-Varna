@@ -128,13 +128,14 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
         </View>
 
         {/* Bottom Actions */}
-        <View className='mt-auto gap-md pb-lg'>
+        <View className='mt-auto pb-lg'>
+          <View className='rounded-[28px] border border-[#D8E2DF] bg-[#F7FAF9] p-sm'>
           <Pressable
             accessibilityRole='button'
             accessibilityLabel='Get started'
             testID='onboarding-get-started-button'
             onPress={handleGetStarted}
-            className='flex-row items-center justify-center gap-[12px] rounded-full bg-cta-bg px-xl py-md shadow-deep active:opacity-80'
+            className='flex-row items-center justify-center gap-[12px] rounded-[20px] bg-cta-bg px-xl py-[18px] shadow-deep active:opacity-80'
           >
             <Text className='font-heading text-cta-label text-text-cta'>
               Get Started
@@ -147,11 +148,12 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
             accessibilityLabel='I already have an account'
             testID='onboarding-existing-account-button'
             onPress={handleExistingAccount}
-            className='items-center active:opacity-70'
+            className='mt-sm flex-row items-center justify-center rounded-[18px] border border-[#D8E2DF] bg-white px-lg py-md active:opacity-70'
           >
-            <Text className='font-body-semibold text-link text-text-link'>
+            <Text className='font-body-semibold text-link text-text-primary'>
               I already have an account
             </Text>
+            <Ionicons name='arrow-forward' size={16} color='#00687B' style={{ marginLeft: 8 }} />
           </Pressable>
 
           <Pressable
@@ -159,14 +161,19 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
             accessibilityLabel='Continue as Guest'
             testID='onboarding-guest-button'
             onPress={handleGuestMode}
-            className='items-center active:opacity-70'
+            className='mt-xs flex-row items-center justify-center px-lg py-sm active:opacity-70'
           >
-            <Text className='font-body text-disclaimer text-text-secondary'>
-              Continue as Guest (Preview)
+            <Ionicons name='eye-outline' size={16} color='#3D494D' style={{ marginRight: 6 }} />
+            <Text className='font-body text-link text-text-secondary'>
+              Continue as guest
+            </Text>
+            <Text className='ml-xs font-body text-disclaimer text-text-disclaimer'>
+              (Preview)
             </Text>
           </Pressable>
+          </View>
 
-          <Text className='text-center font-body text-disclaimer text-text-disclaimer'>
+          <Text className='mt-lg text-center font-body text-disclaimer text-text-disclaimer'>
             {COPY.disclaimer}
           </Text>
         </View>
@@ -188,4 +195,3 @@ const OnboardingScreen = () => {
 }
 
 export default OnboardingScreen
-

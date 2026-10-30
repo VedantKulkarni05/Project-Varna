@@ -1,0 +1,179 @@
+@startuml
+' ============================================================
+' DFD LEVEL 2 - REORGANIZED
+' Layout idea:
+'   * 5 sections stacked top-to-bottom (A, B, C, D, E)
+'   * flow inside each section runs left-to-right
+'   * each section has its own copy of the User / Cloud / Data
+'     stores it touches (standard DFD practice), so there are
+'     almost no long arrows crossing between sections
+' ============================================================
+left to right direction
+
+!theme plain
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam nodesep 25
+skinparam ranksep 40
+skinparam padding 4
+
+skinparam arrow {
+    Color #455A64
+    FontColor #37474F
+    FontSize 9
+}
+skinparam package {
+    BackgroundColor #FAFBFC
+    BorderColor #90A4AE
+    FontSize 13
+    FontStyle bold
+}
+skinparam rectangle<<process>> {
+    BackgroundColor #E3F2FD
+    BorderColor #1565C0
+    RoundCorner 18
+}
+skinparam rectangle<<store>> {
+    BackgroundColor #FFF8E1
+    BorderColor #EF6C00
+    RoundCorner 0
+}
+skinparam rectangle<<entity>> {
+    BackgroundColor #37474F
+    BorderColor #263238
+    FontColor #FFFFFF
+    RoundCorner 0
+}
+
+!procedure $P($a, $id, $n)
+rectangle "**$id**\n$n" as $a <<process>>
+!endprocedure
+!procedure $S($a, $id, $n)
+rectangle "**$id** | $n" as $a <<store>>
+!endprocedure
+!procedure $E($a, $n)
+rectangle "$n" as $a <<entity>>
+!endprocedure
+
+' ============================================================
+' A. ASSESSMENT  (one clean left-to-right row)
+' ============================================================
+package "A. Assessment" as A {
+    $E(UA1, "User")
+    $P(P21, "2.1", "Capture Image")
+    $P(P31, "3.1", "Validate Image")
+    $P(P41, "4.1", "Preprocess")
+    $P(P42, "4.2", "Run Inference")
+    $P(P51, "5.1", "Generate Result")
+    $P(P52, "5.2", "Present Result")
+    $E(UA2, "User")
+    $S(D3, "D3", "ML Model")
+
+    UA1 --> P21 : image
+    P21 --> P31 : raw image
+    P31 --> P41 : valid image
+    P41 --> P42 : tensor
+    P42 --> P51 : probabilities
+    P51 --> P52 : result
+    P52 --> UA2 : risk result
+    D3  --> P42 : weights
+    P31 --> UA2 : invalid image
+}
+
+' ============================================================
+' B. PERSISTENCE
+' ============================================================
+package "B. Persistence" as B {
+    $P(P61, "6.1", "Save Scan")
+    $S(D1B, "D1", "Scan History DB")
+    $S(D2B, "D2", "Image Storage")
+    $P(P62, "6.2", "View / Search Scans")
+    $P(P63, "6.3", "Delete Scan")
+    $E(UB, "User")
+
+    P61 --> D1B : scan record
+    P61 --> D2B : image + thumb
+    D1B --> P62 : scans
+    P62 --> UB  : list / detail
+    UB  --> P63 : delete request
+    P63 --> D1B : remove record
+    P63 --> D2B : remove files
+}
+
+' ============================================================
+' C. DASHBOARD & PRIVACY
+' ============================================================
+package "C. Dashboard & Privacy" as C {
+    $S(D1C, "D1", "Scan History DB")
+    $P(P71, "7.1", "Show Dashboard Stats")
+    $P(P81, "8.1", "Export Data")
+    $E(UC, "User")
+    $P(P82, "8.2", "Delete All Data")
+    $S(D2C, "D2", "Image Storage")
+    $E(CC, "Cloud Backend")
+
+    D1C --> P71 : scans
+    P71 --> UC  : stats
+    D1C --> P81 : scans
+    P81 --> UC  : export file
+    UC  --> P82 : delete all
+    P82 --> D1C : purge
+    P82 --> D2C : purge
+    P82 --> CC  : cloud delete
+}
+
+' ============================================================
+' D. AUTH & CONSENT
+' ============================================================
+package "D. Auth & Consent" as D {
+    $E(UD, "User")
+    $P(P91, "9.1", "Guest / Sign In")
+    $P(P92, "9.2", "Store Sync Consent")
+    $P(P93, "9.3", "Delete Account")
+    $E(CD, "Cloud Backend")
+    $S(D4D, "D4", "Account & Consent")
+
+    UD  --> P91 : credentials
+    P91 <--> CD : auth
+    UD  --> P92 : sync choice
+    P92 --> D4D : consent
+    UD  --> P93 : delete account
+    P93 --> CD  : delete request
+}
+
+' ============================================================
+' E. SYNC MANAGER
+' ============================================================
+package "E. Sync Manager" as E {
+    $S(D4E, "D4", "Account & Consent")
+    $S(D1E, "D1", "Scan History DB")
+    $P(P101, "10.1", "Upload Pending Scans")
+    $P(P102, "10.2", "Restore From Cloud")
+    $P(P103, "10.3", "Propagate Delete")
+    $E(CE, "Cloud Backend")
+
+    D4E  --> P101 : consent
+    D1E  --> P101 : unsynced scans
+    P101 --> CE   : upload
+    P101 --> D1E  : synced flag
+    CE   --> P102 : remote data
+    P102 --> D1E  : restored scans
+    P103 --> CE   : delete
+}
+
+' ============================================================
+' FLOWS BETWEEN SECTIONS (kept to the minimum, no ranking effect)
+' ============================================================
+P51 -[norank]-> P61 : result + image
+P63 -[norank]-> P103 : delete event
+
+' ============================================================
+' STACK THE SECTIONS VERTICALLY
+' ============================================================
+A -[hidden]down-> B
+B -[hidden]down-> C
+C -[hidden]down-> D
+D -[hidden]down-> E
+
+@enduml

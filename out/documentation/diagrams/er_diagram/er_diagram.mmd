@@ -1,0 +1,117 @@
+---
+title: Project Varna - Entity Relationship Diagram
+---
+
+flowchart LR
+
+    %% ==========================================
+    %% LOCAL SQLITE STORAGE
+    %% ==========================================
+
+    subgraph LOCAL["LOCAL STORAGE - SQLITE"]
+        direction LR
+
+        SCAN["ScanRecord"]
+
+        ID(["<u>id</u> (PK)"])
+        CREATED(["createdAt"])
+        UPDATED(["updatedAt"])
+        DELETED(["deletedAt"])
+        SYNC(["syncState"])
+        OWNER(["ownerId"])
+        MODEL(["modelVersion"])
+        IMAGE(["imagePath"])
+        THUMB(["thumbnailPath"])
+        RISK(["riskLevel"])
+        CLASS(["topClass"])
+        PROB(["malignantProbability"])
+        ALLPROB(["allProbabilities"])
+        SITE(["bodySite"])
+        NOTES(["symptomNotes"])
+        LESION(["lesionId"])
+
+        SCAN --- ID
+        SCAN --- CREATED
+        SCAN --- UPDATED
+        SCAN --- DELETED
+        SCAN --- SYNC
+        SCAN --- OWNER
+        SCAN --- MODEL
+        SCAN --- IMAGE
+        SCAN --- THUMB
+        SCAN --- RISK
+        SCAN --- CLASS
+        SCAN --- PROB
+        SCAN --- ALLPROB
+        SCAN --- SITE
+        SCAN --- NOTES
+        SCAN --- LESION
+
+        SETTINGS["Settings"]
+
+        SID(["<u>id</u> (PK)"])
+        ENABLED(["syncEnabled"])
+        CONSENT(["consentTimestamp"])
+        PRIVACY(["privacyVersion"])
+
+        SETTINGS --- SID
+        SETTINGS --- ENABLED
+        SETTINGS --- CONSENT
+        SETTINGS --- PRIVACY
+    end
+
+    %% ==========================================
+    %% FUTURE CLOUD STORAGE
+    %% ==========================================
+
+    subgraph CLOUD["FUTURE CLOUD STORAGE"]
+        direction LR
+
+        USERS["Users"]
+        CLERK(["<u>clerkId</u> (PK)"])
+        USER_SYNC(["syncEnabled"])
+        USER_CONSENT(["consentTimestamp"])
+        USER_PRIVACY(["privacyVersion"])
+
+        USERS --- CLERK
+        USERS --- USER_SYNC
+        USERS --- USER_CONSENT
+        USERS --- USER_PRIVACY
+
+        OWNS{"OWNS"}
+
+        SCANS["Scans"]
+
+        SCANID(["<u>scanId</u> (PK)"])
+        USERID(["userId (FK)"])
+        RESULTS(["resultFields"])
+        CLOUD_UPDATED(["updatedAt"])
+        CLOUD_DELETED(["deletedAt"])
+
+        SCANS --- SCANID
+        SCANS --- USERID
+        SCANS --- RESULTS
+        SCANS --- CLOUD_UPDATED
+        SCANS --- CLOUD_DELETED
+
+        USERS ---|"1"| OWNS
+        OWNS ---|"N"| SCANS
+    end
+
+    %% ==========================================
+    %% STYLING
+    %% ==========================================
+
+    classDef localEntity fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A,stroke-width:2px
+    classDef settingsEntity fill:#CCFBF1,stroke:#0D9488,color:#134E4A,stroke-width:2px
+    classDef cloudUser fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
+    classDef cloudScan fill:#FCE7F3,stroke:#DB2777,color:#831843,stroke-width:2px
+    classDef attribute fill:#F8FAFC,stroke:#64748B,color:#334155,stroke-width:1px
+    classDef relationship fill:#FEF3C7,stroke:#D97706,color:#92400E,stroke-width:2px
+
+    class SCAN localEntity
+    class SETTINGS settingsEntity
+    class USERS cloudUser
+    class SCANS cloudScan
+    class ID,CREATED,UPDATED,DELETED,SYNC,OWNER,MODEL,IMAGE,THUMB,RISK,CLASS,PROB,ALLPROB,SITE,NOTES,LESION,SID,ENABLED,CONSENT,PRIVACY,CLERK,USER_SYNC,USER_CONSENT,USER_PRIVACY,SCANID,USERID,RESULTS,CLOUD_UPDATED,CLOUD_DELETED attribute
+    class OWNS relationship

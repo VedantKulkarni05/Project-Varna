@@ -1,0 +1,183 @@
+import type { SQLiteDatabase } from 'expo-sqlite'
+import type {
+    CreateScanInput,
+    DashboardStats,
+    ScanListOptions,
+    ScanRecord,
+} from '../types.ts'
+import { MODEL_VERSION } from '../types.ts'
+
+export async function createScan(
+  db: SQLiteDatabase,
+  input: CreateScanInput,
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO scans (
+      id, createdAt, updatedAt, syncState, ownerId, modelVersion,
+      imagePath, thumbnailPath, riskLevel, topClass, malignantProbability,
+      allProbabilities, bodySite, symptomNotes, lesionId
+    ) VALUES (?, ?, ?, 'local-only', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    input.id,
+    input.createdAt,
+    input.updatedAt,
+    input.ownerId ?? '',
+    input.modelVersion ?? MODEL_VERSION,
+    input.imagePath,
+    input.thumbnailPath,
+    input.riskLevel,
+    input.topClass,
+    input.malignantProbability,
+    JSON.stringify(input.allProbabilities),
+    input.bodySite ?? null,
+    input.symptomNotes ?? null,
+    input.lesionId ?? null,
+  )
+}
+
+export async function getScanById(
+  db: SQLiteDatabase,
+  id: string,
+  ownerId = '',
+): Promise<ScanRecord | null> {
+  return db.getFirstAsync<ScanRecord>(
+    'SELECT * FROM scans WHERE id = ? AND ownerId = ? AND deletedAt IS NULL',
+    id,
+    ownerId,
+  )
+}
+
+export async function updateScanNotes(
+  db: SQLiteDatabase,
+  id: string,
+  symptomNotes: string | null,
+  ownerId = '',
+): Promise<void> {
+  await db.runAsync(
+    'UPDATE scans SET symptomNotes = ?, updatedAt = ? WHERE id = ? AND ownerId = ? AND deletedAt IS NULL',
+    symptomNotes?.trim() || null,
+    new Date().toISOString(),
+    id,
+    ownerId,
+  )
+}
+
+export async function listScans(
+  db: SQLiteDatabase,
+  options: ScanListOptions = {},
+): Promise<ScanRecord[]> {
+  const conditions = ['deletedAt IS NULL', 'ownerId = ?']
+  const params: (string | number)[] = [options.ownerId ?? '']
+
+  if (options.riskLevel) {
+    conditions.push('riskLevel = ?')
+    params.push(options.riskLevel)
+  }
+
+  if (options.search?.trim()) {
+    conditions.push('(topClass LIKE ? OR createdAt LIKE ?)')
+    const search = `%${options.search.trim()}%`
+    params.push(search, search)
+  }
+
+  return db.getAllAsync<ScanRecord>(
+    `SELECT * FROM scans WHERE ${conditions.join(' AND ')} ORDER BY createdAt DESC`,
+    params,
+  )
+}
+
+/**
+ * Deletes a single scan row and, optionally, its associated photo files.
+ *
+ * The optional `onDeletePhotos` callback is called *after* the row is removed
+ * from the database. Passing it keeps the repository free from file-system
+ * dependencies while still allowing the caller (the scan screen or a future
+ * service layer) to tear down photos atomically as part of the same logical
+ * operation.
+ *
+ * @param db             Open SQLite database handle.
+ * @param id             UUID of the scan to delete.
+ * @param ownerId        Owner guard — defaults to guest ('').
+ * @param onDeletePhotos Optional async callback invoked with the scan's ID
+ *                       after the row is deleted. Use it to remove photo files.
+ */
+export async function deleteScan(
+  db: SQLiteDatabase,
+  id: string,
+  ownerId = '',
+  onDeletePhotos?: (scanId: string) => Promise<void>,
+): Promise<void> {
+  await db.runAsync(
+    'DELETE FROM scans WHERE id = ? AND ownerId = ?',
+    id,
+    ownerId,
+  )
+
+  if (onDeletePhotos) {
+    await onDeletePhotos(id)
+  }
+}
+
+/**
+ * Deletes all scan rows for an owner and, optionally, all their photo files.
+ *
+ * The optional `onDeleteAllPhotos` callback is called *after* the rows are
+ * removed, giving the caller a chance to wipe the scans folder entirely.
+ *
+ * @param db                 Open SQLite database handle.
+ * @param ownerId            Owner guard — defaults to guest ('').
+ * @param onDeleteAllPhotos  Optional async callback invoked after all rows are
+ *                           deleted. Use it to remove the scans root folder.
+ */
+export async function deleteAllScans(
+  db: SQLiteDatabase,
+  ownerId = '',
+  onDeleteAllPhotos?: () => Promise<void>,
+): Promise<void> {
+  await db.runAsync('DELETE FROM scans WHERE ownerId = ?', ownerId)
+
+  if (onDeleteAllPhotos) {
+    await onDeleteAllPhotos()
+  }
+}
+
+export async function getDashboardStats(
+  db: SQLiteDatabase,
+  ownerId = '',
+): Promise<DashboardStats> {
+  const row = await db.getFirstAsync<{ totalScans: number; lastScanAt: string | null }>(
+    `SELECT COUNT(*) AS totalScans, MAX(createdAt) AS lastScanAt
+     FROM scans WHERE ownerId = ? AND deletedAt IS NULL`,
+    ownerId,
+  )
+  const dateRows = await db.getAllAsync<{ scanDate: string }>(
+    `SELECT DISTINCT substr(createdAt, 1, 10) AS scanDate
+     FROM scans WHERE ownerId = ? AND deletedAt IS NULL`,
+    [ownerId],
+  )
+
+  return {
+    totalScans: row?.totalScans ?? 0,
+    lastScanAt: row?.lastScanAt ?? null,
+    streak: calculateScanStreak(dateRows.map(({ scanDate }) => scanDate)),
+  }
+}
+
+export function calculateScanStreak(
+  scanDates: readonly string[],
+  referenceDate = new Date(),
+): number {
+  const dates = new Set(scanDates)
+  let current = new Date(Date.UTC(
+    referenceDate.getUTCFullYear(),
+    referenceDate.getUTCMonth(),
+    referenceDate.getUTCDate(),
+  ))
+  let streak = 0
+
+  while (dates.has(current.toISOString().slice(0, 10))) {
+    streak += 1
+    current.setUTCDate(current.getUTCDate() - 1)
+  }
+
+  return streak
+}

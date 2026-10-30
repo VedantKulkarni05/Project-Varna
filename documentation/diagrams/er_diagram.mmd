@@ -1,0 +1,103 @@
+---
+title: Project Varna - Traditional Chen-Notation ER Diagram (Conceptual)
+---
+
+flowchart LR
+
+    subgraph AUTH["AUTHENTICATION WORKFLOW (Clerk-managed)"]
+        direction TB
+        SIGNUP(["Sign Up"])
+        LOGIN(["Login"])
+        CLERK["Clerk Auth<br/>(account identity / session)"]
+        SIGNUP -->|"creates account"| CLERK
+        LOGIN -->|"authenticates"| CLERK
+    end
+
+    NOTE>"Login / Sign Up are user actions, not database entities.<br/>Passwords and sessions are managed by Clerk,<br/>not stored in Varna's SQLite schema.<br/>Local scan storage remains available offline;<br/>account/cloud sync is a separate planned layer."]
+    CLERK -.- NOTE
+
+    USER["USER"]
+    USER_CLERK(["clerkId (PK)"])
+    USER_EMAIL(["email (Clerk-managed)"])
+    USER_NAME(["displayName (optional)"])
+
+    USER_CLERK --- USER
+    USER_EMAIL --- USER
+    USER_NAME --- USER
+
+    CLERK -.->|"identity maps to"| USER
+
+    OWNS{"OWNS"}
+    HAS{"HAS /<br/>CONFIGURES"}
+
+    USER ---|"1"| OWNS
+    OWNS ---|"0..N"| SCAN
+
+    USER ---|"1"| HAS
+    HAS ---|"1"| SETTINGS
+
+    SCAN["SCAN_RECORD"]
+
+    SCAN_ID(["id (PK)"])
+    SCAN_CREATED(["createdAt"])
+    SCAN_UPDATED(["updatedAt"])
+    SCAN_DELETED(["deletedAt (nullable)"])
+    SCAN_SYNC(["syncState"])
+    SCAN_OWNER(["ownerId (FK / nullable for guest)"])
+    SCAN_MODEL(["modelVersion"])
+    SCAN_IMAGE(["imagePath (relative)"])
+    SCAN_THUMB(["thumbnailPath (relative)"])
+    SCAN_RISK(["riskLevel"])
+    SCAN_CLASS(["topClass"])
+    SCAN_MALIGNANT(["malignantProbability"])
+    SCAN_PROBS(["allProbabilities (JSON)"])
+    SCAN_SITE(["bodySite (optional)"])
+    SCAN_NOTES(["symptomNotes (optional)"])
+    SCAN_LESION(["lesionId (optional)"])
+
+    SCAN --- SCAN_ID
+    SCAN --- SCAN_CREATED
+    SCAN --- SCAN_UPDATED
+    SCAN --- SCAN_DELETED
+    SCAN --- SCAN_SYNC
+    SCAN --- SCAN_OWNER
+    SCAN --- SCAN_MODEL
+    SCAN --- SCAN_IMAGE
+    SCAN --- SCAN_THUMB
+    SCAN --- SCAN_RISK
+    SCAN --- SCAN_CLASS
+    SCAN --- SCAN_MALIGNANT
+    SCAN --- SCAN_PROBS
+    SCAN --- SCAN_SITE
+    SCAN --- SCAN_NOTES
+    SCAN --- SCAN_LESION
+
+    SETTINGS["SETTINGS"]
+
+    SET_ID(["id (PK)"])
+    SET_SYNC(["syncEnabled"])
+    SET_CONSENT(["consentTimestamp"])
+    SET_PRIVACY(["privacyVersion"])
+
+    SETTINGS --- SET_ID
+    SETTINGS --- SET_SYNC
+    SETTINGS --- SET_CONSENT
+    SETTINGS --- SET_PRIVACY
+
+    classDef userEntity fill:#E9D5FF,stroke:#9333EA,color:#581C87,stroke-width:2px
+    classDef scanEntity fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A,stroke-width:2px
+    classDef settingsEntity fill:#CCFBF1,stroke:#0D9488,color:#134E4A,stroke-width:2px
+    classDef authBox fill:#EDE9FE,stroke:#7C3AED,color:#4C1D95,stroke-width:1.5px
+    classDef action fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A,stroke-width:1px
+    classDef note fill:#FEF9E7,stroke:#A16207,color:#713F12,stroke-width:1px
+    classDef attribute fill:#F8FAFC,stroke:#64748B,color:#334155,stroke-width:1px
+    classDef relationship fill:#FEF3C7,stroke:#D97706,color:#92400E,stroke-width:2px
+
+    class USER userEntity
+    class SCAN scanEntity
+    class SETTINGS settingsEntity
+    class CLERK authBox
+    class SIGNUP,LOGIN action
+    class NOTE note
+    class OWNS,HAS relationship
+    class USER_CLERK,USER_EMAIL,USER_NAME,SCAN_ID,SCAN_CREATED,SCAN_UPDATED,SCAN_DELETED,SCAN_SYNC,SCAN_OWNER,SCAN_MODEL,SCAN_IMAGE,SCAN_THUMB,SCAN_RISK,SCAN_CLASS,SCAN_MALIGNANT,SCAN_PROBS,SCAN_SITE,SCAN_NOTES,SCAN_LESION,SET_ID,SET_SYNC,SET_CONSENT,SET_PRIVACY attribute

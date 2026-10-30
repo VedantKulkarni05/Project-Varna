@@ -1,6 +1,6 @@
 # Project Varna — Implementation Roadmap
 
-**Last Updated:** September 30, 2026
+**Last Updated:** October 30, 2026
 **Project Status:** Active Development  
 **Current Focus:** Phase 2 - Local App and Persistence
 
@@ -20,7 +20,7 @@ Building a privacy-preserving offline mobile app for early-stage skin lesion ris
 
 **Goal:** Get the ML model working on-device with gatekeeper validation.
 
-**Status:** Complete (Verified with on-device camera and gallery validation)
+**Status:** Complete (repository validation complete; Android repeat-inference memory verification pending)
 
 #### 1.1 Project Setup & Native Module Configuration
 
@@ -63,6 +63,10 @@ eas build --profile development --platform android
 - [x] Create `src/ml/preprocessing.ts` — image preprocessing pipeline
 - [x] Create `src/ml/inference.ts` — TFLite model loading and inference
 - [x] Validate model output and gatekeeper policies with automated tests
+- [x] Add deterministic synthetic image fixtures with SHA-256 manifests
+- [x] Validate the bundled model hash, output shape, logits, and probabilities
+- [x] Centralize and test the RGB/ImageNet/NHWC preprocessing contract
+- [x] Add an Android repeat-inference stress-test helper and verification procedure
 
 **Preprocessing Pipeline:**
 
@@ -108,7 +112,7 @@ entropy_max: 0.92
 - Random objects (watch, bottle) -> should reject
 - Blurry images -> should reject
 
-**Progress note:** Phase 1 complete. The custom Dev Client supports both live Camera and Gallery workflows. The gatekeeper actively filters non-skin and out-of-distribution inputs, while low-confidence model outputs are rejected with retake guidance. Automated policy validation passes; deterministic image-fixture and independent device validation remain follow-up coverage.
+**Progress note:** Phase 1 complete. The custom Dev Client supports both live Camera and Gallery workflows. The gatekeeper actively filters non-skin and out-of-distribution inputs, while low-confidence model outputs are rejected with retake guidance. Deterministic fixtures and model/preprocessing contract validation are checked in; Android repeat-inference memory verification remains a physical-device follow-up.
 
 #### 1.5 Risk Assessment Logic
 
@@ -150,7 +154,7 @@ if (malignantProb >= 0.2550) {
 
 **Goal:** Build a complete offline app with local persistence. No account or network is required.
 
-**Status:** Not Started
+**Status:** In Progress (2.1 ✅ 2.2 ✅ 2.3 ✅ 2.4 ✅ 2.5 ✅)
 
 **Depends on:** Phase 1 complete (ML pipeline working)
 
@@ -160,47 +164,52 @@ if (malignantProb >= 0.2550) {
 
 #### 2.1 Database and storage layer
 
-- [ ] Install and configure `expo-sqlite`
-- [ ] Create schema versioning and migrations from day one
-- [ ] Create one repository/storage layer for all screens; screens must not access SQLite directly
-- [ ] Create the scan table with:
-  - [ ] UUID `id`, `createdAt`, `updatedAt`, and nullable `deletedAt` timestamps
-  - [ ] `syncState` (`local-only`, `pending`, or `synced`)
-  - [ ] `ownerId` (empty for guests)
-  - [ ] `modelVersion`
-  - [ ] Relative `imagePath` and `thumbnailPath`
-  - [ ] Risk level, top class, malignant probability, and all probabilities as JSON text
-  - [ ] Optional `bodySite`, `symptomNotes`, and `lesionId`
-- [ ] Create a settings table for sync choice, consent timestamp, and privacy-text version
-- [ ] Compute total scans, last scan date, and streak from stored data rather than persisting derived values
+- [ x] Install and configure `expo-sqlite`
+- [ x] Create schema versioning and migrations from day one
+- [ x] Create one repository/storage layer for all screens; screens must not access SQLite directly
+- [ x] Create the scan table with:
+  - [x ] UUID `id`, `createdAt`, `updatedAt`, and nullable `deletedAt` timestamps
+  - [ x] `syncState` (`local-only`, `pending`, or `synced`)
+  - [ x] `ownerId` (empty for guests)
+  - [x ] `modelVersion`
+  - [ x] Relative `imagePath` and `thumbnailPath`
+  - [ x] Risk level, top class, malignant probability, and all probabilities as JSON text
+  - [ x] Optional `bodySite`, `symptomNotes`, and `lesionId`
+- [x ] Create a settings table for sync choice, consent timestamp, and privacy-text version
+- [x ] Compute total scans, last scan date, and streak from stored data rather than persisting derived values
+- [ ] Native device verification pending (database persistence, relaunch, and Android memory test require a real-device check)
 
 #### 2.2 Photo lifecycle
 
-- [ ] Store accepted photos under the app-private documents directory in `scans/<scan-id>/`
-- [ ] Save only when the user selects "Save to History"; rejected images are never saved
-- [ ] Store relative paths only, not absolute device paths
-- [ ] Resize saved images and create a thumbnail at save time
-- [ ] Delete the database row and the scan folder together
+- [x] Store accepted photos under the app-private documents directory in `scans/<scan-id>/`
+- [x] Save only when the user selects "Save to History"; rejected images are never saved
+- [x] Store relative paths only, not absolute device paths
+- [x] Resize saved images and create a thumbnail at save time
+- [x] Delete the database row and the scan folder together
 
 #### 2.3 Scan result and persistence flow
 
-- [ ] Add risk level, top class, confidence, and expandable class probabilities
-- [ ] Add "Save to History" and "Retake" actions
-- [ ] Copy the accepted temporary photo into permanent storage only on save
-- [ ] Preserve guest ownership when no account exists
+- [x] Add risk level, top class, confidence, and expandable class probabilities
+- [x] Add "Save to History" and "Retake" actions
+- [x] Copy the accepted temporary photo into permanent storage only on save
+- [x] Roll back the permanent photo folder if database insertion fails
+- [x] Preserve guest ownership when no account exists
+- [x] Wire Save to History to persist the result and photo
 
 #### 2.4 Scan History and Detail
 
-- [ ] Show scans newest first
-- [ ] Add All / High Risk / Low Risk filters
-- [ ] Add search by date or class
-- [ ] Open a scan detail view with the full result, photo, notes, and delete action
+- [x] Show scans newest first
+- [x] Add All / High Risk / Follow-up filters
+- [x] Add search by date or class
+- [x] Open a scan detail view with the full result, photo, notes, and delete action
+- [x] Save and update scan notes through the repository layer
+- [x] Delete an individual scan and its private photo folder
 
 #### 2.5 Dashboard
 
-- [ ] Compute total scans, last scan date, and streak from the repository
-- [ ] Show recent scans with thumbnails and risk badges
-- [ ] Add the scan call-to-action
+- [x] Compute total scans, last scan date, and streak from the repository
+- [x] Show recent scans with thumbnails and risk badges
+- [x] Add the scan call-to-action
 
 #### 2.6 Privacy tools and navigation
 
@@ -296,9 +305,9 @@ if (malignantProb >= 0.2550) {
 ## Progress Tracking
 
 - Phase 1: Complete (100%)
-- Phase 2: Not Started (0%)
+- Phase 2: In Progress — 2.1 ✅ 2.2 ✅ 2.3 ✅ 2.4 ✅ 2.5 ✅
 - Phase 3: Not Started (0%)
 
-**Next Task:** Begin Phase 2.1 (SQLite database and storage layer)
+**Next Task:** Begin Phase 2.6 (Privacy tools and navigation polish), then complete native device verification
 
 **Architecture reference:** `Docs/PROJECT VARNA: DATA ARCHITECTURE AND REMAINING PHASES PLAN.md` is the source of truth for data ownership, photo lifecycle, consent, and sync behavior. This roadmap is the actionable implementation tracker.

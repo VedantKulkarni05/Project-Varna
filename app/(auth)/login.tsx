@@ -135,29 +135,33 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-bg-primary">
+    <SafeAreaView className="flex-1 bg-[#F7FAF9]">
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className="flex-1"
       >
-        <View className="flex-1 px-xl pt-2xl">
-          {/* Logo */}
-          <View className="items-center mt-lg mb-lg">
-            <View className="items-center justify-center">
-              <Image source={AuthLogo} className="h-40 w-40" />
-            </View>
+        <View className="flex-1 px-xl pt-xl">
+          <View className="flex-row items-center">
+            <Image source={AuthLogo} className="h-12 w-12" resizeMode="contain" />
+            <Text className="ml-sm font-body-semibold text-sm tracking-[1.5px] text-text-secondary">
+              PROJECT VARNA
+            </Text>
           </View>
 
-          {/* App Title */}
-          <Text className="text-center font-heading text-cta-label text-text-primary mb-xl">
-            Project Varna
-          </Text>
+          <View className="mt-2xl mb-xl">
+            <Text className="font-heading text-hero text-text-primary">
+              Welcome back
+            </Text>
+            <Text className="mt-sm max-w-[320px] font-body text-body text-text-secondary">
+              Continue your private skin health journey.
+            </Text>
+          </View>
 
           {/* Google Sign In */}
           <Pressable
             onPress={handleGoogleSignIn}
             disabled={isSubmitting}
-            className="flex-row items-center justify-center rounded-full border border-border-tag px-lg py-md mb-lg"
+            className="flex-row items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white px-lg py-md mb-xl"
             style={{ opacity: isSubmitting ? 0.5 : 1 }}
           >
             <Ionicons name="logo-google" size={18} color="#191C1D" />
@@ -168,14 +172,14 @@ export default function LoginScreen() {
           </Pressable>
 
           {/* Divider */}
-          <View className="flex-row items-center mb-lg">
-            <View className="flex-1 h-px bg-border-tag" />
+          <View className="flex-row items-center mb-xl">
+            <View className="flex-1 h-px bg-[#D8E2DF]" />
 
             <Text className="mx-md font-body text-text-secondary">
               or
             </Text>
 
-            <View className="flex-1 h-px bg-border-tag" />
+            <View className="flex-1 h-px bg-[#D8E2DF]" />
           </View>
 
           {/* Email */}
@@ -183,7 +187,7 @@ export default function LoginScreen() {
             Email
           </Text>
 
-          <View className="rounded-full border border-border-tag px-lg py-md mb-lg">
+          <View className="rounded-2xl border border-[#D8E2DF] bg-white px-lg py-sm mb-lg">
             <TextInput
               value={emailAddress}
               onChangeText={setEmailAddress}
@@ -192,7 +196,7 @@ export default function LoginScreen() {
               autoCapitalize="none"
               keyboardType="email-address"
               editable={!isSubmitting}
-              className="font-body text-body text-text-primary"
+              className="h-10 font-body text-body text-text-primary"
             />
           </View>
 
@@ -201,7 +205,7 @@ export default function LoginScreen() {
             Password
           </Text>
 
-          <View className="rounded-full border border-border-tag px-lg py-md mb-md">
+          <View className="rounded-2xl border border-[#D8E2DF] bg-white px-lg py-sm mb-md">
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -209,7 +213,7 @@ export default function LoginScreen() {
               placeholderTextColor="#3D494D"
               secureTextEntry
               editable={!isSubmitting}
-              className="font-body text-body text-text-primary"
+              className="h-10 font-body text-body text-text-primary"
             />
           </View>
 
@@ -224,7 +228,7 @@ export default function LoginScreen() {
           <Pressable
             onPress={handleSignIn}
             disabled={isSubmitting || fetchStatus === 'fetching' || !signIn}
-            className="rounded-full bg-cta-bg py-md items-center shadow-soft mt-sm"
+            className="rounded-2xl bg-cta-bg py-md items-center shadow-soft mt-sm"
             style={{ opacity: isSubmitting || fetchStatus === 'fetching' || !signIn ? 0.6 : 1 }}
           >
             <Text className="font-heading text-cta-label text-text-cta">

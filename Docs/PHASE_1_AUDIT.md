@@ -1,6 +1,6 @@
 # Phase 1 Audit
 
-**Status update (September 30, 2026): Phase 1 is verified complete.** The confidence/entropy gate is active after inference, structural policy tests use the approved 20% edge-density limit, the runtime threshold is `0.2550`, and the current validation results are `npm test` (32 passed), `npm run typecheck` (passed), and `npm run lint` (passed cleanly). An earlier validation run recorded one `require()` warning in `src/ml/inference.ts`; that warning has since been removed. Remaining limitations are image-fixture coverage and independent device verification.
+**Status update (October 30, 2026):** The confidence/entropy gate is active after inference, structural policy tests use the approved 20% edge-density limit, the runtime threshold is `0.2550`, deterministic image fixtures and model/preprocessing contract tests are checked in, and the current validation results are recorded by the repository test commands. Android repeat-inference memory testing remains a physical-device verification step documented in `Docs/PHASE_1_ANDROID_MEMORY_TEST.md`.
 
 ## 1. Executive Summary
 
@@ -43,8 +43,8 @@ The three-layer gatekeeper is active in the implemented pipeline, and the checke
 
 - **Severity:** High
 - **Location:** `ROADMAP.md`, `temp/test_model.py`
-- **Current state:** The checked-in policy suite covers confidence, entropy, colour agreement, structural boundaries, and risk thresholds, with 32 total tests passing. Deterministic lesion/object/clear-skin/blur fixtures and native camera/gallery integration tests are still not included.
-- **Follow-up:** Add reproducible fixtures and integration coverage before making broader clinical or device-performance claims.
+- **Current state:** The checked-in policy suite covers confidence, entropy, colour agreement, structural boundaries, and risk thresholds. Deterministic lesion/object/clear-skin/blur fixtures and model/preprocessing contract tests are now included; native camera/gallery and Android memory coverage still require a physical-device run.
+- **Follow-up:** Run the documented native integration and repeat-inference memory procedures before making broader device-performance claims.
 
 ## 4. Important Improvements
 
@@ -108,14 +108,14 @@ Premature work:
 
 - Clerk authentication screens and provider are implemented even though authentication is Phase 3. This does not block Phase 1 or the Phase 2 storage work.
 
-Phase 2 items are correctly absent: storage, dashboard, history, detailed results, and learn/profile content should not be counted against Phase 1.
+Phase 2 items are tracked separately from the Phase 1 gate. Storage, dashboard, history, and detailed results are now implemented; privacy tooling and native persistence verification remain outside the Phase 1 acceptance gate.
 
 ## 8. Documentation Review
 
-- `README.md` claims local-only persistence and local history storage; no storage implementation or dependency exists. Mark as planned Phase 2.
+- `README.md` claims local-only persistence and local history storage; SQLite persistence, photo lifecycle, history, detail, and dashboard flows are now implemented. Privacy export/delete-all and native persistence verification remain Phase 2 work.
 - `README.md` claims blur and illumination validation; the code only uses variance and edge density.
 - `README.md` names `Model_float32.tflite`; actual asset is `projectVarnaNet_float32.tflite`.
-- `Docs/TECHNICAL_HANDOVER.md` says SQLite/MMKV is implemented, while it also says it is undecided/planned and the roadmap places it in Phase 2.
+- `Docs/TECHNICAL_HANDOVER.md` contains historical SQLite/MMKV ambiguity; the current source of truth is SQLite via `expo-sqlite`, with no MMKV scan storage.
 - The handover says Clerk is planned, but Clerk provider/login/register code exists.
 - Handover evaluation numbers conflict with `model_manifest.json`, including equalized-odds and sensitivity figures. Model performance must be documented with dataset, split, metric definition, and source of truth.
 - `DESIGN.md` is visually useful, but the implemented onboarding subtitle discusses “nutritional profile” rather than skin-lesion assessment.

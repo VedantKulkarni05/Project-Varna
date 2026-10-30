@@ -218,17 +218,17 @@ export default function RegisterScreen() {
 
   if (isVerifying) {
     return (
-      <SafeAreaView className='flex-1 bg-bg-primary'>
+      <SafeAreaView className='flex-1 bg-[#F7FAF9]'>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className='flex-1'
         >
-          <View className='flex-1 px-xl pt-2xl'>
+          <View className='flex-1 px-xl pt-xl'>
             {/* Back */}
             <Pressable
               onPress={() => setIsVerifying(false)}
               disabled={isSubmitting}
-              className='h-10 w-10 items-center justify-center rounded-full border border-border-tag'
+              className='h-11 w-11 items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white'
               style={{ opacity: isSubmitting ? 0.5 : 1 }}
             >
               <Ionicons
@@ -240,12 +240,12 @@ export default function RegisterScreen() {
 
             {/* Center Content */}
             <View className='flex-1 items-center justify-center'>
-              <Text className='text-center font-heading text-cta-label text-text-primary'>
+              <Text className='text-center font-heading text-hero text-text-primary'>
                 Verify Code
               </Text>
 
               <Text className='mt-md text-center font-body text-body text-text-secondary'>
-                Please enter the verification code sent to
+                Enter the six-digit code sent to
               </Text>
 
               <Text className='mt-xs text-center font-body-semibold text-text-primary'>
@@ -260,7 +260,7 @@ export default function RegisterScreen() {
                 {[0, 1, 2, 3, 4, 5].map((index) => (
                   <View
                     key={index}
-                    className='h-14 w-12 items-center justify-center rounded-2xl border border-border-tag bg-white'
+                    className='h-16 w-12 items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white'
                   >
                     <Text className='font-body-semibold text-body text-text-primary'>
                       {code[index] ?? ''}
@@ -312,7 +312,7 @@ export default function RegisterScreen() {
               <Pressable
                 onPress={handleVerify}
                 disabled={isSubmitting}
-                className='rounded-full bg-cta-bg py-md items-center shadow-soft'
+                className='rounded-2xl bg-cta-bg py-md items-center shadow-soft'
                 style={{ opacity: isSubmitting ? 0.6 : 1 }}
               >
                 <Text className='font-heading text-cta-label text-text-cta'>
@@ -327,30 +327,37 @@ export default function RegisterScreen() {
   }
 
   return (
-    <SafeAreaView className='flex-1 bg-bg-primary'>
+    <SafeAreaView className='flex-1 bg-[#F7FAF9]'>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         className='flex-1'
       >
-        <View className='flex-1 px-xl pt-2xl'>
-          {/* Logo */}
-          <View className='items-center mt-lg mb-lg'>
+        <View className='flex-1 px-xl pt-xl'>
+          <View className='flex-row items-center'>
             <Image
               source={AuthLogo}
-              className='h-40 w-40'
+              className='h-12 w-12'
+              resizeMode='contain'
             />
+            <Text className='ml-sm font-body-semibold text-sm tracking-[1.5px] text-text-secondary'>
+              PROJECT VARNA
+            </Text>
           </View>
 
-          {/* Title */}
-          <Text className='text-center font-heading text-cta-label text-text-primary mb-xl'>
-            Create account
-          </Text>
+          <View className='mt-2xl mb-xl'>
+            <Text className='font-heading text-hero text-text-primary'>
+              Create your account
+            </Text>
+            <Text className='mt-sm max-w-[320px] font-body text-body text-text-secondary'>
+              Keep your scan history private and close at hand.
+            </Text>
+          </View>
 
           {/* Google */}
           <Pressable
             onPress={handleGoogleSignUp}
             disabled={isSubmitting}
-            className='flex-row items-center justify-center rounded-full border border-border-tag px-lg py-md mb-lg'
+            className='flex-row items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white px-lg py-md mb-xl'
             style={{ opacity: isSubmitting ? 0.5 : 1 }}
           >
             <Ionicons
@@ -364,10 +371,10 @@ export default function RegisterScreen() {
           </Pressable>
 
           {/* Divider */}
-          <View className='flex-row items-center mb-lg'>
-            <View className='flex-1 h-px bg-border-tag' />
+          <View className='flex-row items-center mb-xl'>
+            <View className='flex-1 h-px bg-[#D8E2DF]' />
             <Text className='mx-md font-body text-text-secondary'>or</Text>
-            <View className='flex-1 h-px bg-border-tag' />
+            <View className='flex-1 h-px bg-[#D8E2DF]' />
           </View>
 
           {/* Email */}
@@ -375,7 +382,7 @@ export default function RegisterScreen() {
             Email
           </Text>
 
-          <View className='rounded-full border border-border-tag px-lg py-md mb-lg'>
+          <View className='rounded-2xl border border-[#D8E2DF] bg-white px-lg py-sm mb-lg'>
             <TextInput
               value={emailAddress}
               onChangeText={setEmailAddress}
@@ -384,7 +391,7 @@ export default function RegisterScreen() {
               autoCapitalize='none'
               keyboardType='email-address'
               editable={!isSubmitting}
-              className='font-body text-body text-text-primary'
+              className='h-10 font-body text-body text-text-primary'
             />
           </View>
 
@@ -393,7 +400,7 @@ export default function RegisterScreen() {
             Password
           </Text>
 
-          <View className='rounded-full border border-border-tag px-lg py-md mb-md'>
+          <View className='rounded-2xl border border-[#D8E2DF] bg-white px-lg py-sm mb-md'>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -401,7 +408,7 @@ export default function RegisterScreen() {
               placeholderTextColor='#3D494D'
               secureTextEntry
               editable={!isSubmitting}
-              className='font-body text-body text-text-primary'
+              className='h-10 font-body text-body text-text-primary'
             />
           </View>
 
@@ -415,7 +422,7 @@ export default function RegisterScreen() {
           <Pressable
             onPress={handleSignUp}
             disabled={isSubmitting || fetchStatus === 'fetching' || !signUp}
-            className='rounded-full bg-cta-bg py-md items-center shadow-soft mt-sm'
+            className='rounded-2xl bg-cta-bg py-md items-center shadow-soft mt-sm'
             style={{ opacity: isSubmitting || fetchStatus === 'fetching' || !signUp ? 0.6 : 1 }}
           >
             <Text className='font-heading text-cta-label text-text-cta'>

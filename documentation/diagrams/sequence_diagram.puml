@@ -1,0 +1,133 @@
+@startuml
+autonumber
+
+' ==========================================
+' High-Contrast Layout and Styling
+' ==========================================
+skinparam maxMessageSize 150
+skinparam wrapWidth 200
+skinparam roundcorner 10
+skinparam padding 5
+
+skinparam sequence {
+  ' Dark, high-contrast lines and arrows
+  LifeLineBorderColor #0F172A
+  ArrowColor #0F172A
+  ArrowFontColor #0F172A
+  ArrowFontStyle bold
+  
+  ' Groupings (alt/opt borders)
+  GroupBackgroundColor #FFFFFF
+  GroupBorderColor #0F172A
+  GroupHeaderFontColor #0F172A
+  GroupHeaderFontStyle bold
+  
+  ' Global participant styling (borders)
+  ParticipantBorderColor #0F172A
+  ParticipantFontColor #0F172A
+  ParticipantFontSize 14
+  ParticipantFontStyle bold
+}
+
+' ==========================================
+' Color-Coded Participants & Boundaries
+' ==========================================
+' User is Blue
+actor "User" as User #E0F2FE
+
+box "Edge Device (Offline-First)" #F1F5F9
+  ' App is Green
+  participant "Mobile App\n(React Native)" as App #DCFCE7
+  ' Local DB is Yellow
+  database "Local Storage\n(SQLite & FS)" as DB #FEF9C3
+end box
+
+box "Cloud Infrastructure" #F8FAFC
+  ' Auth is Purple
+  participant "Clerk Auth" as Clerk #F3E8FF
+  ' Backend is Red/Rose
+  participant "Node.js Backend" as Backend #FFE4E6
+  ' Mongo is Teal
+  database "MongoDB Atlas" as Mongo #CCFBF1
+end box
+
+' ==========================================
+' Workflow
+' ==========================================
+
+== Assessment Phase ==
+User -> App: Request to scan image
+activate App
+
+App -> App: validateImage()\n(OpenCV Gatekeeper)
+
+alt Image Invalid
+  App --> User: Display error & Request retake
+else Image Valid
+  App -> App: preprocessImage()\n(Resize & Normalize)
+  App -> App: runInference()\n(projectVarnaNet.tflite)
+  App -> App: checkThreshold(0.2550)
+  App --> User: Display Risk Result
+end
+deactivate App
+
+|||
+
+== Local Persistence Phase ==
+opt User taps "Save to History"
+  activate App
+  App -> App: generateUUID() & createThumbnail()
+  
+  App -> DB: saveMediaFiles(Image, Thumbnail)
+  activate DB
+  DB --> App: File paths returned
+  deactivate DB
+  
+  App -> DB: insertRecord(metadata, syncState: pending)
+  activate DB
+  DB --> App: Success confirmation
+  deactivate DB
+  deactivate App
+end
+
+|||
+
+== Optional Cloud Sync Phase ==
+opt User enables Cloud Sync & Network is available
+  activate App
+  
+  App -> Clerk: authenticate()
+  activate Clerk
+  Clerk --> App: Return JWT Token
+  deactivate Clerk
+  
+  App -> DB: queryPendingMetadata()
+  activate DB
+  DB --> App: Pending records batch
+  deactivate DB
+  
+  App -> Backend: POST /sync (metadata batch, token)
+  activate Backend
+  
+  Backend -> Clerk: verifyToken(token)
+  activate Clerk
+  Clerk --> Backend: Token Valid
+  deactivate Clerk
+  
+  Backend -> Mongo: batchUpsert(metadata)
+  activate Mongo
+  Mongo --> Backend: Acknowledged
+  deactivate Mongo
+  
+  Backend --> App: 200 OK (Sync Success)
+  deactivate Backend
+  
+  App -> DB: updateSyncState(synced)
+  activate DB
+  DB --> App: State updated
+  deactivate DB
+  
+  deactivate App
+end
+
+@enduml

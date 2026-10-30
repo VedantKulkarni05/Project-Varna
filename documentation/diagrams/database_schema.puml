@@ -1,0 +1,151 @@
+@startuml
+allowmixing
+
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+
+title Project Varna - Database and Storage Architecture
+
+
+' =====================================================
+' LOCAL STORAGE
+' =====================================================
+
+package "LOCAL DEVICE" {
+
+  package "SQLite - Source of Truth" {
+
+    entity "ScanRecord" as ScanRecord {
+      *id: UUID <<PK>>
+      --
+      *createdAt: TIMESTAMP
+      *updatedAt: TIMESTAMP
+      deletedAt: TIMESTAMP
+      *syncState: TEXT
+      ownerId: TEXT
+      *modelVersion: TEXT
+      *imagePath: TEXT
+      *thumbnailPath: TEXT
+      *riskLevel: TEXT
+      *topClass: TEXT
+      *malignantProbability: REAL
+      *allProbabilities: TEXT <<JSON>>
+      bodySite: TEXT
+      symptomNotes: TEXT
+      lesionId: TEXT
+    }
+
+    entity "Settings" as Settings {
+      *id: INTEGER <<PK>>
+      --
+      *syncEnabled: BOOLEAN
+      consentTimestamp: TIMESTAMP
+      privacyVersion: TEXT
+    }
+  }
+
+  package "App-Private File Storage\n(Not a Database)" {
+
+    folder "scans/<scan-id>/" as ScanFolder {
+      file "image.jpg" as OriginalImage
+      file "thumbnail.jpg" as Thumbnail
+    }
+
+  }
+
+}
+
+' =====================================================
+' CLOUD STORAGE
+' =====================================================
+
+package "CLOUD BACKUP (OPTIONAL)" {
+
+  package "MongoDB Atlas\nMetadata Only" {
+
+    entity "Users" as Users {
+      *clerkId: TEXT <<PK>>
+      --
+      *syncEnabled: BOOLEAN
+      consentTimestamp: TIMESTAMP
+      privacyVersion: TEXT
+    }
+
+    entity "Scans" as CloudScans {
+      scanId: UUID
+      *userId: TEXT <<FK>>
+      --
+      *resultFields: JSON
+      *updatedAt: TIMESTAMP
+      deletedAt: TIMESTAMP
+      --
+      UNIQUE (userId, scanId)
+    }
+
+  }
+
+}
+
+' =====================================================
+' RELATIONSHIPS
+' =====================================================
+
+Users "1" ||--o{ CloudScans : owns
+
+ScanRecord ..> ScanFolder : imagePath /\nthumbnailPath\n(relative references)
+
+' =====================================================
+' ARCHITECTURAL NOTES
+' =====================================================
+
+note right of ScanRecord
+  Local-first behavior:
+  - Works without account or internet
+  - Guest records have no ownerId
+  - UUID generated on device
+  - syncState tracks upload status
+  - Derived dashboard values are computed
+end note
+
+note bottom of ScanFolder
+  Photo lifecycle:
+  - Saved only after Save to History
+  - Rejected images are not persisted
+  - Image and thumbnail stored per scan
+  - Deleting scan removes its folder
+  - Database stores relative paths only
+end note
+
+note right of CloudScans
+  Cloud synchronization:
+  - Opt-in only
+  - Metadata uploaded in batches
+  - Repeat-safe uploads
+  - Deletions use deletedAt markers
+  - Restore creates local metadata records
+  - Original photos are not restored
+end note
+
+note bottom of Settings
+  Consent information:
+  - Sync preference
+  - Consent timestamp
+  - Privacy text version
+
+  Cloud sync is disabled
+  until explicitly enabled.
+end note
+
+legend bottom
+  |= Symbol |= Meaning |
+  | PK | Primary Key |
+  | FK | Foreign Key |
+  | JSON | Serialized JSON data |
+  | Dashed dependency | File path reference, not a database relationship |
+endlegend
+
+@enduml

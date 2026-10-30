@@ -1,0 +1,55 @@
+@startuml
+' ============================================================
+' DFD LEVEL 0 — CONTEXT DIAGRAM (Visual & Layout Optimized)
+' Project Varna
+' ============================================================
+
+left to right direction
+
+' -------------------- GLOBAL STYLE --------------------
+' Forcing orthogonal lines and large spacing to prevent overlap
+skinparam linetype ortho
+skinparam padding 20
+skinparam ranksep 180
+skinparam shadowing false
+
+skinparam defaultFontName "Segoe UI, sans-serif"
+skinparam defaultFontSize 14
+
+' -------------------- ENTITY & PROCESS STYLES --------------------
+
+' External Entity Styling (Blue theme)
+skinparam rectangle {
+    BackgroundColor #F0F9FF
+    BorderColor #0284C7
+    BorderThickness 2
+    FontColor #0F172A
+    FontSize 15
+    FontStyle bold
+    RoundCorner 8
+}
+
+' System Process Styling (Purple theme)
+skinparam usecase {
+    BackgroundColor #F3E8FF
+    BorderColor #7E22CE
+    BorderThickness 2.5
+    FontColor #4C1D95
+    FontSize 16
+    FontStyle bold
+}
+
+' -------------------- DEFINITIONS --------------------
+' We define the User twice (Standard DFD practice) to create a clean left-to-right flow
+rectangle "USER\n(Input Source)" as UserIn
+usecase "0.0\n==\nPROJECT VARNA\nEarly-Stage Skin Cancer\nRisk Assessment System" as P0
+rectangle "USER\n(Output Sink)" as UserOut
+
+' -------------------- DATA FLOWS --------------------
+' Emerald Green for Input
+UserIn -[#059669,thickness=2]-> P0 : <color:#047857><b>Input Data</b></color>\n Skin Lesion Image\n Optional User Details
+
+' Amber/Orange for Output
+P0 -[#EA580C,thickness=2]-> UserOut : <color:#C2410C><b>Output Data</b></color>\n Risk Assessment Result\n Risk Probabilities\n Assessment Guidance
+
+@enduml

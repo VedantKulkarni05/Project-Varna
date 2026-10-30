@@ -10,6 +10,7 @@ import type { TensorflowModel } from 'react-native-fast-tflite'
 import { loadTensorflowModel } from 'react-native-fast-tflite'
 import manifestData from '../../assets/models/model_manifest.json'
 import modelAsset from '../../assets/models/projectVarnaNet_float32.tflite'
+import { validateModelOutput } from './modelContract'
 import type { LesionClass, ModelManifest, ModelOutput } from './types'
 
 /**
@@ -113,11 +114,16 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
     const outputBuffer = outputBuffers[0]
     const logitsArray = new Float32Array(outputBuffer)
     const logits = Array.from(logitsArray)
+    validateModelOutput(logits, manifest)
 
     console.log('[Inference] Raw logits:', logits.map(x => x.toFixed(3)))
 
     // Apply softmax to get probabilities
     const probabilities = softmax(logits)
+    const probabilityTotal = probabilities.reduce((sum, probability) => sum + probability, 0)
+    if (!probabilities.every(Number.isFinite) || Math.abs(probabilityTotal - 1) > 0.0001) {
+      throw new Error('Model probabilities are invalid')
+    }
     console.log('[Inference] Probabilities:', probabilities.map(x => (x * 100).toFixed(2) + '%'))
 
     // Find top prediction
@@ -166,4 +172,41 @@ export function unloadModel(): void {
  */
 export function getClinicalThreshold(): number {
   return manifest.clinical_threshold
+}
+
+export interface InferenceStressResult {
+  iterations: number
+  totalMs: number
+  averageMs: number
+  heapUsedBefore?: number
+  heapUsedAfter?: number
+}
+
+export async function runInferenceStressTest(
+  inputTensor: Float32Array,
+  iterations = 20,
+): Promise<InferenceStressResult> {
+  if (!Number.isInteger(iterations) || iterations < 1) {
+    throw new Error('Stress-test iterations must be a positive integer')
+  }
+
+  const heapBefore = getHeapUsed()
+  const start = Date.now()
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    await runInference(inputTensor)
+  }
+  const totalMs = Date.now() - start
+
+  return {
+    iterations,
+    totalMs,
+    averageMs: totalMs / iterations,
+    ...(heapBefore === undefined ? {} : { heapUsedBefore: heapBefore }),
+    ...(getHeapUsed() === undefined ? {} : { heapUsedAfter: getHeapUsed() }),
+  }
+}
+
+function getHeapUsed(): number | undefined {
+  const memory = (globalThis as { performance?: { memory?: { usedJSHeapSize: number } } }).performance?.memory
+  return memory?.usedJSHeapSize
 }

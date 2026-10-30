@@ -148,5 +148,6 @@ export type {
 } from './types'
 
 // Re-export utility functions
-export { getClinicalThreshold } from './inference.ts'
+export { getClinicalThreshold, runInferenceStressTest } from './inference.ts'
+export { validateModelOutput } from './modelContract'
 export { formatProbability, getRiskColor, getRiskLevelDescription } from './riskAssessment.ts'

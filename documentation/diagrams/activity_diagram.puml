@@ -1,0 +1,77 @@
+@startuml
+skinparam ConditionEndStyle hline
+skinparam wrapWidth 160
+
+' Global Styles for clean A4 Report printing
+skinparam activity {
+  BackgroundColor White
+  BorderColor #334155
+  FontSize 12
+}
+skinparam swimlane {
+  TitleFontSize 14
+  TitleFontColor #0F172A
+  BorderColor #94A3B8
+}
+skinparam arrowColor #475569
+
+' Declare swimlanes in order
+|User|
+|Mobile Application|
+|Local Storage (SQLite)|
+|Cloud Services (Clerk/Backend)|
+
+|User|
+start
+:Launch App & Open Assessment;
+
+|Mobile Application|
+:Acquire Image\n(Camera or Gallery);
+:Validate Image Quality;
+
+if (Valid Image?) then (No)
+  :Display Error & Prompt Retry;
+  stop
+else (Yes)
+  :Preprocess & Run TFLite;
+  :Calculate Risk & Display Result;
+endif
+
+|User|
+if (Save to History?) then (Yes)
+  |Local Storage (SQLite)|
+  :Store Image & Metadata\n(Set Sync Flag to Pending);
+else (No)
+endif
+
+|User|
+:Access History & Settings;
+
+|Local Storage (SQLite)|
+:Manage Local Data:\n- View Dashboard Stats\n- Export Personal Data\n- Delete Scans or All Data;
+
+|User|
+if (Is Authenticated?) then (No)
+  |Cloud Services (Clerk/Backend)|
+  :Sign In / Register via Clerk;
+else (Yes)
+endif
+
+|User|
+:Provide Sync Consent;
+
+|Mobile Application|
+if (Sync ON & Network OK?) then (Yes)
+  |Cloud Services (Clerk/Backend)|
+  :Verify Identity &\nUpsert Metadata Batch;
+  
+  |Local Storage (SQLite)|
+  :Restore Cloud Metadata &\nUpdate Local Sync Flags;
+else (No)
+  |Mobile Application|
+  :Preserve Offline State;
+endif
+
+|User|
+stop
+@enduml

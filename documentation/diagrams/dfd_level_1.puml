@@ -1,0 +1,286 @@
+@startuml
+
+' ============================================================
+' DFD LEVEL 1 - CLEAN ORGANIZED LAYOUT
+' ============================================================
+
+left to right direction
+
+' ============================================================
+' GLOBAL SETTINGS
+' ============================================================
+
+skinparam shadowing false
+skinparam linetype ortho
+
+skinparam nodesep 70
+skinparam ranksep 90
+skinparam padding 15
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+skinparam arrow {
+    Color #64748B
+    FontColor #334155
+    FontSize 9
+    Thickness 1
+}
+
+' ============================================================
+' EXTERNAL ENTITIES
+' ============================================================
+
+skinparam rectangle {
+    BackgroundColor #F1F5F9
+    BorderColor #64748B
+    FontColor #1E293B
+    FontSize 12
+    FontStyle bold
+}
+
+rectangle "User / Guest" as User
+
+rectangle "Clerk Auth Service" as AuthSvc
+
+rectangle "Optional Backend API" as Backend
+
+rectangle "Mobile File System" as FileSys
+
+
+' ============================================================
+' PROCESSES
+' ============================================================
+
+skinparam circle {
+    BackgroundColor #DBEAFE
+    BorderColor #2563EB
+    FontColor #1E3A8A
+    FontSize 10
+    FontStyle bold
+}
+
+circle "1.0\nNavigation" as P1
+
+circle "2.0\nImage\nCapture" as P2
+
+circle "3.0\nGatekeeper" as P3
+
+circle "4.0\nML\nInference" as P4
+
+circle "5.0\nRisk\nAssessment" as P5
+
+circle "6.0\nLocal Data\nManagement" as P6
+
+circle "7.0\nDashboard /\nHistory" as P7
+
+circle "8.0\nPrivacy /\nTools" as P8
+
+circle "9.0\nAuthentication /\nManagement" as P9
+
+circle "10.0\nSync Manager" as P10
+
+
+' ============================================================
+' DATA STORES
+' ============================================================
+
+skinparam database {
+    BackgroundColor #DCFCE7
+    BorderColor #16A34A
+    FontColor #14532D
+    FontSize 10
+}
+
+database "D1\nScanRecord\n(SQLite)" as D1
+
+database "D2\nSettings\n(SQLite)" as D2
+
+database "D3\nPrivate Scan Files" as D3
+
+database "D4\nUsers\n(MongoDB)" as D4
+
+database "D5\nScans\n(MongoDB)" as D5
+
+database "D6\nTFLite Model" as D6
+
+
+' ============================================================
+' ACTUAL DATA FLOWS
+' ============================================================
+
+' ------------------------------------------------------------
+' IMAGE PROCESSING
+' ------------------------------------------------------------
+
+User --> P2 : Capture / Select Image
+
+P2 --> P3 : Process Image
+
+P3 --> P4 : Valid Image
+
+P4 --> P5 : Model Output
+
+P5 --> User : Risk Result
+
+
+' ------------------------------------------------------------
+' LOCAL DATA MANAGEMENT
+' ------------------------------------------------------------
+
+User --> P6 : Save to History
+
+P6 --> D1 : Metadata
+
+P6 --> D3 : Image / Thumbnail
+
+P6 --> FileSys : Store File
+
+
+' ------------------------------------------------------------
+' NAVIGATION / HISTORY
+' ------------------------------------------------------------
+
+P1 --> P7 : Retrieve History
+
+P7 --> D1 : Query Records
+
+P7 --> D3 : Fetch Thumbnail
+
+
+' ------------------------------------------------------------
+' PRIVACY / TOOLS
+' ------------------------------------------------------------
+
+User --> P8 : Export / Delete All
+
+P8 --> D1 : Query / Delete
+
+P8 --> D3 : Delete Files
+
+P8 --> FileSys : Delete Files
+
+
+' ------------------------------------------------------------
+' AUTHENTICATION
+' ------------------------------------------------------------
+
+User --> P9 : Login / Register
+
+P9 <--> AuthSvc : Authentication Token
+
+P9 <--> D4 : User Status
+
+
+' ------------------------------------------------------------
+' SYNCHRONIZATION
+' ------------------------------------------------------------
+
+User --> P10 : Sync Now
+
+P10 <--> Backend : Metadata Batch
+
+Backend <--> D4 : User Query
+
+Backend <--> D5 : Scan CRUD
+
+P10 <--> D1 : Sync State
+
+P10 <--> D2 : Enabled Check
+
+
+' ------------------------------------------------------------
+' MACHINE LEARNING MODEL
+' ------------------------------------------------------------
+
+P4 <--> D6 : Load Weights
+
+
+' ============================================================
+' LAYOUT CONTROL
+'
+' IMPORTANT:
+' These are ONLY invisible positioning relationships.
+' They do not add DFD data flows.
+' ============================================================
+
+
+' ============================================================
+' TOP: MAIN IMAGE PROCESSING PIPELINE
+' ============================================================
+
+User -[hidden]right-> P2
+
+P2 -[hidden]right-> P3
+
+P3 -[hidden]right-> P4
+
+P4 -[hidden]right-> P5
+
+
+' ============================================================
+' ML MODEL BELOW ML INFERENCE
+' ============================================================
+
+P4 -[hidden]down-> D6
+
+
+' ============================================================
+' SECOND ROW: APPLICATION MANAGEMENT
+' ============================================================
+
+P2 -[hidden]down-> P6
+
+P6 -[hidden]right-> P7
+
+P7 -[hidden]right-> P8
+
+
+' ============================================================
+' THIRD ROW: AUTHENTICATION / SYNCHRONIZATION
+' ============================================================
+
+P6 -[hidden]down-> P9
+
+P9 -[hidden]right-> P10
+
+
+' ============================================================
+' LOCAL DATA STORES
+' ============================================================
+
+P6 -[hidden]down-> D1
+
+D1 -[hidden]right-> D2
+
+D2 -[hidden]right-> D3
+
+
+' ============================================================
+' CLOUD DATA STORES
+' ============================================================
+
+P9 -[hidden]down-> D4
+
+D4 -[hidden]right-> D5
+
+
+' ============================================================
+' SUPPORT SERVICES
+' ============================================================
+
+P9 -[hidden]left-> AuthSvc
+
+P10 -[hidden]right-> Backend
+
+P6 -[hidden]left-> FileSys
+
+
+' ============================================================
+' NAVIGATION WITH HISTORY
+' ============================================================
+
+P1 -[hidden]down-> P7
+
+
+@enduml

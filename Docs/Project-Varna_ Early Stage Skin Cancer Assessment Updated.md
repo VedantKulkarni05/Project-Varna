@@ -3,7 +3,7 @@
 **A Privacy-Preserving Edge Computing Mobile Application for Early-Stage Skin Cancer Assessment and Lesion Risk Screening**
 ---
 
-**Phase 1 status:** Complete. The offline camera/gallery scan, gatekeeper, preprocessing, TensorFlow Lite inference, and risk-assessment flow are implemented.
+**Phase 1 status:** Complete. The offline camera/gallery scan, gatekeeper, preprocessing, TensorFlow Lite inference, and risk-assessment flow are implemented. Repository-level hardening now includes deterministic synthetic fixtures, model artifact/output-contract validation, preprocessing-contract tests, and an Android repeat-inference memory-test procedure; physical-device memory verification remains pending.
 
 1. **Problem Statement:**
 
@@ -152,11 +152,11 @@ Will be implemented as a lightweight rule-based pre-filter using OpenCV and NumP
 | **Expo Router** | File-based navigation and routing within the application |
 | **NativeWind** | Utility-first styling framework for React Native UI development |
 | **React Native Vision Camera** | Capturing high-quality images for skin lesion assessment |
-| **TensorFlow Lite** | Image preprocessing and data augmentation during training |
+| **TensorFlow Lite** | Bundled on-device model runtime for offline inference |
 | **react-native-fast-tflite** | High-performance TensorFlow Lite inference in React Native |
 | **OpenCV (via react-native-fast-opencv)** | Image preprocessing and input validity checks before inference |
-| **SQLite / MMKV** | Local offline storage for scan history and application data |
-| **Clerk and MongoDB** | User authentication and account management and Storage |
+| **SQLite** | Local offline source of truth for scan history and application data; MMKV is not used for scan records |
+| **Clerk and MongoDB** | Clerk authentication and planned optional metadata-only cloud synchronization |
 
 **Flow Diagram for ML pipeline**
 

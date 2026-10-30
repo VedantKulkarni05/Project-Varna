@@ -45,9 +45,9 @@ The application is intended to:
 - React Native Vision Camera
 - react-native-fast-opencv
 - react-native-fast-tflite
-- SQLite / MMKV
-- Clerk (planned)
-- MongoDB (planned)
+- SQLite (scan history and local persistence)
+- Clerk (provider and auth UI present; account/consent flows incomplete)
+- MongoDB (planned backend for optional metadata-only cloud sync)
 
 ## Backend
 
@@ -74,6 +74,8 @@ The backend is currently planned primarily for **optional cloud synchronization*
 ---
 
 # Current Development Status
+
+**Current repository state (October 30, 2026):** Phase 1 ML inference and Phase 2 local persistence, history, and dashboard work are implemented. The remaining Phase 1 verification item is a physical Android repeat-inference memory run; the remaining Phase 2 implementation work is privacy tooling and navigation polish.
 
 ## Completed
 
@@ -223,9 +225,9 @@ PyTorch → ONNX → TensorFlow Lite
 
 Successfully generated:
 
-- fairdermet.onnx
-- fairdermet\_float32.tflite
-- fairdermet\_float16.tflite
+- ProjectVarnaNet ONNX export
+- projectVarnaNet\_float32.tflite
+- ProjectVarnaNet float16 export (if retained from the training pipeline)
 - model\_manifest.json
 - SHA-256 verification
 - Deployment artifacts
@@ -307,7 +309,7 @@ Examples of validation:
 
 ## Practical Impact
 
-This dramatically reduced the model’s tendency to produce **high-confidence false positives on irrelevant images**. i tested this localy just by using that exported files and just python script so not on the mobile app yet 
+This dramatically reduced the model’s tendency to produce **high-confidence false positives on irrelevant images**. The gatekeeper is now integrated into the mobile camera/gallery pipeline. Deterministic synthetic fixtures provide repository regression coverage; real-device memory and persistence verification remain separate physical-device checks.
 
 ---
 
@@ -349,11 +351,11 @@ This gatekeeper-first architecture is considered essential for both **real-world
 
 # Standalone Python Testing Pipeline
 
-The current reference implementation is `test_model.py`.
+The original reference implementation was `test_model.py`. The deployed reference is now the TypeScript pipeline under `src/ml/`, with the model manifest, preprocessing policy, gatekeeper policy, and deterministic fixture tests serving as the checked-in contracts.
 
 It uses:
 
-- `fairdermet_float32.tflite`
+- `projectVarnaNet_float32.tflite`
 - `model_manifest.json`
 
 The script performs:
@@ -381,7 +383,7 @@ Equivalent mapping:
 | OpenCV                      | react-native-fast-opencv                |
 | NumPy                       | Typed arrays + TypeScript math          |
 | TensorFlow Lite             | react-native-fast-tflite                |
-| `fairdermet_float32.tflite` | Same file                               |
+| `projectVarnaNet_float32.tflite` | Same file                               |
 | `model_manifest.json`       | Read locally from app assets            |
 | Threshold logic             | Same TypeScript implementation          |
 | Gatekeeper rules            | Same OpenCV + TypeScript implementation |
@@ -488,38 +490,46 @@ No image or assessment data is required to leave the device unless synchronizati
 
 # Current Remaining Work
 
-## High Priority
+## Completed Mobile Work
 
-- Integrate gatekeeper into React Native.
-- Integrate TensorFlow Lite inference.
-- Build camera → gatekeeper → preprocessing → inference workflow.
+- Integrated the gatekeeper, preprocessing, TensorFlow Lite inference, and risk assessment into the React Native camera/gallery flow.
+- Added SQLite as the local source of truth for guest scan history.
+- Added app-private photo storage with relative paths, thumbnails, orphan cleanup, and rollback when persistence fails.
+- Added Save to History, History search/filtering, scan detail navigation, probability display, notes, individual deletion, dashboard totals, last-scan date, and a real consecutive-day streak.
+- Added deterministic synthetic image fixtures, model artifact SHA-256/output-contract checks, preprocessing-contract tests, and an Android repeat-inference stress-test helper.
 
-## Medium Priority
+## Remaining Verification and Product Work
 
-- Clerk authentication.
-- MongoDB integration.
-- SQLite/MMKV implementation.
-- Scan history.
-- Longitudinal tracking.
+### Immediate
 
-## Low Priority
+- Run the Android repeat-inference memory procedure on a physical device.
+- Verify scan save, force-close, relaunch, photo retention, and deletion on a physical device.
 
-- Offline synchronization.
-- PDF report generation.
-- Doctor Mode functionality.
+### Next
+
+- Add Export my data and Delete all my data for guests and signed-in users.
+- Finish navigation transitions, loading states, and accessibility polish.
+- Finish account consent and guest-to-account ownership flows.
+
+### Later
+
+- Build optional metadata-only cloud synchronization through the backend.
+- Add longitudinal lesion tracking, PDF reports, and Doctor Mode functionality as separately scoped features.
 
 ---
 
 # Current Recommendation
 
-Treat `test_model.py` as the **reference implementation**.
+Treat the checked-in TypeScript pipeline and model manifest as the **deployed reference implementation**. The historical `test_model.py` behavior remains the basis for the gatekeeper design, while mobile-specific thresholds and algorithms are documented as calibrated deployment behavior.
 
-Future development should focus on reproducing its behavior inside React Native as faithfully as possible using:
+The implemented mobile pipeline now reproduces the documented active baseline using:
 
 - Vision Camera
 - react-native-fast-opencv
 - react-native-fast-tflite
-- `fairdermet_float32.tflite`
+- `projectVarnaNet_float32.tflite`
 - `model_manifest.json`
+
+The model contract is checked in: input `[1, 224, 224, 3]`, float32 NHWC; eight finite logits; softmax probabilities; malignant indices `0–3`; and clinical threshold `0.2550`. Deterministic fixtures cover lesion-like, clear-skin, object-like, and blurry image categories. These fixtures are regression assets, not clinical validation data.
 
 The gatekeeper-based assessment strategy is now considered one of the strongest aspects of Project Varna because it significantly improves robustness on random, healthy, and poor-quality images while preserving high sensitivity for early-stage lesion screening.

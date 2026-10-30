@@ -7,20 +7,14 @@
 
 import { Image } from 'react-native'
 import { ColorConversionCodes, DataTypes, OpenCV } from 'react-native-fast-opencv'
+import {
+  createNormalizedTensor,
+  IMAGENET_MEAN,
+  IMAGENET_STD,
+  MODEL_INPUT_SIZE,
+} from './preprocessingPolicy'
 
-/**
- * ImageNet normalization constants.
- * These are standard values used when training models on ImageNet.
- * Our model's backbone (MobileNetV3) was pretrained on ImageNet, so we use the same values.
- */
-const IMAGENET_MEAN = [0.485, 0.456, 0.406] // RGB mean values
-const IMAGENET_STD = [0.229, 0.224, 0.225]  // RGB standard deviation values
-
-/**
- * Target dimensions for the model input.
- * projectVarnaNet_float32.tflite expects 224×224×3 RGB images.
- */
-export const MODEL_INPUT_SIZE = 224
+export { MODEL_INPUT_SIZE, normalizePixel } from './preprocessingPolicy'
 
 /**
  * Loads an image from a URI and resizes it to the target dimensions.
@@ -121,51 +115,6 @@ async function loadImagePixels(imageUri: string, targetSize: number): Promise<{ 
     throw new Error(`Failed to process image with OpenCV: ${error instanceof Error ? error.message : 'Unknown error'}`)
   }
 }
-/**
- * @param rgbPixels - RGB pixel data as Uint8Array
- * @param width - Image width
- * @param height - Image height
- * @returns Float32Array tensor in NHWC format: [1, 224, 224, 3]
- */
-function createNormalizedTensor(rgbPixels: Uint8Array, width: number, height: number): Float32Array {
-  const tensorSize = 1 * width * height * 3
-  const tensor = new Float32Array(tensorSize)
-
-  console.log('[Preprocessing] Creating tensor with', tensorSize, 'elements')
-
-  // Process each pixel and apply normalization
-  for (let i = 0; i < rgbPixels.length; i += 3) {
-    const r = rgbPixels[i] // Red
-    const g = rgbPixels[i + 1] // Green
-    const b = rgbPixels[i + 2] // Blue
-
-    const normalizedR = normalizePixel(r, 0)
-    const normalizedG = normalizePixel(g, 1)
-    const normalizedB = normalizePixel(b, 2)
-
-    // NHWC layout stores RGB channels next to each other for each pixel.
-    tensor[i] = normalizedR
-    tensor[i + 1] = normalizedG
-    tensor[i + 2] = normalizedB
-  }
-
-  return tensor
-}
-
-/**
- * Applies ImageNet normalization to a single pixel value.
- *
- * Formula: (pixel / 255 - mean) / std
- *
- * @param pixelValue - Raw RGB value (0-255)
- * @param channel - RGB channel index (0=R, 1=G, 2=B)
- * @returns Normalized float value
- */
-export function normalizePixel(pixelValue: number, channel: 0 | 1 | 2): number {
-  const normalized = pixelValue / 255.0
-  return (normalized - IMAGENET_MEAN[channel]) / IMAGENET_STD[channel]
-}
-
 /**
  * Converts a Float32 tensor back to displayable RGB values (for debugging).
  * Reverses the ImageNet normalization.

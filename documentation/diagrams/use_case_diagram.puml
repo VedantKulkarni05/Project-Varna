@@ -1,0 +1,121 @@
+@startuml
+title Project Varna Mobile Application - Use Case Diagram
+
+left to right direction
+
+' ============================================================
+' VISUAL STYLE (Clean & Standard UML)
+' ============================================================
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 20
+
+' Removed linetype ortho: Curved lines are standard for Use Case 
+' diagrams as they prevent right-angle overlapping and line confusion.
+
+skinparam usecase {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontColor #0F172A
+    FontSize 12
+}
+
+skinparam actor {
+    BackgroundColor white
+    BorderColor #334155
+    FontColor #0F172A
+}
+
+skinparam rectangle {
+    BorderColor #1E293B
+    FontColor #0F172A
+    FontSize 14
+    FontStyle bold
+}
+
+skinparam package {
+    BackgroundColor white
+    BorderColor #94A3B8
+    FontColor #475569
+    FontSize 12
+}
+
+skinparam ArrowColor #64748B
+
+' ============================================================
+' ACTORS
+' ============================================================
+' Primary actors on the left
+actor "Guest / General User" as User
+actor "Authenticated User" as AuthUser
+
+' AuthUser inherits all use cases of the General User
+AuthUser -up-|> User : <<generalizes>>
+
+' Secondary/External actors on the right
+actor "Clerk Auth Service" <<External System>> as Clerk
+actor "Backend API" <<External System>> as Backend
+
+' ============================================================
+' SYSTEM BOUNDARY
+' ============================================================
+rectangle "Project Varna Mobile Application" {
+
+    package "Scanning & Assessment" {
+        usecase "Perform ML Assessment" as UC_Assess
+        usecase "Provide Image\n(Camera/Gallery)" as UC_Image
+        usecase "Validate Image Quality" as UC_Validate
+        usecase "View Risk Result" as UC_Result
+
+        ' The main goal includes the mandatory sub-steps
+        UC_Assess ..> UC_Image : <<include>>
+        UC_Assess ..> UC_Validate : <<include>>
+        UC_Assess ..> UC_Result : <<include>>
+    }
+
+    package "Data & History Management" {
+        usecase "Manage Scan History" as UC_History
+        usecase "Delete Specific Scan" as UC_DelScan
+        usecase "View Dashboard Stats" as UC_Stats
+        usecase "Manage Local Data\n(Export / Delete All)" as UC_Data
+
+        ' Deleting is an optional extension of managing history
+        UC_DelScan .up.> UC_History : <<extend>>
+    }
+
+    package "Account & Cloud Sync" {
+        usecase "Manage Account" as UC_Account
+        usecase "Authenticate\n(Sign Up / Sign In)" as UC_Auth
+        usecase "Delete Account" as UC_DelAccount
+        
+        usecase "Manage Cloud Sync\n& Consent" as UC_Sync
+        usecase "Synchronize Data\n(Merge Guest / Restore)" as UC_SyncData
+        
+        UC_Account ..> UC_Auth : <<include>>
+        UC_DelAccount ..> UC_Auth : <<include>>
+        UC_Sync ..> UC_SyncData : <<include>>
+    }
+}
+
+' ============================================================
+' PRIMARY ACTOR ASSOCIATIONS (Left Side)
+' ============================================================
+User --> UC_Assess
+User --> UC_History
+User --> UC_Stats
+User --> UC_Data
+
+AuthUser --> UC_Account
+AuthUser --> UC_Sync
+AuthUser --> UC_DelAccount
+
+' ============================================================
+' EXTERNAL SYSTEM ASSOCIATIONS (Right Side)
+' ============================================================
+UC_Auth -- Clerk
+UC_DelAccount -- Clerk
+
+UC_SyncData -- Backend
+UC_DelAccount -- Backend
+
+@enduml
