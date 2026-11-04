@@ -12,10 +12,17 @@ export interface SaveScanDependencies {
   now: () => string
 }
 
+export interface SaveScanOptions {
+  ownerId?: string
+  bodySite?: string | null
+  symptomNotes?: string | null
+}
+
 export async function saveScanResultCore(
   temporaryUri: string,
   assessment: SkinAssessmentResult,
   dependencies: SaveScanDependencies,
+  options?: SaveScanOptions,
 ): Promise<string> {
   if (!assessment.success || !assessment.modelOutput || !assessment.riskAssessment) {
     throw new Error('Cannot save an incomplete scan assessment')
@@ -31,6 +38,9 @@ export async function saveScanResultCore(
       id: scanId,
       createdAt: timestamp,
       updatedAt: timestamp,
+      ownerId: options?.ownerId ?? '',
+      bodySite: options?.bodySite ?? null,
+      symptomNotes: options?.symptomNotes ?? null,
       modelVersion: MODEL_VERSION,
       imagePath: paths.imagePath,
       thumbnailPath: paths.thumbnailPath,

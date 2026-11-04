@@ -39,12 +39,16 @@ export function assessRisk(modelOutput: ModelOutput): RiskAssessment {
   const threshold = getClinicalThreshold()
   const { malignantProbability, topConfidence } = modelOutput
 
-  console.log('[Risk Assessment] Evaluating risk...')
-  console.log(`[Risk Assessment] Malignant probability: ${(malignantProbability * 100).toFixed(1)}% (threshold: ${(threshold * 100).toFixed(1)}%)`)
-  console.log(`[Risk Assessment] Top confidence: ${(topConfidence * 100).toFixed(1)}% (threshold: ${(CONFIDENCE_THRESHOLD * 100).toFixed(1)}%)`)
+  if (__DEV__) {
+    console.log('[Risk Assessment] Evaluating risk...')
+    console.log(`[Risk Assessment] Malignant probability: ${(malignantProbability * 100).toFixed(1)}% (threshold: ${(threshold * 100).toFixed(1)}%)`)
+    console.log(`[Risk Assessment] Top confidence: ${(topConfidence * 100).toFixed(1)}% (threshold: ${(CONFIDENCE_THRESHOLD * 100).toFixed(1)}%)`)
+  }
 
   const assessment = assessRiskAtThreshold(modelOutput, threshold)
-  console.log(`[Risk Assessment] Result: ${assessment.riskLevel.toUpperCase()}`)
+  if (__DEV__) {
+    console.log(`[Risk Assessment] Result: ${assessment.riskLevel.toUpperCase()}`)
+  }
   return assessment
 }
 

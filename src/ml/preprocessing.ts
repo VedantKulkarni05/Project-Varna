@@ -49,19 +49,27 @@ export async function loadImage(imageUri: string): Promise<{ width: number; heig
 export async function preprocessImage(imageUri: string): Promise<Float32Array> {
   try {
     const normalizedImageUri = toFileUri(imageUri)
-    console.log('[Preprocessing] Loading and processing image:', normalizedImageUri)
+    if (__DEV__) {
+      console.log('[Preprocessing] Loading and processing image:', normalizedImageUri)
+    }
 
     // Step 1: Load image and get dimensions
     const imageInfo = await loadImage(normalizedImageUri)
-    console.log('[Preprocessing] Original image size:', imageInfo.width, 'x', imageInfo.height)
+    if (__DEV__) {
+      console.log('[Preprocessing] Original image size:', imageInfo.width, 'x', imageInfo.height)
+    }
 
     // Step 2: Load image pixels using OpenCV
     const { data: rgbPixels, width, height } = await loadImagePixels(normalizedImageUri, MODEL_INPUT_SIZE)
-    console.log('[Preprocessing] Loaded and resized image pixels')
+    if (__DEV__) {
+      console.log('[Preprocessing] Loaded and resized image pixels')
+    }
 
     // Step 3-5: Apply normalization and create tensor
     const tensor = createNormalizedTensor(rgbPixels, width, height)
-    console.log('[Preprocessing] Created normalized tensor')
+    if (__DEV__) {
+      console.log('[Preprocessing] Created normalized tensor')
+    }
 
     return tensor
   } catch (error) {
@@ -87,7 +95,9 @@ function toFileUri(imageUri: string): string {
  */
 async function loadImagePixels(imageUri: string, targetSize: number): Promise<{ data: Uint8Array; width: number; height: number }> {
   try {
-    console.log('[Preprocessing] Loading image pixels')
+    if (__DEV__) {
+      console.log('[Preprocessing] Loading image pixels')
+    }
 
     const ImageManipulator = await import('expo-image-manipulator')
     const resizedAsset = await ImageManipulator.manipulateAsync(

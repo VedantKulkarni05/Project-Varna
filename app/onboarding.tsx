@@ -12,7 +12,7 @@ const CTA_WHITE = '#FFFFFF'
 const COPY = {
   heading: 'Beyond the\nsurface.',
   subtitle:
-    'Discover the deep nutritional profile of your daily wellness habits.',
+    'Privacy-preserving skin lesion screening powered by on-device artificial intelligence.',
   disclaimer: "By continuing, you agree to Varna's Terms of Service."
 }
 

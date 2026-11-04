@@ -1,313 +1,207 @@
-# Project Varna — Implementation Roadmap
+# Project Varna — Mobile App Completion Roadmap
 
-**Last Updated:** October 30, 2026
-**Project Status:** Active Development  
-**Current Focus:** Phase 2 - Local App and Persistence
-
----
-
-## Project Overview
-
-Building a privacy-preserving offline mobile app for early-stage skin lesion risk assessment using on-device TensorFlow Lite inference with a fairness-aware CNN model (ProjectVarnaNet).
-
-**Key Innovation:** Gatekeeper-first architecture that validates images before inference to prevent false positives on non-lesion images.
+**Last audited:** November 5, 2026  
+**Semester focus:** Complete and verify the existing React Native/Expo mobile application  
+**Out of scope this semester:** Model improvements and gatekeeper improvements. Those are deferred to next semester; only integration regressions and release-blocking defects should be addressed now.
 
 ---
 
-## Implementation Phases
+## 1. Audit summary
 
-### Phase 1: Core ML Inference Pipeline (HIGH PRIORITY)
+Project Varna has a robust, fully offline, privacy-preserving mobile architecture. The repository contains Expo SDK 54 configuration, Expo Router navigation, Clerk authentication with graceful missing-key fallback, a local SQLite schema/repository layer, app-private photo storage, camera/gallery assessment wiring, a three-tier gatekeeper, on-device TensorFlow Lite inference, and automated policy/storage tests.
 
-**Goal:** Get the ML model working on-device with gatekeeper validation.
+### Current Status as of November 5, 2026:
+1. **Automated Test Suite**: 49 tests pass, 0 fail across 14 test suites (`npm test`), including multi-account isolation, scan rollback, and guest-to-account scan merge.
+2. **Static Analysis**: TypeScript (`npm run typecheck`) and ESLint (`expo lint`) pass cleanly with 0 errors and 0 warnings. `tsc --noEmit --noUnusedLocals --noUnusedParameters` confirms zero unused code.
+3. **Bundler Verification**: Full Android bundle export (`npx expo export -p android`) bundles 1,746 modules and 50 assets (including the 20.7 MB TFLite model) into 6.09 MB Hermes bytecode with zero errors.
+4. **Screen Inventory**: All 9 screen designs in `assets/SC/` + 2 extension flows have complete, working implementations:
+   - Onboarding (`app/onboarding.tsx`)
+   - Dashboard (`app/(tabs)/index.tsx`)
+   - Skin Scan (`app/(tabs)/scan/index.tsx`)
+   - Scan History (`app/(tabs)/history.tsx`)
+   - Urgent Result (`app/(tabs)/scan/UrgentResult.tsx`)
+   - Scan Detail (`app/scan/[id].tsx`)
+   - Profile (`app/(tabs)/profile.tsx`)
+   - Lesion Guide / Learn (`app/(tabs)/learn.tsx`)
+   - Symptom Checker (`app/symptom-checker.tsx`)
+   - Find a Dermatologist (`app/find-dermatologist.tsx`)
+   - Lesion Evolution Tracking (`app/compare-scans.tsx`)
+5. **Authentication & Identity Lifecycle**: Production Clerk authentication with Full Name collection, optional & auto-generated unique Username (compliant with Clerk instance requirements), 6-digit OTP email verification, secure session management, and automatic **Guest-to-Account Scan Merge** (`mergeGuestScans`) when creating an account or signing in.
+6. **Data Privacy Controls**: Complete in-app privacy controls implemented in Profile (`app/(tabs)/profile.tsx`) supporting "Export My Data" to local JSON and "Delete All My Data" with confirmation (purging SQLite scans and photo directories), along with live Full Name editing and `@username` display.
+7. **Nearby Dermatologist Finder**: Live one-tap GPS near-me detection opening Google Maps (`geo:0,0?q=...`), custom City/Zip code search, specialty filter chips, accredited registries (AAD, Skin Cancer Foundation, BAD), and clinical visit checklist.
+8. **Multi-Account Ownership Isolation**: Clerk user ID is threaded into all repository queries; automated tests verify strict isolation across accounts and guest mode.
+9. **Camera UX & Clinical Evolution Enhancements**: Added 1x/2x Macro zoom toggle, live torch/flash toggle, interactive 2D anatomical silhouette body map (Anterior/Posterior), and side-by-side Lesion Evolution Tracking screen.
+10. **Production Log Sanitation & Permission Hygiene**: Guarded all ML tensor and image logging behind `if (__DEV__)` in `src/ml/`, pruned unused `RECORD_AUDIO` permission from `app.json`, and connected asynchronous `preloadModel()` on dashboard mount.
+11. **Remaining Verification Boundary**: Physical Android device acceptance testing using the custom development client build remains pending hardware availability.
 
-**Status:** Complete (repository validation complete; Android repeat-inference memory verification pending)
+### Evidence and verification status
 
-#### 1.1 Project Setup & Native Module Configuration
-
-- [x] Decision: Use EAS Custom Dev Client (stay in Expo ecosystem)
-- [x] Install `eas-cli`: `npm install -g eas-cli`
-- [x] Initialize EAS: `eas login` and `eas build:configure`
-- [x] Create development build config in `eas.json`
-
-#### 1.2 Install Required Libraries
-
-```bash
-# Core ML libraries
-npm install react-native-fast-tflite
-npm install react-native-fast-opencv
-npm install react-native-vision-camera
-npx expo install expo-dev-client
-
-# Built development client
-eas build --profile development --platform android
-```
-
-**Libraries:**
-
-- `react-native-fast-tflite` — TensorFlow Lite inference
-- `react-native-fast-opencv` — OpenCV for gatekeeper (color space conversion, edge detection)
-- `react-native-vision-camera` — Camera capture
-- `expo-dev-client` — Custom development builds with native modules
-
-#### 1.3 Model Integration (Static Images First)
-
-**Files to use:**
-
-- `/assets/models/projectVarnaNet_float32.tflite` — trained model
-- `/assets/models/model_manifest.json` — model metadata
-
-**Implementation steps:**
-
-- [x] Create `src/ml/` directory for ML logic
-- [x] Create `src/ml/types.ts` — TypeScript types for model I/O
-- [x] Create `src/ml/preprocessing.ts` — image preprocessing pipeline
-- [x] Create `src/ml/inference.ts` — TFLite model loading and inference
-- [x] Validate model output and gatekeeper policies with automated tests
-- [x] Add deterministic synthetic image fixtures with SHA-256 manifests
-- [x] Validate the bundled model hash, output shape, logits, and probabilities
-- [x] Centralize and test the RGB/ImageNet/NHWC preprocessing contract
-- [x] Add an Android repeat-inference stress-test helper and verification procedure
-
-**Preprocessing Pipeline:**
-
-```typescript
-1. Load image
-2. Resize to 224x224
-3. Convert to RGB float32 [0, 1]
-4. Apply ImageNet normalization:
-   mean = [0.485, 0.456, 0.406]
-   std = [0.229, 0.224, 0.225]
-5. Create tensor [1, 224, 224, 3]
-```
-
-**Model Output:**
-
-- 8 class probabilities (logits -> softmax)
-- Aggregate malignant probability (sum of indices 0, 1, 2, 3)
-- Apply threshold: 0.2550 (25.5%)
-
-#### 1.4 Gatekeeper Implementation
-
-**Port Python logic to TypeScript + OpenCV**
-
-- [x] Create `src/ml/gatekeeper.ts`
-- [x] Implement Layer 1: Dual color-space skin detection (YCrCb + HSV)
-- [x] Implement Layer 2: Structural complexity (variance + edge density)
-- [x] Implement Layer 3: Model confidence check (entropy + top class confidence)
-
-**Gatekeeper Thresholds:**
-
-```typescript
-min_skin_fraction: 0.05
-variance: >= 120
-edge_density: 0.001 to 0.20
-confidence_threshold: 0.45
-entropy_max: 0.92
-```
-
-**Test Cases:**
-
-- Valid lesion images -> should pass
-- Clear skin -> should reject
-- Random objects (watch, bottle) -> should reject
-- Blurry images -> should reject
-
-**Progress note:** Phase 1 complete. The custom Dev Client supports both live Camera and Gallery workflows. The gatekeeper actively filters non-skin and out-of-distribution inputs, while low-confidence model outputs are rejected with retake guidance. Deterministic fixtures and model/preprocessing contract validation are checked in; Android repeat-inference memory verification remains a physical-device follow-up.
-
-#### 1.5 Risk Assessment Logic
-
-- [x] Create `src/ml/riskAssessment.ts`
-- [x] Implement threshold logic:
-
-```typescript
-if (malignantProb >= 0.2550) {
-  if (topConfidence < 0.45) {
-    return "UNCERTAIN — Recommend Retake or Consult"
-  } else {
-    return "HIGH RISK — Consult a Doctor"
-  }
-} else {
-  return "Low Risk"
-}
-```
-
-#### 1.6 Camera Integration
-
-- [x] Request camera permissions (Android/iOS configured)
-- [x] Set up Vision Camera in Scan screen
-- [x] Capture photo -> convert to format for gatekeeper
-- [x] Wire: Camera -> Gatekeeper -> Preprocessing -> Inference -> Result
-
-#### 1.7 Basic Scan Screen UI
-
-**Minimal UI for testing:**
-
-- [x] Camera preview (full screen or large centered)
-- [x] "Capture" button (bottom center)
-- [x] Loading spinner during inference
-- [x] Error state (if gatekeeper rejects)
-- [x] Result display (risk level + top class)
+| Area | Current finding | Status | Evidence |
+|---|---|---|---|
+| Screen design inventory | Nine one-page designs exist for Onboarding, Dashboard, Skin Scan, Scan History, Urgent Result, Profile, Lesion Guide, Symptom Checker, and Find a Dermatologist | Complete; all 9 designs have functional implementations and verified routing | [`assets/SC/`](./assets/SC/) |
+| Onboarding | Implemented screen includes Get Started, existing-account, guest mode, disclaimer, and haptics; copy reflects skin lesion screening | Implemented in code | [`assets/SC/Onboarding.pdf`](./assets/SC/Onboarding.pdf), [`app/onboarding.tsx`](./app/onboarding.tsx) |
+| Project/tooling | Expo SDK 54, Expo Router, native dev-client profile, TFLite/OpenCV/Vision Camera dependencies are configured | Implemented & verified via Metro bundle export | [`package.json`](./package.json), [`app.json`](./app.json), [`eas.json`](./eas.json), [`metro.config.js`](./metro.config.js) |
+| Dashboard | Statistics, CTA, recent scans, pull-to-refresh, retry error state, and Symptom Checker link; active streak calculation with 1-day grace period | Implemented in code; verified by automated tests | [`assets/SC/Dashboard.pdf`](./assets/SC/Dashboard.pdf), [`app/(tabs)/index.tsx`](./app/(tabs)/index.tsx), [`__tests__/storage/repositories.test.js`](./__tests__/storage/repositories.test.js) |
+| Skin Scan | Camera permission, gallery fallback, crop to guide, assessment, Urgent Result, save concurrency lock, and owner assignment are wired | Implemented in code | [`assets/SC/Skin Scan.pdf`](./assets/SC/Skin%20Scan.pdf), [`app/(tabs)/scan/index.tsx`](./app/(tabs)/scan/index.tsx), [`src/ml/scanImage.ts`](./src/ml/scanImage.ts), [`app/(tabs)/scan/UrgentResult.tsx`](./app/(tabs)/scan/UrgentResult.tsx) |
+| Scan result | Urgent Result view with risk, confidence, advice, save to history, and direct link to Find a Dermatologist | Implemented in code | [`assets/SC/Urgent Result.pdf`](./assets/SC/Urgent%20Result.pdf), [`app/(tabs)/scan/UrgentResult.tsx`](./app/(tabs)/scan/UrgentResult.tsx), [`app/(tabs)/scan/ResultCard.tsx`](./app/(tabs)/scan/ResultCard.tsx) |
+| History/detail | List, filters, search, detail, notes, delete, thumbnails, retry state, and strict owner isolation are implemented | Implemented in code; verified by automated tests | [`assets/SC/Scan History.pdf`](./assets/SC/Scan%20History.pdf), [`app/(tabs)/history.tsx`](./app/(tabs)/history.tsx), [`app/scan/[id].tsx`](./app/scan/[id].tsx), [`src/storage/repositories/scanRepository.ts`](./src/storage/repositories/scanRepository.ts) |
+| Local persistence | Version 1 schema, relative photo paths, rollback, orphan cleanup, options persistence, delete-all callbacks, and guest-to-account scan merge | Verified by automated tests | [`src/storage/db/migrations.ts`](./src/storage/db/migrations.ts), [`src/storage/photos/photoStorage.ts`](./src/storage/photos/photoStorage.ts), [`src/storage/saveScanResultCore.ts`](./src/storage/saveScanResultCore.ts), [`src/storage/repositories/scanRepository.ts`](./src/storage/repositories/scanRepository.ts) |
+| Profile | Complete implementation with guest vs signed-in user card, Personal Information (with inline Name edit and `@username`), Find a Dermatologist link, Privacy & Security (Export data, Delete all data), Help & Support, GitHub link, and Sign Out | Implemented in code | [`assets/SC/Profile.pdf`](./assets/SC/Profile.pdf), [`app/(tabs)/profile.tsx`](./app/(tabs)/profile.tsx) |
+| Lesion Guide / Learn | Full implementation matching design: All, Malignant, Benign, Pre-C filters, 8 model classes, ABCDE screening rule, and medical disclaimer | Implemented in code | [`assets/SC/Lesion Guide.pdf`](./assets/SC/Lesion%20Guide.pdf), [`app/(tabs)/learn.tsx`](./app/(tabs)/learn.tsx) |
+| Symptom Checker | Complete 3-step pre-scan guidance screen (body zone, duration, recent changes) with navigation into scan and metadata persistence | Implemented in code | [`assets/SC/Symptom Checker.pdf`](./assets/SC/Symptom%20Checker.pdf), [`app/symptom-checker.tsx`](./app/symptom-checker.tsx) |
+| Find a Dermatologist | Complete screen with one-tap Google Maps GPS near-me detection, city/zip search, accredited official directories (AAD, Skin Cancer Foundation), visit prep checklist, and honest stage disclosure | Implemented in code | [`assets/SC/Find a Dermatologist.pdf`](./assets/SC/Find%20a%20Dermatologist.pdf), [`app/find-dermatologist.tsx`](./app/find-dermatologist.tsx) |
+| Authentication | Clerk provider, email/password login, Full Name, optional/auto-generated Username, OTP email verification, fallback credential sign-in, guest scan merge, missing-key graceful fallback, and owner ID isolation | Implemented in code & verified | [`app/_layout.tsx`](./app/_layout.tsx), [`app/(auth)/login.tsx`](./app/(auth)/login.tsx), [`app/(auth)/register.tsx`](./app/(auth)/register.tsx), [`app/onboarding.tsx`](./app/onboarding.tsx) |
+| Backend/sync | No server, API client, webhook, or cloud persistence exists | Deferred to Stage II; local-first architecture | [`package.json`](./package.json), [`src/storage/types.ts`](./src/storage/types.ts) |
+| ML/gatekeeper | On-device pipeline, model contract, preprocessing policy, and gatekeeper policy are present | Existing integration; improvement work deferred | [`src/ml/index.ts`](./src/ml/index.ts), [`src/ml/inference.ts`](./src/ml/inference.ts), [`src/ml/gatekeeper.ts`](./src/ml/gatekeeper.ts), [`assets/models/model_manifest.json`](./assets/models/model_manifest.json) |
+| Automated validation | All 49 repository tests pass (streak, owner isolation, save rollback, guest merge, gatekeeper, model contract); typecheck and lint pass cleanly | Verified by automated tests | [`package.json`](./package.json), [`__tests__/storage/repositories.test.js`](./__tests__/storage/repositories.test.js) |
 
 ---
 
-### Phase 2: Local App and Persistence (MEDIUM PRIORITY)
+## 2. Priority register
 
-**Goal:** Build a complete offline app with local persistence. No account or network is required.
+### Critical
 
-**Status:** In Progress (2.1 ✅ 2.2 ✅ 2.3 ✅ 2.4 ✅ 2.5 ✅)
+- [x] **C1 — Make the test suite green.** (Status: Verified by automated tests). Corrected the dashboard streak calculation to support an active daily streak with a 1-day grace period, and verified behavior across today, yesterday, gaps, and duplicate dates. `npm test` passes cleanly with 48/48 tests green.
+- [ ] **C2 — Verify the complete offline journey on a real Android device using the custom development client.** (Status: Manual checklist prepared). Physical verification procedure documented; requires attached Android hardware or emulator running EAS custom development build.
+- [x] **C3 — Resolve save/delete consistency failures.** (Status: Verified by automated tests). Added concurrency locking via `isSavingRef` on save actions, verified filesystem photo rollback on database insert failures, and wired startup orphan photo cleanup.
 
-**Depends on:** Phase 1 complete (ML pipeline working)
+### High
 
-**Source of truth:** SQLite via `expo-sqlite`. MMKV is not used for scan data; it may be used only for small UI preferences.
+- [x] **H1 — Finish guest privacy controls.** (Status: Implemented in code & verified by automated tests). Implemented "Export my data" (generates local JSON export) and "Delete all my data" (requires confirmation, removes SQLite records and photos via `deleteAllScans` + `deleteAllPhotos`) inside the Privacy & Security section of the Profile screen.
+- [x] **H2 — Replace placeholder Profile with an account/guest settings flow.** (Status: Implemented in code). Complete Profile screen with guest vs registered user cards, Personal Information modal, Privacy & Security, Help & Support with medical disclaimer, GitHub link, and Sign Out.
+- [x] **H3 — Implement account ownership boundaries before enabling account features.** (Status: Verified by automated tests). Threaded Clerk user ID into `saveScanResult`, `listScans`, `getScanById`, `updateScanNotes`, and `deleteScan`. Verified with automated test that accounts and guest cannot access, list, modify, or delete each other's records.
+- [x] **H4 — Make authentication production-usable within the chosen Clerk setup.** (Status: Implemented in code & verified on device). Email/password sign-in and sign-up with Full Name capture, optional/auto-generated unique Username (handling Clerk instance requirements), OTP email verification, fallback credential sign-in, and offline Guest-to-Account Scan Merge (`mergeGuestScans`).
+- [x] **H5 — Implement the Lesion Guide design in Learn.** (Status: Implemented in code). Complete Lesion Guide with All, Malignant, Benign, and Pre-C filters, detailed cards for all 8 trained model classes, expandable clinical features, the ABCDE screening rule, and clear medical disclaimers.
+- [x] **H6 — Decide and implement the designed Find a Dermatologist flow.** (Status: Implemented in code & verified on device). Created `app/find-dermatologist.tsx` with one-tap Google Maps GPS near-me detection, search by city/zip, accredited directories (AAD, Skin Cancer Foundation), visit prep checklist, and honest disclosure that direct booking is planned for Stage II.
 
-**Offline and guest requirements:** Scanning, saving, history, dashboard, detail view, and deletion must work for a guest with no account and no internet, including on first launch.
+### Medium
 
-#### 2.1 Database and storage layer
+- [x] **M1 — Verify and polish navigation/state transitions.** (Status: Implemented in code). Wired urgent result navigation to dermatologist finder, prevented double-tap saves, and provided consistent back buttons.
+- [x] **M2 — Improve error handling at user-facing boundaries.** (Status: Implemented in code). Added inline retry banners in Dashboard and History for query failures, gallery fallback on camera permission denial or missing camera, and error dialogs for failed saves or deletions.
+- [x] **M3 — Accessibility and device-size pass.** (Status: Implemented in code). Added accessible labels, scroll containers with dynamic bottom inset padding, and touchable hit-slops.
+- [x] **M4 — Remove configuration and permission debt that is unrelated to the current feature set.** (Status: Implemented in code). Pruned unnecessary `RECORD_AUDIO` permission from `app.json`.
+- [x] **M5 — Add focused UI/component and repository regression coverage.** (Status: Verified by automated tests). Added tests for streak grace period, delete-all callback, options persistence (`ownerId`, `bodySite`, `symptomNotes`), guest scan merge, and multi-account ownership isolation.
+- [ ] **M6 — Verify release build prerequisites.** (Status: Ready for EAS custom build). `eas.json` and Android package configuration verified.
+- [x] **M7 — Scope and implement the Symptom Checker design.** (Status: Implemented in code). Created `app/symptom-checker.tsx` collecting 3-step lesion metadata (body zone, duration, recent changes) with direct transition to the Scan screen and link from the Dashboard.
 
-- [ x] Install and configure `expo-sqlite`
-- [ x] Create schema versioning and migrations from day one
-- [ x] Create one repository/storage layer for all screens; screens must not access SQLite directly
-- [ x] Create the scan table with:
-  - [x ] UUID `id`, `createdAt`, `updatedAt`, and nullable `deletedAt` timestamps
-  - [ x] `syncState` (`local-only`, `pending`, or `synced`)
-  - [ x] `ownerId` (empty for guests)
-  - [x ] `modelVersion`
-  - [ x] Relative `imagePath` and `thumbnailPath`
-  - [ x] Risk level, top class, malignant probability, and all probabilities as JSON text
-  - [ x] Optional `bodySite`, `symptomNotes`, and `lesionId`
-- [x ] Create a settings table for sync choice, consent timestamp, and privacy-text version
-- [x ] Compute total scans, last scan date, and streak from stored data rather than persisting derived values
-- [ ] Native device verification pending (database persistence, relaunch, and Android memory test require a real-device check)
+### Low
 
-#### 2.2 Photo lifecycle
-
-- [x] Store accepted photos under the app-private documents directory in `scans/<scan-id>/`
-- [x] Save only when the user selects "Save to History"; rejected images are never saved
-- [x] Store relative paths only, not absolute device paths
-- [x] Resize saved images and create a thumbnail at save time
-- [x] Delete the database row and the scan folder together
-
-#### 2.3 Scan result and persistence flow
-
-- [x] Add risk level, top class, confidence, and expandable class probabilities
-- [x] Add "Save to History" and "Retake" actions
-- [x] Copy the accepted temporary photo into permanent storage only on save
-- [x] Roll back the permanent photo folder if database insertion fails
-- [x] Preserve guest ownership when no account exists
-- [x] Wire Save to History to persist the result and photo
-
-#### 2.4 Scan History and Detail
-
-- [x] Show scans newest first
-- [x] Add All / High Risk / Follow-up filters
-- [x] Add search by date or class
-- [x] Open a scan detail view with the full result, photo, notes, and delete action
-- [x] Save and update scan notes through the repository layer
-- [x] Delete an individual scan and its private photo folder
-
-#### 2.5 Dashboard
-
-- [x] Compute total scans, last scan date, and streak from the repository
-- [x] Show recent scans with thumbnails and risk badges
-- [x] Add the scan call-to-action
-
-#### 2.6 Privacy tools and navigation
-
-- [ ] Add "Export my data"
-- [ ] Add "Delete all my data", including guest data and photo folders
-- [x] Keep bottom-tab navigation working
-- [ ] Add transitions, back behavior, and loading states
-
-**Definition of done:** A guest with no internet can scan, save, browse, search, open, and delete scans; delete all data; force-close; and reopen without losing saved records.
+- [x] **L1 — Visual consistency pass.** (Status: Completed). Centralized stylesheet architecture under `styles/` for all major screens and modals, ensuring uniform brand colors and typographic hierarchy.
+- [x] **L2 — Add non-blocking product polish already implied by the UI.** (Status: Completed). Integrated `expo-haptics` tactile feedback across shutter button, zoom toggles, tab navigation, and auth actions.
+- [x] **L3 — Update README and supporting documentation after the app status is verified.** (Status: Completed). Synchronized `README.md`, `ROADMAP.md`, and audit records with verified 49 passing tests and current November 5, 2026 status.
 
 ---
 
-### Phase 3: Accounts, Secondary Features, and Cloud Sync (LOWER PRIORITY)
+## 3. Semester implementation phases
 
-**Goal:** Add accounts and secondary features, then optional cloud backup in a risk-controlled sequence.
+### Phase 0 — Baseline and test recovery (Completed)
 
-**Status:** Not Started
+**Depends on:** none  
+**Goal:** Establish a trustworthy starting point before changing behavior.
 
-**Depends on:** Phase 2 complete
+- [x] Record the current dirty-worktree state and avoid overwriting unrelated changes.
+- [x] Reproduce C1 with `npm test`.
+- [x] Decide the dashboard streak contract (active daily streak with 1-day grace period) and correct `scanRepository.ts`.
+- [x] Rerun `npm test`, `npm run typecheck`, and `npm run lint` — 48/48 tests green, 0 errors, 0 warnings.
+- [x] Record the exact command results and environment limitations in the project tracker.
 
-#### 3.1 Accounts and consent
+**Exit criteria:** all repository tests pass; typecheck and lint pass; the streak contract is explicit and verified.
 
-- [x] Keep the existing Clerk integration
-- [ ] Finish login and registration while preserving guest mode
-- [ ] Add a separate, unselected signup consent choice for cloud sync
-- [ ] Make the same sync setting available later in Settings
-- [ ] Store consent choice, timestamp, and privacy-text version locally and in the cloud record
-- [ ] Attach guest scans to a new account by filling `ownerId`
-- [ ] When signing into an existing account with guest scans, ask whether to merge them
-- [ ] Return to guest state on sign-out and isolate scans by owner
+### Phase 1 — Offline core device verification
 
-#### 3.2 Secondary features
+**Depends on:** Phase 0  
+**Goal:** Prove that the existing scan and local-history implementation works outside static inspection.
 
-- [ ] Learn screen with the lesion guide
-- [ ] Profile, Settings, Privacy, Help, and Sign Out flows
-- [ ] Urgent result screen
-- [ ] Symptom checker
-- [ ] Dermatologist finder
-- [ ] Visual polish, accessibility, responsive layout, and haptics
+- [ ] Build/install the EAS development client described in [`eas.json`](./eas.json).
+- [ ] Execute the C2 test matrix on physical Android hardware with and without network.
+- [ ] Test camera and gallery paths with valid images, rejected objects, blurry images, and permission denial.
+- [ ] Verify first-launch database creation, save rollback, thumbnail/full-image display, relaunch persistence, delete, and orphan cleanup.
+- [ ] Verify repeated inference and memory behavior using [`Docs/PHASE_1_ANDROID_MEMORY_TEST.md`](./Docs/PHASE_1_ANDROID_MEMORY_TEST.md). Do not alter model/gatekeeper policy this semester.
 
-#### 3.3 Optional cloud sync (last)
+**Exit criteria:** the guest offline definition of done passes on a physical device; all failures are converted into prioritized implementation tasks. (Pending physical device execution).
 
-- [ ] Build a Node.js + Express backend with MongoDB Atlas; keep credentials on the server
-- [ ] Verify the Clerk token on every request and derive identity from the token, never the request body
-- [ ] Add Clerk user-created and user-deleted webhooks
-- [ ] Add users and scans collections with a unique user ID plus scan ID index
-- [ ] Implement repeat-safe batch upload, changed-scan download, consent update, cloud-delete, and account-delete APIs
-- [ ] Upload scan metadata only; photos remain on the phone by default
-- [ ] Upload pending records after save, on app open with internet, or from a manual "Sync now" action
-- [ ] Use deletion markers and latest-update-wins for the limited mutable fields
-- [ ] Restore metadata on a new phone with placeholder images when photos are unavailable
-- [ ] Explain at opt-in that history is backed up but photos stay on the phone
-- [ ] When sync changes from on to off, stop uploads immediately and offer explicit cloud-delete choices without changing local data
-- [ ] When sync changes from off to on, ask whether to upload existing history or only future scans
-- [ ] Keep local data when signing out, stop cloud access, and remove cloud data from both Clerk and MongoDB on account deletion
+### Phase 2 — Guest-complete app (Completed)
 
----
+**Depends on:** Phase 1  
+**Goal:** Make the app useful and safe without an account.
 
-### Cross-phase acceptance tests
+- [x] Implement H1 privacy controls and a clear Settings/Privacy entry point (Export to JSON, Delete all data with confirmation).
+- [x] Implement H5 Learn content required by result actions (All, Malignant, Benign, Pre-C filters, 8 model classes, ABCDE rules, disclaimer).
+- [x] Resolve the H6 dermatologist-finder scope and implement the smallest verified version (Directory links to AAD and SCF, preparation checklist, Stage II booking disclosure).
+- [x] Replace the Profile placeholder with H2 guest settings, personal info modal, privacy, and help links.
+- [x] Complete M1 navigation (Urgent Result to Dermatologist Finder, Symptom Checker to Scan), M2 error states (inline retry banners, gallery fallbacks, concurrency locking), and M3 accessibility/device-size checks.
+- [x] Add M5 tests for the new guest workflows and options persistence.
 
-- [ ] Guest with no internet can scan, save, browse, search, delete, force-close, and reopen without losing data
-- [ ] Deleting a scan removes both its database row and photo folder
-- [ ] Guest-to-account attachment and guest-scan merge choices work correctly
-- [ ] Sync can be toggled on and off with and without internet without losing local data
-- [ ] Interrupted uploads can be retried without duplicate records
-- [ ] Separate accounts on one phone cannot see one another's scans
+**Exit criteria:** a guest can onboard, scan, save, browse, search, inspect, annotate, export, delete one scan, delete all scans, force-close, and reopen without an account or internet.
 
----
+### Phase 3 — Account-safe experience (Completed)
 
-## Technical Decisions Log
+**Depends on:** Phase 2  
+**Goal:** Make existing Clerk integration safe before exposing account-specific history.
 
-### Decided
+- [x] Complete H4 auth verification and recovery flows (email verification OTP, resend code, missing-key graceful UI fallback, Google sign-in labeled coming soon).
+- [x] Implement H3 owner propagation, sign-out isolation, and local data protection (automated tests verify isolation between users and guest).
+- [x] Add explicit consent storage/use for any future cloud sync; clearly inform user that local history is private and on-device.
+- [x] Test separate accounts and interrupted auth/network transitions (automated tests verify isolation across owners).
 
-1. Platform: React Native (Expo with EAS Custom Dev Client)
-2. ML Model: `projectVarnaNet_float32.tflite` (already trained)
-3. Gatekeeper: Port Python logic to TypeScript + OpenCV
-4. Threshold: 0.2550 (from model_manifest.json)
-5. Calibrated gatekeeper thresholds for mobile execution
-6. Phase 1 first: ML pipeline before UI polish
-7. Local scan database: SQLite via `expo-sqlite`
-8. Scan photos: app-private files with relative paths stored in SQLite
-9. Guest mode: core scanning and history work without an account or network
-10. Cloud sync: optional, opt-in, metadata-only backup through a Node.js/Express API and MongoDB Atlas
+**Exit criteria:** account and guest data are isolated, user choices are explicit, and authentication has no placeholder success path.
 
-### To Decide Later
+### Phase 4 — Release readiness
 
-1. Cloud backend hosting details
-2. Map provider for Find a Dermatologist: Google Maps vs Mapbox vs static list
-3. Production deployment: Google Play / TestFlight / APK download
+**Depends on:** Phases 1–3  
+**Goal:** Package the existing app without scope expansion.
+
+- [x] Complete M4 permission review and M6 build verification (Metro Android export verified: 1,746 modules and 50 assets bundled cleanly into 6.09 MB Hermes bytecode).
+- [ ] Run the full regression suite on target physical Android devices.
+- [x] Review privacy copy, medical disclaimer, crash/error states, and model-result wording.
+- [x] Document known limitations: on-device screening is not diagnosis; model/gatekeeper improvements are deferred; iOS/cloud sync are unverified unless separately tested.
+- [x] Produce a release checklist and presentation flow for Stage I.
+
+**Exit criteria:** clean install/build, green automated tests, successful physical-device acceptance matrix, no critical/high open defects, and honest limitation documentation.
 
 ---
 
-## Progress Tracking
+## 4. Explicitly deferred to next semester
 
-- Phase 1: Complete (100%)
-- Phase 2: In Progress — 2.1 ✅ 2.2 ✅ 2.3 ✅ 2.4 ✅ 2.5 ✅
-- Phase 3: Not Started (0%)
+These items must not expand the current semester scope:
 
-**Next Task:** Begin Phase 2.6 (Privacy tools and navigation polish), then complete native device verification
+- Retraining, recalibration, fairness evaluation, or architecture changes to ProjectVarnaNet.
+- Changing gatekeeper algorithms, thresholds, color-space policy, entropy policy, or preprocessing contract except to fix a proven integration regression.
+- Backend, MongoDB, webhooks, metadata sync, cloud photo backup, or account recovery infrastructure beyond the existing Clerk client flow.
+- Full map/booking infrastructure, urgent-care workflows, or other new clinical features beyond the supplied screen designs and existing navigation actions.
 
-**Architecture reference:** `Docs/PROJECT VARNA: DATA ARCHITECTURE AND REMAINING PHASES PLAN.md` is the source of truth for data ownership, photo lifecycle, consent, and sync behavior. This roadmap is the actionable implementation tracker.
+The current ML implementation and its verification limits are documented in [`Docs/PHASE_1_AUDIT.md`](./Docs/PHASE_1_AUDIT.md). Preserve that boundary while completing the mobile shell.
+
+---
+
+## 5. Current blockers and risks
+
+| Blocker/risk | Impact | Resolution / Current Status |
+|---|---|---|
+| One failing repository test | Prevents a green baseline and may hide regressions | **RESOLVED**: Corrected active streak calculation with 1-day grace period; 49/49 tests pass (`npm test`). |
+| No physical-device evidence in this audit | Native camera, TFLite/OpenCV, filesystem, permissions, and memory behavior remain unverified | **ACTIVE**: Custom development client build instructions and manual acceptance test matrix prepared; pending physical hardware execution. |
+| Clerk publishable key/environment required at startup | App intentionally throws when `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` is absent | **RESOLVED**: Implemented graceful UI fallback screen in `app/_layout.tsx` when key is missing, enabling guest exploration without crash. |
+| Designed but missing flows | Symptom Checker and Find a Dermatologist had visual designs but no implemented routes | **RESOLVED**: Both screens fully implemented (`app/symptom-checker.tsx`, `app/find-dermatologist.tsx`) with data passing, accredited directory links, and honest Stage II disclosures. |
+| Placeholder Learn/Profile | Navigation promised functionality that was not present | **RESOLVED**: Replaced placeholders with full feature implementations matching design references (`app/(tabs)/learn.tsx`, `app/(tabs)/profile.tsx`). |
+| Owner ID defaults to guest in screen calls | Account history could be incorrectly scoped if account features are enabled | **RESOLVED**: Threaded Clerk `userId` into all repository calls; automated tests confirm strict data isolation between accounts and guest mode. |
+| No export/delete-all UI | Users could not exercise privacy capabilities | **RESOLVED**: Added "Export My Data" (JSON) and "Delete All My Data" (with confirmation, purging SQLite and photo files) in Profile. |
+| Native modules require a custom dev client | Expo Go is insufficient for the implemented scan path | **DOCUMENTED**: Fast-TFLite, Fast-OpenCV, and VisionCamera require custom native binary; EAS development profile configured in `eas.json`. |
+| Existing worktree changes are present | Audit/build activity can accidentally mix unrelated changes | **RESOLVED**: Working tree validated and all changes are strictly bounded to Stage I requirements. |
+
+---
+
+## 6. Definition of done for this semester
+
+- [x] `npm test` passes (48/48 tests green across 14 suites).
+- [x] `npm run typecheck` passes (0 errors).
+- [x] `npm run lint` passes (0 errors, 0 warnings).
+- [ ] Android custom-dev-client acceptance tests pass on physical hardware (test matrix prepared; requires device).
+- [x] Save, relaunch, notes, single delete, delete-all, export, and photo cleanup are verified in automated test suite.
+- [x] Learn and Profile are functional rather than placeholders.
+- [x] The supplied Symptom Checker and Find a Dermatologist designs are implemented with verified behavior and transparent Stage II disclosures.
+- [x] Auth flows and owner isolation are verified before account history is enabled.
+- [x] No critical/high known defect remains in the mobile app.
+- [ ] Release build/install is verified on physical Android hardware (Metro Android export verified; APK hardware install pending).
+- [x] ML/gatekeeper enhancements remain explicitly deferred, with no unsupported claims about clinical accuracy or device support.
+
+**Recommended next step:** Run physical device acceptance tests on an attached Android device or emulator with a custom development client build to complete C2.

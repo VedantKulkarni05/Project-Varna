@@ -7,12 +7,12 @@ import {
 } from '@/src/ml/resultHelpers'
 import type { ModelOutput, RiskAssessment } from '@/src/ml/types'
 import { Ionicons } from '@expo/vector-icons'
+import { urgentResultStyles as styles } from '@/styles/urgentResult.styles'
 import { useRouter } from 'expo-router'
 import React from 'react'
 import {
   ActivityIndicator,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -122,7 +122,7 @@ export default function UrgentResult({
 
         <TouchableOpacity
           style={[styles.primaryButton, { backgroundColor: palette.accent }]}
-          onPress={() => router.push('/(tabs)/learn')}
+          onPress={() => router.push(isHighRisk ? '/find-dermatologist' : '/(tabs)/learn')}
           activeOpacity={0.85}
         >
           <Ionicons name={isHighRisk ? 'medical-outline' : 'book-outline'} size={19} color="#FFFFFF" />
@@ -160,45 +160,3 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 },
-  backButton: { width: 36, height: 36, alignItems: 'flex-start', justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 18, color: '#191C1D' },
-  headerSpacer: { width: 36 },
-  scroll: { paddingHorizontal: 20, paddingTop: 10 },
-  hero: { alignItems: 'center', padding: 22, borderRadius: 20, borderWidth: 1, marginBottom: 16 },
-  heroIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  heroTitle: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 25, marginBottom: 8 },
-  heroMessage: { color: '#3D494D', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, lineHeight: 21, textAlign: 'center' },
-  processing: { color: '#728085', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, marginTop: 10 },
-  detailsCard: { backgroundColor: '#F7F9FA', borderColor: '#E4EAEC', borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, marginBottom: 16 },
-  detailRow: { paddingVertical: 14 },
-  label: { color: '#728085', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10, letterSpacing: 0.8, marginBottom: 6 },
-  detailValue: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  value: { flex: 1, color: '#191C1D', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15 },
-  tag: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  malignantTag: { backgroundColor: '#FDECEC' },
-  benignTag: { backgroundColor: '#E8F7EE' },
-  tagText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 10 },
-  divider: { height: 1, backgroundColor: '#E1E8EA' },
-  confidence: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
-  confidenceText: { color: '#FFFFFF', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
-  probabilityRow: { paddingVertical: 14 },
-  probabilityHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  probabilityValue: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
-  track: { height: 7, backgroundColor: '#E2E7E8', borderRadius: 4, overflow: 'hidden', marginTop: 4 },
-  fill: { height: '100%', borderRadius: 4 },
-  adviceCard: { flexDirection: 'row', gap: 12, borderLeftWidth: 3, backgroundColor: '#F7F9FA', borderRadius: 12, padding: 14, marginBottom: 18 },
-  adviceCopy: { flex: 1 },
-  adviceTitle: { color: '#191C1D', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, marginBottom: 4 },
-  adviceText: { color: '#526166', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 18 },
-  primaryButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderRadius: 14, paddingVertical: 15, marginBottom: 10 },
-  primaryButtonText: { color: '#FFFFFF', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
-  saveButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderColor: '#191C1D', borderRadius: 14, borderWidth: 1.5, paddingVertical: 14 },
-  saveButtonText: { color: '#191C1D', fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
-  disabled: { opacity: 0.5 },
-  retakeButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, paddingVertical: 16 },
-  retakeText: { color: '#526166', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13 },
-  disclaimer: { color: '#8A969A', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 11, lineHeight: 16, textAlign: 'center', paddingHorizontal: 8 },
-})

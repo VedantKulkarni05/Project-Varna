@@ -75,7 +75,7 @@ type TabItemProps = {
 }
 
 function TabItem ({
-  index,
+  index: _index,
   route,
   isFocused,
   options,

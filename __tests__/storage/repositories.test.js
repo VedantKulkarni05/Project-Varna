@@ -17,6 +17,7 @@ const {
   getDashboardStats,
   getScanById,
   listScans,
+  mergeGuestScans,
 } = require('../../src/storage/repositories/scanRepository.ts');
 const { saveScanResultCore } = require('../../src/storage/saveScanResultCore.ts');
 
@@ -121,7 +122,7 @@ describe('scan repository integration', () => {
     assert.equal(stored.topClass, 'Melanocytic Nevi');
     assert.equal(stored.thumbnailPath, 'scans/scan-1/thumbnail.jpg');
     assert.deepEqual(JSON.parse(stored.allProbabilities), scanInput('scan-1').allProbabilities);
-    assert.deepEqual(await getDashboardStats(db), {
+    assert.deepEqual(await getDashboardStats(db, '', new Date('2026-10-30T10:00:00.000Z')), {
       totalScans: 2,
       lastScanAt: '2026-10-30T10:00:00.000Z',
       streak: 2,
@@ -134,7 +135,9 @@ describe('scan repository integration', () => {
     assert.equal(calculateScanStreak(['2026-10-30'], reference), 1);
     assert.equal(calculateScanStreak(['2026-10-30', '2026-10-29', '2026-10-28'], reference), 3);
     assert.equal(calculateScanStreak(['2026-10-30', '2026-10-28'], reference), 1);
-    assert.equal(calculateScanStreak(['2026-10-29', '2026-10-28'], reference), 0);
+    assert.equal(calculateScanStreak(['2026-10-29'], reference), 1);
+    assert.equal(calculateScanStreak(['2026-10-29', '2026-10-28'], reference), 2);
+    assert.equal(calculateScanStreak(['2026-10-28'], reference), 0);
     assert.equal(calculateScanStreak(['2026-10-30', '2026-10-30', '2026-10-29'], reference), 2);
   });
 
@@ -170,9 +173,96 @@ describe('scan repository integration', () => {
     await updateScanNotes(db, 'notes', 'itching');
     assert.equal((await getScanById(db, 'notes')).symptomNotes, 'itching');
   });
+
+  test('enforces strict multi-account ownership isolation', async () => {
+    const { updateScanNotes } = require('../../src/storage/repositories/scanRepository.ts');
+    await createScan(db, { ...scanInput('alpha-scan'), ownerId: 'user-alpha' });
+    await createScan(db, { ...scanInput('beta-scan'), ownerId: 'user-beta' });
+    await createScan(db, scanInput('guest-scan'));
+
+    // user-beta cannot read user-alpha's scan
+    assert.equal(await getScanById(db, 'alpha-scan', 'user-beta'), null);
+    // guest cannot read user-alpha's scan
+    assert.equal(await getScanById(db, 'alpha-scan', ''), null);
+    // user-alpha can read their scan
+    assert.equal((await getScanById(db, 'alpha-scan', 'user-alpha')).id, 'alpha-scan');
+
+    // listing is strictly isolated
+    assert.deepEqual((await listScans(db, { ownerId: 'user-alpha' })).map((s) => s.id), ['alpha-scan']);
+    assert.deepEqual((await listScans(db, { ownerId: 'user-beta' })).map((s) => s.id), ['beta-scan']);
+    assert.deepEqual((await listScans(db, { ownerId: '' })).map((s) => s.id), ['guest-scan']);
+
+    // user-beta cannot update notes on user-alpha's scan
+    await updateScanNotes(db, 'alpha-scan', 'malicious change', 'user-beta');
+    assert.equal((await getScanById(db, 'alpha-scan', 'user-alpha')).symptomNotes, null);
+
+    // user-beta cannot delete user-alpha's scan
+    await deleteScan(db, 'alpha-scan', 'user-beta');
+    assert.notEqual(await getScanById(db, 'alpha-scan', 'user-alpha'), null);
+
+    // user-alpha can delete their own scan
+    await deleteScan(db, 'alpha-scan', 'user-alpha');
+    assert.equal(await getScanById(db, 'alpha-scan', 'user-alpha'), null);
+    // beta-scan and guest-scan remain intact
+    assert.notEqual(await getScanById(db, 'beta-scan', 'user-beta'), null);
+    assert.notEqual(await getScanById(db, 'guest-scan', ''), null);
+  });
+
+  test('deleteAllScans invokes onDeleteAllPhotos callback after rows are removed', async () => {
+    let callbackCalled = false;
+    await createScan(db, scanInput('to-delete'));
+    await deleteAllScans(db, '', async () => {
+      callbackCalled = true;
+    });
+    assert.equal(callbackCalled, true);
+    assert.equal((await listScans(db)).length, 0);
+  });
+
+  test('mergeGuestScans transfers guest scans to the newly authenticated owner', async () => {
+    await createScan(db, scanInput('guest-1', ''));
+    await createScan(db, scanInput('guest-2', ''));
+    await createScan(db, scanInput('other-user-scan', 'user-existing'));
+
+    const mergedCount = await mergeGuestScans(db, 'user-new');
+    assert.equal(mergedCount, 2);
+
+    // Guest scans now belong to user-new
+    assert.deepEqual((await listScans(db, { ownerId: 'user-new' })).map((s) => s.id).sort(), ['guest-1', 'guest-2']);
+    // Guest now has 0 scans
+    assert.equal((await listScans(db, { ownerId: '' })).length, 0);
+    // Other user scans remain untouched
+    assert.deepEqual((await listScans(db, { ownerId: 'user-existing' })).map((s) => s.id), ['other-user-scan']);
+  });
 });
 
 describe('scan save rollback', () => {
+  test('persists ownerId, bodySite, and symptomNotes when options are passed', async () => {
+    let savedInput;
+    await saveScanResultCore(
+      'temp.jpg',
+      assessment(),
+      {
+        createId: () => 'scan-options-test',
+        now: () => '2026-10-30T10:00:00.000Z',
+        processPhoto: async () => ({ imagePath: 'p1', thumbnailPath: 'p2' }),
+        createRecord: async (input) => {
+          savedInput = input;
+        },
+        deletePhotos: async () => {},
+      },
+      {
+        ownerId: 'user-vip',
+        bodySite: 'Left Arm',
+        symptomNotes: 'Recent itching',
+      },
+    );
+
+    assert.equal(savedInput.id, 'scan-options-test');
+    assert.equal(savedInput.ownerId, 'user-vip');
+    assert.equal(savedInput.bodySite, 'Left Arm');
+    assert.equal(savedInput.symptomNotes, 'Recent itching');
+  });
+
   test('removes permanent photos when the database insert fails', async () => {
     const calls = [];
     await assert.rejects(

@@ -15,15 +15,15 @@ import ScanThumbnailCard from '@/components/ui/ScanThumbnailCard'
 import { listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import type { RiskLevel } from '@/src/ml/types'
+import { useAuth } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
+import { historyStyles as styles } from '@/styles/history.styles'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useRouter, type RelativePathString } from 'expo-router'
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Platform,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -52,34 +52,40 @@ export default function HistoryScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
+  const { userId } = useAuth()
+  const ownerId = userId ?? ''
 
   const [scans, setScans] = useState<ScanRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   // ── Data loading ────────────────────────────────────────────────────────────
 
   const loadScans = useCallback(async () => {
     try {
+      setErrorMessage(null)
       const riskLevel: RiskLevel | undefined =
         activeFilter === 'high'      ? 'high'      :
         activeFilter === 'uncertain' ? 'uncertain' :
         undefined
 
       const results = await listScans(db, {
+        ownerId,
         riskLevel,
         search: search.trim() || undefined,
       })
       setScans(results)
     } catch (err) {
       console.warn('[History] Failed to load scans:', err)
+      setErrorMessage('Failed to load scans. Tap to retry.')
     } finally {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [db, activeFilter, search])
+  }, [db, ownerId, activeFilter, search])
 
   // Reload whenever filter or search changes
   useEffect(() => {
@@ -106,7 +112,13 @@ export default function HistoryScreen() {
 
   const keyExtractor = useCallback((item: ScanRecord) => item.id, [])
 
-  const ListEmpty = loading ? null : (
+  const ListEmpty = loading ? null : errorMessage ? (
+    <TouchableOpacity style={styles.emptyState} onPress={loadScans} activeOpacity={0.7}>
+      <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
+      <Text style={styles.emptyTitle}>Unable to load history</Text>
+      <Text style={styles.emptySubtext}>{errorMessage}</Text>
+    </TouchableOpacity>
+  ) : (
     <View style={styles.emptyState}>
       <Ionicons name="time-outline" size={48} color="#BCC9CD" />
       <Text style={styles.emptyTitle}>
@@ -127,6 +139,16 @@ export default function HistoryScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Scan History</Text>
+        {scans.length >= 2 && (
+          <TouchableOpacity
+            style={styles.compareHeaderButton}
+            onPress={() => router.push('/compare-scans' as any)}
+            accessibilityLabel="Compare scans"
+          >
+            <Ionicons name="git-compare-outline" size={16} color="#087C94" />
+            <Text style={styles.compareHeaderButtonText}>Compare</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Search bar */}
@@ -200,101 +222,3 @@ export default function HistoryScreen() {
   )
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-
-  // Header
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    paddingTop: 8,
-  },
-  headerTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 22,
-    color: '#191C1D',
-  },
-
-  // Search
-  searchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F6F9FA',
-    borderRadius: 12,
-    marginHorizontal: 20,
-    marginBottom: 14,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 10 : 4,
-    borderWidth: 1,
-    borderColor: '#E2EAED',
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 14,
-    color: '#191C1D',
-    paddingVertical: 0, // normalize Android
-  },
-
-  // Filter tabs
-  filterRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 8,
-    marginBottom: 16,
-  },
-  filterTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: '#F0F4F5',
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  filterTabActive: {
-    backgroundColor: '#191C1D',
-    borderColor: '#191C1D',
-  },
-  filterLabel: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 13,
-    color: '#3d494d',
-  },
-  filterLabelActive: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: '#FFFFFF',
-  },
-
-  // List
-  listContent: {
-    paddingHorizontal: 20,
-  },
-
-  // Empty state
-  emptyState: {
-    alignItems: 'center',
-    paddingTop: 60,
-    paddingHorizontal: 32,
-    gap: 10,
-  },
-  emptyTitle: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 16,
-    color: '#3d494d',
-  },
-  emptySubtext: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 13,
-    color: 'rgba(61,73,77,0.65)',
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-})

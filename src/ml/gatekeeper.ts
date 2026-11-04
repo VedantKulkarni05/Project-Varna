@@ -20,8 +20,6 @@ import {
   validateStructuralMetrics,
 } from './gatekeeperPolicy'
 
-// Calibrated thresholds for real-world mobile capture and diverse skin tones.
-// 1. Minimum skin fraction relaxed to 5% to support close-up lesion framing and varied skin tones.
 /**
  * Gatekeeper validation for skin lesion images.
  * Runs the two checks that can be evaluated before inference. Confidence and
@@ -32,11 +30,15 @@ import {
  */
 export async function validateGatekeeper(imageUri: string): Promise<GatekeeperResult> {
   try {
-    console.log('[Gatekeeper] Starting validation for:', imageUri)
+    if (__DEV__) {
+      console.log('[Gatekeeper] Starting validation for:', imageUri)
+    }
 
     // Load and normalize image using OpenCV (standardized to 512x512)
     const imageData = await loadImageWithOpenCV(imageUri)
-    console.log('[Gatekeeper] Image loaded and normalized:', imageData.width, 'x', imageData.height)
+    if (__DEV__) {
+      console.log('[Gatekeeper] Image loaded and normalized:', imageData.width, 'x', imageData.height)
+    }
 
     // Step 2: Apply pre-inference validation.
     const colorResult = performColorSpaceValidation(imageData)
@@ -46,9 +48,11 @@ export async function validateGatekeeper(imageUri: string): Promise<GatekeeperRe
     // image inputs from reaching the model.
     const passed = colorResult.passed && structuralResult.passed
 
-    console.log('[Gatekeeper] Validation results:')
-    console.log('  Color space passed:', colorResult.passed, 'skin fraction:', colorResult.skinFraction.toFixed(3), 'reasons:', colorResult.reasons)
-    console.log('  Structural passed:', structuralResult.passed, 'variance:', structuralResult.variance.toFixed(1), 'edge density:', structuralResult.edgeDensity.toFixed(4), 'reasons:', structuralResult.reasons)
+    if (__DEV__) {
+      console.log('[Gatekeeper] Validation results:')
+      console.log('  Color space passed:', colorResult.passed, 'skin fraction:', colorResult.skinFraction.toFixed(3), 'reasons:', colorResult.reasons)
+      console.log('  Structural passed:', structuralResult.passed, 'variance:', structuralResult.variance.toFixed(1), 'edge density:', structuralResult.edgeDensity.toFixed(4), 'reasons:', structuralResult.reasons)
+    }
 
     const result: GatekeeperResult = {
       passed,
@@ -62,7 +66,9 @@ export async function validateGatekeeper(imageUri: string): Promise<GatekeeperRe
     }
 
     if (!passed) {
-      console.log('[Gatekeeper] Image rejected:', result.failureReason)
+      if (__DEV__) {
+        console.log('[Gatekeeper] Image rejected:', result.failureReason)
+      }
     }
 
     return result
@@ -88,7 +94,9 @@ export function validateModelConfidence(probabilities: readonly number[]) {
  */
 async function loadImageWithOpenCV(imageUri: string): Promise<{ data: Uint8Array; width: number; height: number }> {
   try {
-    console.log('[Gatekeeper] Loading image with OpenCV:', imageUri)
+    if (__DEV__) {
+      console.log('[Gatekeeper] Loading image with OpenCV:', imageUri)
+    }
 
     // Standardize resolution to 512x512 for consistent edge density and color analysis
     const ImageManipulator = await import('expo-image-manipulator')

@@ -38,13 +38,17 @@ export async function loadModel(): Promise<TensorflowModel> {
   }
 
   try {
-    console.log('[Inference] Loading model:', manifest.model_file)
+    if (__DEV__) {
+      console.log('[Inference] Loading model:', manifest.model_file)
+    }
 
     modelInstance = await loadTensorflowModel(modelAsset, [])
 
-    console.log('[Inference] Model loaded successfully')
-    console.log('[Inference] Input shape:', manifest.input_shape)
-    console.log('[Inference] Output shape:', manifest.output_shape)
+    if (__DEV__) {
+      console.log('[Inference] Model loaded successfully')
+      console.log('[Inference] Input shape:', manifest.input_shape)
+      console.log('[Inference] Output shape:', manifest.output_shape)
+    }
 
     return modelInstance
   } catch (error) {
@@ -92,7 +96,9 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
     // Ensure model is loaded
     const model = await loadModel()
 
-    console.log('[Inference] Running inference...')
+    if (__DEV__) {
+      console.log('[Inference] Running inference...')
+    }
     const startTime = Date.now()
 
     // Run inference - returns Promise<ArrayBuffer[]>
@@ -103,7 +109,9 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
     const outputBuffers = await model.run([inputBuffer])
 
     const inferenceTime = Date.now() - startTime
-    console.log(`[Inference] Completed in ${inferenceTime}ms`)
+    if (__DEV__) {
+      console.log(`[Inference] Completed in ${inferenceTime}ms`)
+    }
 
     // Convert output buffers to array of logits (assuming Float32Array)
     if (outputBuffers.length === 0) {
@@ -116,7 +124,9 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
     const logits = Array.from(logitsArray)
     validateModelOutput(logits, manifest)
 
-    console.log('[Inference] Raw logits:', logits.map(x => x.toFixed(3)))
+    if (__DEV__) {
+      console.log('[Inference] Raw logits:', logits.map(x => x.toFixed(3)))
+    }
 
     // Apply softmax to get probabilities
     const probabilities = softmax(logits)
@@ -124,7 +134,9 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
     if (!probabilities.every(Number.isFinite) || Math.abs(probabilityTotal - 1) > 0.0001) {
       throw new Error('Model probabilities are invalid')
     }
-    console.log('[Inference] Probabilities:', probabilities.map(x => (x * 100).toFixed(2) + '%'))
+    if (__DEV__) {
+      console.log('[Inference] Probabilities:', probabilities.map(x => (x * 100).toFixed(2) + '%'))
+    }
 
     // Find top prediction
     const topIndex = probabilities.indexOf(Math.max(...probabilities))
@@ -137,8 +149,10 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
       0
     )
 
-    console.log('[Inference] Top prediction:', topClass, `(${(topConfidence * 100).toFixed(1)}%)`)
-    console.log('[Inference] Malignant risk:', `${(malignantProbability * 100).toFixed(1)}%`)
+    if (__DEV__) {
+      console.log('[Inference] Top prediction:', topClass, `(${(topConfidence * 100).toFixed(1)}%)`)
+      console.log('[Inference] Malignant risk:', `${(malignantProbability * 100).toFixed(1)}%`)
+    }
 
     return {
       logits,
@@ -159,7 +173,9 @@ export async function runInference(inputTensor: Float32Array): Promise<ModelOutp
  */
 export function unloadModel(): void {
   if (modelInstance) {
-    console.log('[Inference] Unloading model')
+    if (__DEV__) {
+      console.log('[Inference] Unloading model')
+    }
     modelInstance = null
   }
 }

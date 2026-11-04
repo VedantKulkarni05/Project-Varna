@@ -16,11 +16,12 @@ export {
     getDashboardStats,
     getScanById,
     listScans,
+    mergeGuestScans,
     updateScanNotes,
 } from './repositories/scanRepository'
 export { getSettings, updateSettings } from './repositories/settingsRepository'
 export { saveScanResult } from './saveScanResult'
-export type { SaveScanDependencies } from './saveScanResultCore'
+export type { SaveScanDependencies, SaveScanOptions } from './saveScanResultCore'
 export type {
     CreateScanInput,
     DashboardStats,

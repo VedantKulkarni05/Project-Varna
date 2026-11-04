@@ -49,26 +49,26 @@ describe('gatekeeper confidence policy', () => {
 
 describe('gatekeeper structural policy', () => {
   test('accepts metrics at the documented boundaries', () => {
-    assert.equal(validateStructuralMetrics(120, 0.001).passed, true);
-    assert.equal(validateStructuralMetrics(120, 0.20).passed, true);
+    assert.equal(validateStructuralMetrics(150, 0.0001).passed, true);
+    assert.equal(validateStructuralMetrics(150, 0.20).passed, true);
   });
 
   test('reports the correct rejection reason for each failed metric', () => {
-    assert.match(validateStructuralMetrics(119.9, 0.01).reasons[0], /need >=120/);
-    assert.match(validateStructuralMetrics(130, 0.0009).reasons[0], /need >=0.1%/);
-    assert.match(validateStructuralMetrics(130, 0.201).reasons[0], /need <=20%/);
+    assert.match(validateStructuralMetrics(149.9, 0.01).reasons[0], /need >=150/);
+    assert.match(validateStructuralMetrics(160, 0.00009).reasons[0], /need >=0.0%/);
+    assert.match(validateStructuralMetrics(160, 0.201).reasons[0], /need <=20%/);
   });
 });
 
 describe('gatekeeper colour agreement policy', () => {
-  test('accepts a modest signal only when both colour spaces agree', () => {
-    assert.equal(validateSkinCoverageWithAgreement(0.08, 0.07, 0.06).passed, true);
+  test('requires meaningful agreement from both colour spaces', () => {
+    assert.equal(validateSkinCoverageWithAgreement(0.18, 0.17, 0.16).passed, true);
     assert.equal(validateSkinCoverageWithAgreement(0.08, 0.07, 0.01).passed, false);
   });
 
-  test('requires substantial coverage from a single detector', () => {
-    assert.equal(validateSkinCoverageWithAgreement(0.15, 0.01, 0.01).passed, true);
-    assert.equal(validateSkinCoverageWithAgreement(0.149, 0.01, 0.01).passed, false);
+  test('rejects strong single-detector signals without agreement', () => {
+    assert.equal(validateSkinCoverageWithAgreement(0.30, 0.01, 0.14).passed, false);
+    assert.equal(validateSkinCoverageWithAgreement(0.149, 0.20, 0.149).passed, false);
   });
 });
 

@@ -2,22 +2,28 @@ import type { SkinAssessmentResult } from '../ml/types.ts'
 import type { SQLiteDatabase } from 'expo-sqlite'
 import { createScan } from './repositories/scanRepository'
 import { deleteScanPhotos, processAndSaveScan } from './photos/photoStorage'
-import { saveScanResultCore } from './saveScanResultCore'
+import { saveScanResultCore, type SaveScanOptions } from './saveScanResultCore'
 
-export type { SaveScanDependencies } from './saveScanResultCore'
+export type { SaveScanDependencies, SaveScanOptions } from './saveScanResultCore'
 
 export async function saveScanResult(
   db: SQLiteDatabase,
   temporaryUri: string,
   assessment: SkinAssessmentResult,
+  options?: SaveScanOptions,
 ): Promise<string> {
-  return saveScanResultCore(temporaryUri, assessment, {
-    processPhoto: processAndSaveScan,
-    createRecord: (input) => createScan(db, input),
-    deletePhotos: deleteScanPhotos,
-    createId: createScanId,
-    now: () => new Date().toISOString(),
-  })
+  return saveScanResultCore(
+    temporaryUri,
+    assessment,
+    {
+      processPhoto: processAndSaveScan,
+      createRecord: (input) => createScan(db, input),
+      deletePhotos: deleteScanPhotos,
+      createId: createScanId,
+      now: () => new Date().toISOString(),
+    },
+    options,
+  )
 }
 
 function createScanId(): string {

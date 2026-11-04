@@ -1,19 +1,22 @@
-import { useAuth, useSignIn } from '@clerk/expo'
+import { mergeGuestScans } from '@/src/storage'
+import { useAuth, useClerk, useSignIn } from '@clerk/expo'
+import { Ionicons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { Link, useRouter } from 'expo-router'
+import { useSQLiteContext } from 'expo-sqlite'
 import { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
   TextInput,
   View,
-  Image,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
 import AuthLogo from '@/assets/logo/InnerLogo-Main.png'
 
 function isSessionExistsError(error: { code?: string; message?: string } | null | undefined) {
@@ -26,20 +29,42 @@ function isSessionExistsError(error: { code?: string; message?: string } | null 
 
 export default function LoginScreen() {
   const router = useRouter()
-  const { isLoaded, isSignedIn } = useAuth()
+  const db = useSQLiteContext()
+  const { isLoaded, isSignedIn, userId } = useAuth()
   const { signIn, fetchStatus } = useSignIn()
+  const { setActive, user, client, session } = useClerk()
   const [emailAddress, setEmailAddress] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
+      if (userId) {
+        mergeGuestScans(db, userId).catch(() => {})
+      }
       router.replace('/(tabs)')
     }
-  }, [isLoaded, isSignedIn, router])
+  }, [isLoaded, isSignedIn, userId, db, router])
 
-  const goToHome = () => {
+  const goToHome = async (targetUserId?: string) => {
+    try {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    } catch {}
+    const finalUserId =
+      targetUserId ||
+      userId ||
+      user?.id ||
+      session?.user?.id ||
+      client?.sessions?.find((s) => s.id === signIn?.createdSessionId)?.user?.id
+    if (finalUserId) {
+      try {
+        await mergeGuestScans(db, finalUserId)
+      } catch (err) {
+        console.warn('[Login] Guest scan merge failed:', err)
+      }
+    }
     router.replace('/(tabs)')
   }
 
@@ -54,7 +79,7 @@ export default function LoginScreen() {
     setErrorMsg('')
 
     // — Validate inputs before hitting Clerk —
-    const trimmedEmail = emailAddress.trim()
+    const trimmedEmail = emailAddress.trim().toLowerCase()
     if (!trimmedEmail) {
       setErrorMsg('Please enter your email address.')
       return
@@ -78,7 +103,7 @@ export default function LoginScreen() {
 
       if (error) {
         if (isSessionExistsError(error)) {
-          goToHome()
+          await goToHome()
           return
         }
         setErrorMsg(error.message ?? 'Something went wrong.')
@@ -87,19 +112,18 @@ export default function LoginScreen() {
       }
 
       if (signIn.status === 'complete') {
-        const { error: finalizeError } = await signIn.finalize()
-
-        if (finalizeError) {
-          if (isSessionExistsError(finalizeError)) {
-            goToHome()
-            return
-          }
-          setErrorMsg(finalizeError.message ?? 'Something went wrong.')
-          setIsSubmitting(false)
-          return
+        const sessionId = signIn.createdSessionId || client?.sessions?.[0]?.id || null
+        if (sessionId && setActive) {
+          await setActive({ session: sessionId })
         }
 
-        goToHome()
+        const targetUserId =
+          client?.sessions?.find((s) => s.id === sessionId)?.user?.id ||
+          user?.id ||
+          session?.user?.id ||
+          userId
+
+        await goToHome(targetUserId || undefined)
         return
       }
 
@@ -110,7 +134,7 @@ export default function LoginScreen() {
       setIsSubmitting(false)
     } catch (err: any) {
       if (isSessionExistsError(err)) {
-        goToHome()
+        await goToHome()
         return
       }
       setErrorMsg(err?.message ?? 'An unexpected error occurred. Please try again.')
@@ -141,14 +165,22 @@ export default function LoginScreen() {
         className="flex-1"
       >
         <View className="flex-1 px-xl pt-xl">
+          {/* Header with Back Navigation */}
           <View className="flex-row items-center">
-            <Image source={AuthLogo} className="h-12 w-12" resizeMode="contain" />
+            <Pressable
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+              className="h-10 w-10 items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white mr-sm active:opacity-70"
+              accessibilityLabel="Go back"
+            >
+              <Ionicons name="arrow-back" size={20} color="#191C1D" />
+            </Pressable>
+            <Image source={AuthLogo} className="h-10 w-10" resizeMode="contain" />
             <Text className="ml-sm font-body-semibold text-sm tracking-[1.5px] text-text-secondary">
               PROJECT VARNA
             </Text>
           </View>
 
-          <View className="mt-2xl mb-xl">
+          <View className="mt-xl mb-xl">
             <Text className="font-heading text-hero text-text-primary">
               Welcome back
             </Text>
@@ -167,7 +199,7 @@ export default function LoginScreen() {
             <Ionicons name="logo-google" size={18} color="#191C1D" />
 
             <Text className="ml-3 font-body text-body text-text-primary">
-              Continue with Google
+              Continue with Google <Text className="text-xs text-text-secondary">(Coming Soon)</Text>
             </Text>
           </Pressable>
 
@@ -192,7 +224,7 @@ export default function LoginScreen() {
               value={emailAddress}
               onChangeText={setEmailAddress}
               placeholder="Enter your email"
-              placeholderTextColor="#3D494D"
+              placeholderTextColor="#8A989D"
               autoCapitalize="none"
               keyboardType="email-address"
               editable={!isSubmitting}
@@ -200,21 +232,31 @@ export default function LoginScreen() {
             />
           </View>
 
-          {/* Password */}
+          {/* Password with Eye Toggle */}
           <Text className="font-body-semibold text-text-primary mb-sm">
             Password
           </Text>
 
-          <View className="rounded-2xl border border-[#D8E2DF] bg-white px-lg py-sm mb-md">
+          <View className="flex-row items-center rounded-2xl border border-[#D8E2DF] bg-white px-lg py-sm mb-md">
             <TextInput
               value={password}
               onChangeText={setPassword}
               placeholder="Enter your password"
-              placeholderTextColor="#3D494D"
-              secureTextEntry
+              placeholderTextColor="#8A989D"
+              secureTextEntry={!showPassword}
               editable={!isSubmitting}
-              className="h-10 font-body text-body text-text-primary"
+              className="h-10 flex-1 font-body text-body text-text-primary"
             />
+            <Pressable
+              onPress={() => setShowPassword((prev) => !prev)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color="#728085"
+              />
+            </Pressable>
           </View>
 
           {/* Error */}
@@ -228,7 +270,7 @@ export default function LoginScreen() {
           <Pressable
             onPress={handleSignIn}
             disabled={isSubmitting || fetchStatus === 'fetching' || !signIn}
-            className="rounded-2xl bg-cta-bg py-md items-center shadow-soft mt-sm"
+            className="rounded-2xl bg-cta-bg py-md items-center shadow-soft mt-sm active:opacity-80"
             style={{ opacity: isSubmitting || fetchStatus === 'fetching' || !signIn ? 0.6 : 1 }}
           >
             <Text className="font-heading text-cta-label text-text-cta">

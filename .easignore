@@ -34,6 +34,9 @@ dist/
 web-build/
 coverage/
 
+# Local ML training workspace
+ml-training/
+
 # Local development artifacts and test-only assets
 temp/
 assets/SC/

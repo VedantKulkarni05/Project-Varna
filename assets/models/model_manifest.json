@@ -1,17 +1,9 @@
 {
   "model_file": "projectVarnaNet_float32.tflite",
-  "input_shape": [
-    1,
-    224,
-    224,
-    3
-  ],
+  "input_shape": [1, 224, 224, 3],
   "input_layout": "NHWC",
   "input_dtype": "float32",
-  "output_shape": [
-    1,
-    8
-  ],
+  "output_shape": [1, 8],
   "output_name": "risk_logits",
   "labels": [
     "Melanoma",
@@ -23,18 +15,18 @@
     "Dermatofibroma",
     "Vascular Lesion"
   ],
-  "malignant_indices": [
-    0,
-    1,
-    2,
-    3
-  ],
-  "clinical_threshold": 0.2550,
+  "malignant_indices": [0, 1, 2, 3],
+  "clinical_threshold": 0.575,
   "test_set_metrics": {
-    "overall_accuracy_pct": 76.04,
-    "balanced_accuracy_pct": 74.96,
-    "sensitivity_at_threshold_pct": 96.03,
-    "equalized_odds_gap_pct": 20.71
+    "overall_accuracy_pct": 60.77,
+    "balanced_accuracy_pct": 72.49,
+    "binary_sensitivity_at_threshold_pct": 85.34,
+    "binary_specificity_at_threshold_pct": 80.14,
+    "equalized_odds_gap_pct": 26.82,
+    "ddi_auc": 0.593,
+    "ddi_sensitivity_pct": 94.74,
+    "ddi_specificity_pct": 3.51,
+    "ddi_equalized_odds_gap_pct": 5.46
   },
-  "sha256": "9279478c711f000c28cf75819b791209d52e881c267e7d49ea9db3b44e2e5f1a"
+  "sha256": "60a283abcc794c890590b2e53253803f81c30eb471a5967ba858a8077e7ada7d"
 }

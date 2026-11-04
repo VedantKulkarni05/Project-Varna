@@ -6,18 +6,14 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useSQLiteContext, SQLiteProvider } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { StatusBar } from 'react-native';
+import { StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
 
 SplashScreen.preventAutoHideAsync()
 
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!
-
-if (!publishableKey) {
-  throw new Error('Add EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY to your .env file')
-}
+const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || ''
 
 /**
  * Runs once per app launch after the database is ready.
@@ -67,6 +63,22 @@ export default function RootLayout() {
 
   if (!fontsLoaded && !fontError) {
     return null
+  }
+
+  if (!publishableKey) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar barStyle="dark-content" />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#FFFFFF' }}>
+          <Text style={{ fontSize: 20, fontWeight: '700', color: '#191C1D', marginBottom: 12 }}>
+            Configuration Required
+          </Text>
+          <Text style={{ fontSize: 14, color: '#526166', textAlign: 'center', lineHeight: 20 }}>
+            Missing EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY. Please set this variable in your .env file to enable authentication.
+          </Text>
+        </View>
+      </SafeAreaProvider>
+    )
   }
 
   return (

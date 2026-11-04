@@ -140,9 +140,39 @@ export async function deleteAllScans(
   }
 }
 
+/**
+ * Merges / transfers all scans created in guest mode (ownerId = '')
+ * to a newly authenticated account (targetOwnerId).
+ *
+ * @param db             Open SQLite database handle.
+ * @param targetOwnerId  Clerk user ID of the authenticated user.
+ * @returns Number of guest scans migrated.
+ */
+export async function mergeGuestScans(
+  db: SQLiteDatabase,
+  targetOwnerId: string,
+): Promise<number> {
+  if (!targetOwnerId) return 0
+
+  const countRow = await db.getFirstAsync<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM scans WHERE ownerId = '' AND deletedAt IS NULL`,
+  )
+  const count = countRow?.count ?? 0
+  if (count === 0) return 0
+
+  await db.runAsync(
+    `UPDATE scans SET ownerId = ?, updatedAt = ? WHERE ownerId = ''`,
+    targetOwnerId,
+    new Date().toISOString(),
+  )
+
+  return count
+}
+
 export async function getDashboardStats(
   db: SQLiteDatabase,
   ownerId = '',
+  referenceDate = new Date(),
 ): Promise<DashboardStats> {
   const row = await db.getFirstAsync<{ totalScans: number; lastScanAt: string | null }>(
     `SELECT COUNT(*) AS totalScans, MAX(createdAt) AS lastScanAt
@@ -158,25 +188,48 @@ export async function getDashboardStats(
   return {
     totalScans: row?.totalScans ?? 0,
     lastScanAt: row?.lastScanAt ?? null,
-    streak: calculateScanStreak(dateRows.map(({ scanDate }) => scanDate)),
+    streak: calculateScanStreak(dateRows.map(({ scanDate }) => scanDate), referenceDate),
   }
 }
 
+/**
+ * Calculates the active daily scan streak ending today or yesterday (grace period).
+ *
+ * If a scan was recorded today, the streak counts consecutive days backwards from today.
+ * If no scan was recorded today yet, but one was recorded yesterday, the streak remains
+ * active with a one-day grace period counting consecutive days backwards from yesterday.
+ * If the last scan was before yesterday, the streak is 0.
+ */
 export function calculateScanStreak(
   scanDates: readonly string[],
   referenceDate = new Date(),
 ): number {
+  if (scanDates.length === 0) return 0
+
   const dates = new Set(scanDates)
-  let current = new Date(Date.UTC(
+  const todayUtc = new Date(Date.UTC(
     referenceDate.getUTCFullYear(),
     referenceDate.getUTCMonth(),
     referenceDate.getUTCDate(),
   ))
-  let streak = 0
+  const todayStr = todayUtc.toISOString().slice(0, 10)
 
+  const yesterdayUtc = new Date(todayUtc.getTime() - 86400000)
+  const yesterdayStr = yesterdayUtc.toISOString().slice(0, 10)
+
+  let current: Date
+  if (dates.has(todayStr)) {
+    current = todayUtc
+  } else if (dates.has(yesterdayStr)) {
+    current = yesterdayUtc
+  } else {
+    return 0
+  }
+
+  let streak = 0
   while (dates.has(current.toISOString().slice(0, 10))) {
     streak += 1
-    current.setUTCDate(current.getUTCDate() - 1)
+    current = new Date(current.getTime() - 86400000)
   }
 
   return streak

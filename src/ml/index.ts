@@ -35,16 +35,20 @@ export async function runSkinAssessment(imageUri: string): Promise<SkinAssessmen
   const startTime = Date.now()
 
   try {
-    console.log('[ML Pipeline] Starting assessment for:', imageUri)
-
-    // Phase 1.4: Run gatekeeper validation first
-    console.log('[ML Pipeline] Running gatekeeper validation...')
+    if (__DEV__) {
+      console.log('[ML Pipeline] Starting assessment for:', imageUri)
+      console.log('[ML Pipeline] Running gatekeeper validation...')
+    }
     const gatekeeperResult = await validateGatekeeper(imageUri)
 
-    console.log('[ML Pipeline] Gatekeeper validation result:', gatekeeperResult.passed ? 'PASSED' : 'FAILED')
+    if (__DEV__) {
+      console.log('[ML Pipeline] Gatekeeper validation result:', gatekeeperResult.passed ? 'PASSED' : 'FAILED')
+    }
 
     if (!gatekeeperResult.passed) {
-      console.log('[ML Pipeline] Gatekeeper rejected image:', gatekeeperResult.failureReason)
+      if (__DEV__) {
+        console.log('[ML Pipeline] Gatekeeper rejected image:', gatekeeperResult.failureReason)
+      }
       return {
         success: false,
         error: getGatekeeperErrorMessage(gatekeeperResult.failureReason!),
@@ -54,11 +58,15 @@ export async function runSkinAssessment(imageUri: string): Promise<SkinAssessmen
     }
 
     // Step 1: Preprocess image
-    console.log('[ML Pipeline] Preprocessing image...')
+    if (__DEV__) {
+      console.log('[ML Pipeline] Preprocessing image...')
+    }
     const inputTensor = await preprocessImage(imageUri)
 
     // Step 2: Run inference
-    console.log('[ML Pipeline] Running inference...')
+    if (__DEV__) {
+      console.log('[ML Pipeline] Running inference...')
+    }
     const modelOutput = await runInference(inputTensor)
 
     // Step 3: Validate model confidence after inference. This is necessarily
@@ -82,11 +90,15 @@ export async function runSkinAssessment(imageUri: string): Promise<SkinAssessmen
     }
 
     // Step 4: Assess risk
-    console.log('[ML Pipeline] Assessing risk...')
+    if (__DEV__) {
+      console.log('[ML Pipeline] Assessing risk...')
+    }
     const riskAssessment = assessRisk(modelOutput)
 
     const processingTime = Date.now() - startTime
-    console.log(`[ML Pipeline] Assessment complete in ${processingTime}ms`)
+    if (__DEV__) {
+      console.log(`[ML Pipeline] Assessment complete in ${processingTime}ms`)
+    }
 
     return {
       success: true,
@@ -114,9 +126,13 @@ export async function runSkinAssessment(imageUri: string): Promise<SkinAssessmen
  * @returns Promise that resolves when model is loaded
  */
 export async function preloadModel(): Promise<void> {
-  console.log('[ML Pipeline] Preloading model...')
+  if (__DEV__) {
+    console.log('[ML Pipeline] Preloading model...')
+  }
   await loadModel()
-  console.log('[ML Pipeline] Model preloaded successfully')
+  if (__DEV__) {
+    console.log('[ML Pipeline] Model preloaded successfully')
+  }
 }
 
 /**
@@ -134,7 +150,7 @@ function getGatekeeperErrorMessage(reason: string): string {
     case 'low_confidence':
       return 'The image characteristics make it difficult to provide a reliable assessment. Please try a clearer photo.'
     case 'structural_invalid':
-      return 'The image structure is invalid. Please capture a clear, well-framed photo of the lesion.'
+      return 'No focused lesion was detected. Please center a visible spot or lesion inside the guide and retake the photo.'
     default:
       return 'Image validation failed. Please retake the photo.'
   }
