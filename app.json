@@ -15,6 +15,10 @@
     "android": {
       "package": "com.vedantkulkarni.projectvarna",
       "icon": "./assets/logo/app-icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo/app-icon.png",
+        "backgroundColor": "#ffffff"
+      },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
