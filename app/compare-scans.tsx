@@ -11,6 +11,7 @@ import { fmt } from '@/src/ml/resultHelpers'
 import { getScanById, listScans, resolveAbsoluteUri } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import { compareScansStyles as styles } from '@/styles/compareScans.styles'
+import { formatEvolutionSummary } from '@/src/utils/reportFormatter'
 import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
@@ -20,6 +21,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   ScrollView,
+  Share,
   Text,
   TouchableOpacity,
   View,
@@ -30,7 +32,7 @@ export default function CompareScansScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const db = useSQLiteContext()
-  const { activeOwnerId: ownerId } = useSession()
+  const { activeOwnerId: ownerId, session, isGuest } = useSession()
 
   const { id: initialId, compareId: initialCompareId } = useLocalSearchParams<{
     id?: string
@@ -147,6 +149,26 @@ export default function CompareScansScreen() {
     }
   }, [baselineScan, followupScan])
 
+  const handleShareEvolution = async () => {
+    if (!baselineScan || !followupScan) return
+    try {
+      const message = formatEvolutionSummary(baselineScan, followupScan, {
+        patientName: session?.fullName || (isGuest ? 'Self-Screening (Guest)' : null),
+      })
+      await Share.share(
+        {
+          title: `Project Varna Evolution Report — ${baselineScan.topClass}`,
+          message,
+        },
+        {
+          dialogTitle: 'Share Evolution Report with Doctor / Friend',
+        },
+      )
+    } catch (error) {
+      console.warn('[CompareScans] Share failed or cancelled:', error)
+    }
+  }
+
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -206,8 +228,19 @@ export default function CompareScansScreen() {
           <Ionicons name="arrow-back" size={24} color="#191C1D" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Evolution Tracking</Text>
-        <View style={styles.scanCountBadge}>
-          <Text style={styles.scanCountText}>{allScans.length} Scans</Text>
+        <View style={styles.headerActions}>
+          {baselineScan && followupScan && (
+            <TouchableOpacity
+              onPress={handleShareEvolution}
+              accessibilityLabel="Share evolution summary"
+              style={styles.headerShareButton}
+            >
+              <Ionicons name="share-outline" size={22} color="#191C1D" />
+            </TouchableOpacity>
+          )}
+          <View style={styles.scanCountBadge}>
+            <Text style={styles.scanCountText}>{allScans.length} Scans</Text>
+          </View>
         </View>
       </View>
 
@@ -379,6 +412,18 @@ export default function CompareScansScreen() {
             </Text>
           </View>
         </View>
+
+        {/* Share Evolution Action */}
+        {baselineScan && followupScan && (
+          <TouchableOpacity
+            style={styles.shareEvolutionButton}
+            onPress={handleShareEvolution}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="share-social-outline" size={18} color="#087C94" />
+            <Text style={styles.shareEvolutionButtonText}>Share Evolution Summary</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Dermatologist Action */}
         <TouchableOpacity

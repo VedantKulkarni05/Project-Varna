@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 
-export const DATABASE_VERSION = 1
+export const DATABASE_VERSION = 2
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scans (
@@ -37,6 +37,48 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 INSERT OR IGNORE INTO settings (id, syncEnabled) VALUES (1, 0);
+
+CREATE TABLE IF NOT EXISTS reminders (
+  id TEXT PRIMARY KEY NOT NULL,
+  ownerId TEXT NOT NULL DEFAULT '',
+  scanId TEXT NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('hourly', 'daily', 'weekly', 'monthly', 'custom')),
+  scheduledAt TEXT NOT NULL,
+  customIntervalHours INTEGER,
+  notificationId TEXT,
+  isPaused INTEGER NOT NULL DEFAULT 0 CHECK (isPaused IN (0, 1)),
+  privacyMode INTEGER NOT NULL DEFAULT 0 CHECK (privacyMode IN (0, 1)),
+  bodySite TEXT,
+  lesionClass TEXT,
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS reminders_owner_id_idx ON reminders (ownerId);
+CREATE INDEX IF NOT EXISTS reminders_scan_id_idx ON reminders (scanId);
+CREATE INDEX IF NOT EXISTS reminders_scheduled_at_idx ON reminders (scheduledAt);
+`
+
+export const MIGRATION_V2_SQL = `
+CREATE TABLE IF NOT EXISTS reminders (
+  id TEXT PRIMARY KEY NOT NULL,
+  ownerId TEXT NOT NULL DEFAULT '',
+  scanId TEXT NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('hourly', 'daily', 'weekly', 'monthly', 'custom')),
+  scheduledAt TEXT NOT NULL,
+  customIntervalHours INTEGER,
+  notificationId TEXT,
+  isPaused INTEGER NOT NULL DEFAULT 0 CHECK (isPaused IN (0, 1)),
+  privacyMode INTEGER NOT NULL DEFAULT 0 CHECK (privacyMode IN (0, 1)),
+  bodySite TEXT,
+  lesionClass TEXT,
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS reminders_owner_id_idx ON reminders (ownerId);
+CREATE INDEX IF NOT EXISTS reminders_scan_id_idx ON reminders (scanId);
+CREATE INDEX IF NOT EXISTS reminders_scheduled_at_idx ON reminders (scheduledAt);
 `
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
@@ -58,6 +100,8 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
   await db.withTransactionAsync(async () => {
     if (currentVersion === 0) {
       await db.execAsync(INITIAL_SCHEMA_SQL)
+    } else if (currentVersion === 1) {
+      await db.execAsync(MIGRATION_V2_SQL)
     }
 
     await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`)

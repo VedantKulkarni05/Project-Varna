@@ -1,4 +1,5 @@
 'use strict';
+/* global __dirname */
 
 require('ts-node/register/transpile-only');
 

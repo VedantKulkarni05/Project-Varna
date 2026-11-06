@@ -286,6 +286,8 @@ export default function ScanScreen() {
             onSave={handleSaveToHistory}
             onRetake={resetAssessment}
             isSaving={isSaving}
+            bodySite={bodySite}
+            symptomNotes={symptomNotes}
           />
         </View>
       )}

@@ -154,17 +154,25 @@ export async function mergeGuestScans(
 ): Promise<number> {
   if (!targetOwnerId) return 0
 
+  await db.runAsync(
+    `UPDATE reminders SET ownerId = ?, updatedAt = ? WHERE ownerId = ''`,
+    targetOwnerId,
+    new Date().toISOString(),
+  ).catch((e) => {
+    console.warn('[ScanRepo] Failed to merge guest reminders:', e)
+  })
+
   const countRow = await db.getFirstAsync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM scans WHERE ownerId = '' AND deletedAt IS NULL`,
   )
   const count = countRow?.count ?? 0
-  if (count === 0) return 0
-
-  await db.runAsync(
-    `UPDATE scans SET ownerId = ?, updatedAt = ? WHERE ownerId = ''`,
-    targetOwnerId,
-    new Date().toISOString(),
-  )
+  if (count > 0) {
+    await db.runAsync(
+      `UPDATE scans SET ownerId = ?, updatedAt = ? WHERE ownerId = ''`,
+      targetOwnerId,
+      new Date().toISOString(),
+    )
+  }
 
   return count
 }

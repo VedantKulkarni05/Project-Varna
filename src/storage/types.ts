@@ -57,3 +57,48 @@ export interface ScanSettings {
   consentAt: string | null
   consentVersion: string | null
 }
+
+export type ReminderFrequency = 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom'
+
+export interface ReminderRecord {
+  id: string
+  ownerId: string
+  scanId: string
+  frequency: ReminderFrequency
+  scheduledAt: string // ISO timestamp of next trigger
+  customIntervalHours: number | null
+  notificationId: string | null
+  isPaused: boolean
+  privacyMode: boolean
+  bodySite: string | null
+  lesionClass: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateReminderInput {
+  id?: string
+  ownerId?: string
+  scanId: string
+  frequency: ReminderFrequency
+  scheduledAt: string
+  customIntervalHours?: number | null
+  notificationId?: string | null
+  isPaused?: boolean
+  privacyMode?: boolean
+  bodySite?: string | null
+  lesionClass?: string | null
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface UpdateReminderInput {
+  frequency?: ReminderFrequency
+  scheduledAt?: string
+  customIntervalHours?: number | null
+  notificationId?: string | null
+  isPaused?: boolean
+  privacyMode?: boolean
+  bodySite?: string | null
+  lesionClass?: string | null
+}

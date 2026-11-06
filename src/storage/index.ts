@@ -21,6 +21,16 @@ export {
 } from './repositories/scanRepository'
 export { getSettings, updateSettings } from './repositories/settingsRepository'
 export {
+    createReminder,
+    deleteReminder,
+    deleteRemindersByScanId,
+    getReminderById,
+    getReminderByScanId,
+    listReminders,
+    togglePauseReminder,
+    updateReminder,
+} from './repositories/reminderRepository'
+export {
     clearLocalSession,
     getLocalSession,
     LOCAL_AUTH_SESSION_KEY,
@@ -31,10 +41,14 @@ export type { LocalAuthSession } from './auth/sessionStore'
 export { saveScanResult } from './saveScanResult'
 export type { SaveScanDependencies, SaveScanOptions } from './saveScanResultCore'
 export type {
+    CreateReminderInput,
     CreateScanInput,
     DashboardStats,
+    ReminderFrequency,
+    ReminderRecord,
     ScanListOptions,
     ScanRecord,
     ScanSettings,
-    SyncState
+    SyncState,
+    UpdateReminderInput,
 } from './types'

@@ -12,14 +12,15 @@
  *   • Primary action: Sign Out (for registered users) or Sign In / Register (for guests)
  */
 
-import { deleteAllPhotos, deleteAllScans, listScans } from '@/src/storage'
+import { deleteAllPhotos, deleteAllScans, listReminders, listScans } from '@/src/storage'
+import { cancelAllReminders } from '@/src/notifications/notificationService'
 import { useSession } from '@/src/context/SessionContext'
 import { useAuth, useUser } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
 import * as FileSystem from 'expo-file-system/legacy'
 import * as Linking from 'expo-linking'
 import { profileStyles as styles } from '@/styles/profile.styles'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useState } from 'react'
 import {
@@ -52,9 +53,24 @@ export default function ProfileScreen() {
   const [isEditingName, setIsEditingName] = useState(false)
   const [nameInput, setNameInput] = useState('')
   const [isSavingName, setIsSavingName] = useState(false)
+  const [activeRemindersCount, setActiveRemindersCount] = useState<number>(0)
 
   const isSignedIn = isSessionSignedIn || Boolean(isAuthSignedIn || isUserSignedIn)
   const ownerId = activeOwnerId || userId || user?.id || ''
+
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true
+      listReminders(db, { ownerId, includePaused: false })
+        .then((records) => {
+          if (isMounted) setActiveRemindersCount(records.length)
+        })
+        .catch(() => {})
+      return () => {
+        isMounted = false
+      }
+    }, [db, ownerId]),
+  )
 
   const userFullName =
     user?.fullName ||
@@ -214,10 +230,14 @@ export default function ProfileScreen() {
           onPress: async () => {
             try {
               setIsDeleting(true)
+              await cancelAllReminders(db, ownerId).catch((err) => {
+                console.warn('[Profile] Failed to cancel reminders on deleteAll:', err)
+              })
               await deleteAllScans(db, ownerId, deleteAllPhotos)
+              setActiveRemindersCount(0)
               Alert.alert(
                 'Data Deleted',
-                'All local scan records and associated photos have been permanently removed from this device.',
+                'All local scan records, reminders, and associated photos have been permanently removed from this device.',
                 [{ text: 'OK', onPress: () => setActiveModal('none') }],
               )
             } catch (err) {
@@ -294,6 +314,12 @@ export default function ProfileScreen() {
             icon="person-circle-outline"
             label="Personal Information"
             onPress={handleOpenPersonalModal}
+          />
+          <MenuItem
+            icon="notifications-outline"
+            label="My Reminders"
+            badge={activeRemindersCount > 0 ? activeRemindersCount : undefined}
+            onPress={() => router.push('/reminders' as any)}
           />
           <MenuItem
             icon="medical-outline"
@@ -583,10 +609,12 @@ function MenuItem({
   icon,
   label,
   onPress,
+  badge,
 }: {
   icon: keyof typeof Ionicons.glyphMap
   label: string
   onPress: () => void
+  badge?: string | number
 }) {
   return (
     <TouchableOpacity
@@ -598,6 +626,11 @@ function MenuItem({
         <Ionicons name={icon} size={20} color="#00687B" />
       </View>
       <Text style={styles.menuLabel}>{label}</Text>
+      {badge != null && (
+        <View style={{ backgroundColor: '#E0F7FA', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginRight: 8 }}>
+          <Text style={{ color: '#00687B', fontSize: 12, fontWeight: '600' }}>{badge}</Text>
+        </View>
+      )}
       <Ionicons name="chevron-forward" size={18} color="#9BA8AD" />
     </TouchableOpacity>
   )

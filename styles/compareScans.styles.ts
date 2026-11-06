@@ -22,6 +22,15 @@ export const compareScansStyles = StyleSheet.create({
     fontFamily: FONTS.semiBold,
     fontSize: 18,
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerShareButton: {
+    padding: 6,
+    borderRadius: 8,
+  },
   scanCountBadge: {
     backgroundColor: COLORS.surfaceAlt,
     paddingHorizontal: 10,
@@ -203,6 +212,23 @@ export const compareScansStyles = StyleSheet.create({
     marginBottom: 2,
   },
   abcdeText: { color: "#78350F", fontSize: 11, lineHeight: 16 },
+  shareEvolutionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.cyan,
+    borderWidth: 1,
+    paddingVertical: 14,
+    borderRadius: 24,
+    marginBottom: 12,
+  },
+  shareEvolutionButtonText: {
+    color: COLORS.primary,
+    fontFamily: FONTS.semiBold,
+    fontSize: 14,
+  },
   specialistButton: {
     flexDirection: "row",
     alignItems: "center",

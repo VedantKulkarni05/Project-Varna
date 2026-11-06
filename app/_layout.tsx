@@ -4,16 +4,41 @@ import { ClerkProvider, useAuth, useUser } from '@clerk/expo';
 import { resourceCache } from '@clerk/expo/resource-cache';
 import { SessionProvider, useSession } from '@/src/context/SessionContext';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useSQLiteContext, SQLiteProvider } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { StatusBar, Text, View } from 'react-native';
+import { Platform, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
 
 SplashScreen.preventAutoHideAsync()
+
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Notifications = require('expo-notifications')
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  })
+
+  if (Platform.OS === 'android') {
+    Notifications.setNotificationChannelAsync('default', {
+      name: 'Skin Check Reminders',
+      description: 'Follow-up reminders for skin lesion monitoring',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#087C94',
+      sound: 'default',
+    }).catch(() => {})
+  }
+} catch {
+  // Ignored in non-native harnesses
+}
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || ''
 
@@ -92,6 +117,59 @@ function AuthSyncBridge() {
   return null;
 }
 
+/**
+ * Listens for notification interaction responses (tap) and deep-links
+ * the user directly into the relevant scan detail screen.
+ */
+function NotificationResponseBridge() {
+  const router = useRouter();
+
+  useEffect(() => {
+    let subscription: { remove: () => void } | null = null;
+    let isMounted = true;
+
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Notifications = require('expo-notifications');
+
+      // 1. Cold start launch from notification tap
+      Notifications.getLastNotificationResponseAsync()
+        .then((response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } } | null) => {
+          if (!isMounted || !response) return;
+          const data = response?.notification?.request?.content?.data;
+          if (data?.scanId && typeof data.scanId === 'string') {
+            router.push({ pathname: '/scan/[id]', params: { id: data.scanId } } as any);
+          } else if (data?.type === 'lesion_followup') {
+            router.push('/reminders' as any);
+          }
+          Notifications.clearLastNotificationResponseAsync().catch(() => {});
+        })
+        .catch(() => {});
+
+      // 2. Foreground / background notification tap
+      subscription = Notifications.addNotificationResponseReceivedListener(
+        (response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } }) => {
+          const data = response?.notification?.request?.content?.data;
+          if (data?.scanId && typeof data.scanId === 'string') {
+            router.push({ pathname: '/scan/[id]', params: { id: data.scanId } } as any);
+          } else if (data?.type === 'lesion_followup') {
+            router.push('/reminders' as any);
+          }
+        },
+      );
+    } catch {
+      // Gracefully ignore in non-native or testing environments
+    }
+
+    return () => {
+      isMounted = false;
+      subscription?.remove();
+    };
+  }, [router]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     CormorantGaramond_700Bold_Italic: require('../assets/fonts/CormorantGaramond-BoldItalic.ttf'),
@@ -136,6 +214,7 @@ export default function RootLayout() {
       >
         <SessionProvider>
           <AuthSyncBridge />
+          <NotificationResponseBridge />
           <SafeAreaProvider>
             <StatusBar
               barStyle='dark-content'

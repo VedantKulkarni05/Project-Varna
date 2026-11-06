@@ -149,6 +149,23 @@ export const urgentResultStyles = StyleSheet.create({
     fontFamily: FONTS.semiBold,
     fontSize: 14,
   },
+  shareButton: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderColor: COLORS.cyan,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 14,
+    marginTop: 10,
+  },
+  shareButtonText: {
+    color: COLORS.primary,
+    fontFamily: FONTS.semiBold,
+    fontSize: 14,
+  },
   disabled: { opacity: 0.5 },
   retakeButton: {
     flexDirection: "row",

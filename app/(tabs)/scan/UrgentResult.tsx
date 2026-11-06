@@ -8,11 +8,14 @@ import {
 import type { ModelOutput, RiskAssessment } from '@/src/ml/types'
 import { Ionicons } from '@expo/vector-icons'
 import { urgentResultStyles as styles } from '@/styles/urgentResult.styles'
+import { formatAssessmentResult } from '@/src/utils/reportFormatter'
+import { useSession } from '@/src/context/SessionContext'
 import { useRouter } from 'expo-router'
 import React from 'react'
 import {
   ActivityIndicator,
   ScrollView,
+  Share,
   Text,
   TouchableOpacity,
   View,
@@ -26,6 +29,8 @@ export interface UrgentResultProps {
   onSave: () => void
   onRetake: () => void
   isSaving: boolean
+  bodySite?: string | null
+  symptomNotes?: string | null
 }
 
 export default function UrgentResult({
@@ -35,12 +40,36 @@ export default function UrgentResult({
   onSave,
   onRetake,
   isSaving,
+  bodySite,
+  symptomNotes,
 }: UrgentResultProps) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
+  const { session, isGuest } = useSession()
   const palette = RISK_PALETTE[riskAssessment.riskLevel]
   const isMalignant = IS_MALIGNANT[modelOutput.topClass]
   const isHighRisk = riskAssessment.riskLevel === 'high'
+
+  const handleShare = async () => {
+    try {
+      const message = formatAssessmentResult(modelOutput, riskAssessment, {
+        patientName: session?.fullName || (isGuest ? 'Self-Screening (Guest)' : null),
+        bodySite,
+        symptomNotes,
+      })
+      await Share.share(
+        {
+          title: `Project Varna Assessment — ${modelOutput.topClass}`,
+          message,
+        },
+        {
+          dialogTitle: 'Share Assessment Summary with Doctor / Friend',
+        },
+      )
+    } catch (error) {
+      console.warn('[UrgentResult] Share failed or cancelled:', error)
+    }
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -137,6 +166,16 @@ export default function UrgentResult({
         >
           {isSaving ? <ActivityIndicator size="small" color="#191C1D" /> : <Ionicons name="bookmark-outline" size={19} color="#191C1D" />}
           <Text style={styles.saveButtonText}>{isSaving ? 'Saving...' : 'Save to History'}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.shareButton}
+          onPress={handleShare}
+          disabled={isSaving}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="share-social-outline" size={18} color="#087C94" />
+          <Text style={styles.shareButtonText}>Share Assessment Summary</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.retakeButton} onPress={onRetake} disabled={isSaving}>

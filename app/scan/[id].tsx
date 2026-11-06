@@ -4,11 +4,12 @@ import type { LesionClass } from '@/src/ml/types'
 import {
   deleteScan,
   deleteScanPhotos,
+  getReminderByScanId,
   getScanById,
   resolveAbsoluteUri,
   updateScanNotes,
 } from '@/src/storage'
-import type { ScanRecord } from '@/src/storage/types'
+import type { ReminderRecord, ScanRecord } from '@/src/storage/types'
 import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
@@ -16,10 +17,20 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { scanDetailStyles as styles } from '@/styles/scanDetail.styles'
+import { COLORS } from '@/styles/theme'
+import { formatClinicalSummary, formatReportDate } from '@/src/utils/reportFormatter'
+import {
+  cancelReminder,
+  cancelRemindersByScanId,
+  pauseReminder,
+  resumeReminder,
+} from '@/src/notifications/notificationService'
+import SetReminderModal from '@/components/reminders/SetReminderModal'
 import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  Share,
   Text,
   TextInput,
   TouchableOpacity,
@@ -32,9 +43,11 @@ export default function ScanDetailScreen() {
   const db = useSQLiteContext()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { activeOwnerId: ownerId } = useSession()
+  const { activeOwnerId: ownerId, session, isGuest } = useSession()
 
   const [scan, setScan] = useState<ScanRecord | null>(null)
+  const [reminder, setReminder] = useState<ReminderRecord | null>(null)
+  const [isReminderModalVisible, setIsReminderModalVisible] = useState(false)
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(true)
   const [savingNotes, setSavingNotes] = useState(false)
@@ -42,9 +55,13 @@ export default function ScanDetailScreen() {
   const loadScan = useCallback(async () => {
     if (!id) return
     try {
-      const record = await getScanById(db, id, ownerId)
+      const [record, rem] = await Promise.all([
+        getScanById(db, id, ownerId),
+        getReminderByScanId(db, id, ownerId),
+      ])
       setScan(record)
       setNotes(record?.symptomNotes ?? '')
+      setReminder(rem)
     } catch (error) {
       console.warn('[ScanDetail] Failed to load scan:', error)
     } finally {
@@ -83,6 +100,66 @@ export default function ScanDetailScreen() {
     }
   }
 
+  const handleShare = async () => {
+    if (!scan) return
+    try {
+      const message = formatClinicalSummary(scan, {
+        patientName: session?.fullName || (isGuest ? 'Self-Screening (Guest)' : null),
+      })
+      await Share.share(
+        {
+          title: `Project Varna Clinical Report — ${scan.topClass}`,
+          message,
+        },
+        {
+          dialogTitle: 'Share Clinical Report with Doctor / Friend',
+        },
+      )
+    } catch (error) {
+      console.warn('[ScanDetail] Share failed or cancelled:', error)
+    }
+  }
+
+  const handleTogglePauseReminder = async () => {
+    if (!reminder) return
+    try {
+      if (reminder.isPaused) {
+        await resumeReminder(db, reminder.id, ownerId, { fullName: session?.fullName })
+      } else {
+        await pauseReminder(db, reminder.id, ownerId)
+      }
+      const updated = await getReminderByScanId(db, id, ownerId)
+      setReminder(updated)
+    } catch (err) {
+      console.error('[ScanDetail] Failed to toggle reminder pause:', err)
+      Alert.alert('Error', 'Unable to update reminder.')
+    }
+  }
+
+  const handleCancelReminder = () => {
+    if (!reminder) return
+    Alert.alert(
+      'Cancel Follow-Up Reminder?',
+      'This will remove this scheduled reminder.',
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await cancelReminder(db, reminder.id, ownerId)
+              setReminder(null)
+            } catch (err) {
+              console.error('[ScanDetail] Failed to cancel reminder:', err)
+              Alert.alert('Error', 'Unable to cancel reminder.')
+            }
+          },
+        },
+      ],
+    )
+  }
+
   const confirmDelete = () => {
     if (!scan) return
     Alert.alert('Delete scan?', 'This removes the result and its saved photos from this device.', [
@@ -92,6 +169,9 @@ export default function ScanDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
+            await cancelRemindersByScanId(db, scan.id, ownerId).catch((err) => {
+              console.warn('[ScanDetail] Failed to cancel reminder before scan delete:', err)
+            })
             await deleteScan(db, scan.id, ownerId, deleteScanPhotos)
             if (router.canGoBack()) {
               router.back()
@@ -136,9 +216,14 @@ export default function ScanDetailScreen() {
           <Ionicons name="arrow-back" size={24} color="#191C1D" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Scan Detail</Text>
-        <TouchableOpacity onPress={confirmDelete} accessibilityLabel="Delete scan">
-          <Ionicons name="trash-outline" size={22} color="#C62828" />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={handleShare} accessibilityLabel="Share clinical summary" style={styles.headerIconButton}>
+            <Ionicons name="share-outline" size={22} color="#191C1D" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={confirmDelete} accessibilityLabel="Delete scan" style={styles.headerIconButton}>
+            <Ionicons name="trash-outline" size={22} color="#C62828" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
@@ -151,15 +236,108 @@ export default function ScanDetailScreen() {
           <RiskBadge level={scan.riskLevel} />
         </View>
 
-        {/* Evolution Comparison Action */}
-        <TouchableOpacity
-          style={styles.compareButton}
-          onPress={() => router.push({ pathname: '/compare-scans', params: { id: scan.id } } as any)}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="git-compare-outline" size={18} color="#087C94" />
-          <Text style={styles.compareButtonText}>Track Evolution & Compare</Text>
-        </TouchableOpacity>
+        {/* Action Buttons Row: Evolution Tracking & Clinical Share */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.compareButton}
+            onPress={() => router.push({ pathname: '/compare-scans', params: { id: scan.id } } as any)}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="git-compare-outline" size={17} color="#087C94" />
+            <Text style={styles.compareButtonText}>Compare</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.shareButton}
+            onPress={handleShare}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="share-social-outline" size={17} color="#191C1D" />
+            <Text style={styles.shareButtonText}>Share Report</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Follow-Up Reminder Section */}
+        {reminder ? (
+          <View style={styles.reminderCard}>
+            <View style={styles.reminderHeaderRow}>
+              <View style={styles.reminderTitleRow}>
+                <Ionicons name="notifications" size={18} color={COLORS.primary} />
+                <Text style={styles.reminderTitle}>Follow-Up Reminder</Text>
+              </View>
+              <View
+                style={[
+                  styles.reminderStatusPill,
+                  { backgroundColor: reminder.isPaused ? '#FEF3C7' : '#E8F7EE' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.reminderStatusText,
+                    { color: reminder.isPaused ? '#D97706' : '#168447' },
+                  ]}
+                >
+                  {reminder.isPaused ? 'Paused' : 'Active'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.reminderDetailsRow}>
+              <Ionicons
+                name={reminder.isPaused ? 'pause-circle-outline' : 'alarm-outline'}
+                size={16}
+                color={COLORS.primary}
+              />
+              <Text style={styles.reminderDetailsText}>
+                {reminder.frequency.charAt(0).toUpperCase() + reminder.frequency.slice(1)} • Next:{' '}
+                <Text style={styles.reminderDateBold}>
+                  {reminder.isPaused ? 'Paused' : formatReportDate(reminder.scheduledAt)}
+                </Text>
+              </Text>
+            </View>
+
+            <View style={styles.reminderActionsRow}>
+              <TouchableOpacity
+                style={styles.reminderActionBtn}
+                onPress={() => setIsReminderModalVisible(true)}
+              >
+                <Ionicons name="create-outline" size={15} color={COLORS.textSecondary} />
+                <Text style={styles.reminderActionBtnText}>Edit</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.reminderActionBtn}
+                onPress={handleTogglePauseReminder}
+              >
+                <Ionicons
+                  name={reminder.isPaused ? 'play-outline' : 'pause-outline'}
+                  size={15}
+                  color={COLORS.textSecondary}
+                />
+                <Text style={styles.reminderActionBtnText}>
+                  {reminder.isPaused ? 'Resume' : 'Pause'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.reminderCancelBtn}
+                onPress={handleCancelReminder}
+                accessibilityLabel="Cancel reminder"
+              >
+                <Ionicons name="trash-outline" size={16} color="#C62828" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.setReminderBtn}
+            onPress={() => setIsReminderModalVisible(true)}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="alarm-outline" size={18} color={COLORS.primary} />
+            <Text style={styles.setReminderBtnText}>Set Follow-Up Reminder</Text>
+          </TouchableOpacity>
+        )}
 
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>RESULT</Text>
@@ -201,6 +379,18 @@ export default function ScanDetailScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {scan && (
+        <SetReminderModal
+          visible={isReminderModalVisible}
+          onClose={() => setIsReminderModalVisible(false)}
+          scanId={scan.id}
+          bodySite={scan.bodySite}
+          lesionClass={scan.topClass}
+          existingReminder={reminder}
+          onSaved={(newReminder) => setReminder(newReminder)}
+        />
+      )}
     </View>
   )
 }
