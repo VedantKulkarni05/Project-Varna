@@ -6,6 +6,7 @@ const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   validateConfidence,
+  validateFocalContrast,
   validateSkinCoverageWithAgreement,
   validateStructuralMetrics,
 } = require('../src/ml/gatekeeperPolicy.ts');
@@ -35,10 +36,10 @@ describe('gatekeeper confidence policy', () => {
     assert.match(result.reasons.join(' '), /High prediction uncertainty/);
   });
 
-  test('rejects model confidence below the 45% assessment boundary', () => {
-    const result = validateConfidence([0.449, 0.12, 0.11, 0.1, 0.09, 0.08, 0.07, 0.031]);
+  test('rejects model confidence below the 35% assessment boundary', () => {
+    const result = validateConfidence([0.349, 0.15, 0.12, 0.1, 0.09, 0.08, 0.07, 0.041]);
     assert.equal(result.passed, false);
-    assert.match(result.reasons.join(' '), /need >=45%/);
+    assert.match(result.reasons.join(' '), /need >=35%/);
   });
 
   test('rejects malformed model output', () => {
@@ -49,26 +50,43 @@ describe('gatekeeper confidence policy', () => {
 
 describe('gatekeeper structural policy', () => {
   test('accepts metrics at the documented boundaries', () => {
-    assert.equal(validateStructuralMetrics(150, 0.0001).passed, true);
-    assert.equal(validateStructuralMetrics(150, 0.20).passed, true);
+    assert.equal(validateStructuralMetrics(120, 0.0003).passed, true);
+    assert.equal(validateStructuralMetrics(120, 0.25).passed, true);
   });
 
   test('reports the correct rejection reason for each failed metric', () => {
-    assert.match(validateStructuralMetrics(149.9, 0.01).reasons[0], /need >=150/);
-    assert.match(validateStructuralMetrics(160, 0.00009).reasons[0], /need >=0.0%/);
-    assert.match(validateStructuralMetrics(160, 0.201).reasons[0], /need <=20%/);
+    assert.match(validateStructuralMetrics(119.9, 0.01).reasons[0], /need >=120/);
+    assert.match(validateStructuralMetrics(130, 0.00029).reasons[0], /need >=0.03%/);
+    assert.match(validateStructuralMetrics(130, 0.251).reasons[0], /need <=25%/);
+  });
+
+  test('validates focal contrast between central lesion and surrounding skin', () => {
+    // Distinct central lesion passes with moderate focal contrast
+    assert.equal(validateFocalContrast(5.5, 45.0).passed, true);
+    // Large or nodular lesion passes with central variance
+    assert.equal(validateFocalContrast(2.0, 75.0).passed, true);
+    // Flat unmarked healthy skin fails both
+    const clearSkin = validateFocalContrast(1.2, 25.0);
+    assert.equal(clearSkin.passed, false);
+    assert.match(clearSkin.reasons[0], /unmarked skin/);
+
+    // Integrated into validateStructuralMetrics
+    assert.equal(validateStructuralMetrics(130, 0.005, 5.0, 50.0).passed, true);
+    assert.equal(validateStructuralMetrics(130, 0.005, 1.5, 30.0).passed, false);
   });
 });
 
 describe('gatekeeper colour agreement policy', () => {
-  test('requires meaningful agreement from both colour spaces', () => {
-    assert.equal(validateSkinCoverageWithAgreement(0.18, 0.17, 0.16).passed, true);
-    assert.equal(validateSkinCoverageWithAgreement(0.08, 0.07, 0.01).passed, false);
+  test('requires meaningful agreement from both colour spaces or clear skin signal', () => {
+    assert.equal(validateSkinCoverageWithAgreement(0.20, 0.18, 0.16).passed, true);
+    assert.equal(validateSkinCoverageWithAgreement(0.25, 0.10, 0.12).passed, true);
+    assert.equal(validateSkinCoverageWithAgreement(0.08, 0.05, 0.03).passed, false);
   });
 
-  test('rejects strong single-detector signals without agreement', () => {
-    assert.equal(validateSkinCoverageWithAgreement(0.30, 0.01, 0.14).passed, false);
-    assert.equal(validateSkinCoverageWithAgreement(0.149, 0.20, 0.149).passed, false);
+  test('rejects non-skin objects without sufficient coverage', () => {
+    // Car / hotwheels / toy levels
+    assert.equal(validateSkinCoverageWithAgreement(0.12, 0.05, 0.04).passed, false);
+    assert.equal(validateSkinCoverageWithAgreement(0.00, 0.00, 0.00).passed, false);
   });
 });
 

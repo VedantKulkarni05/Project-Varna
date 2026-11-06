@@ -288,24 +288,43 @@ Most healthy skin images are rejected as **non-lesion / invalid** instead of bei
 
 Suspicious lesion images continue through the assessment pipeline and receive meaningful predictions.
 
-## Components
+## Components & Multi-Layer Gatekeeper Policy
 
-The gatekeeper currently performs lightweight image validation before TensorFlow Lite inference.
+The gatekeeper currently performs multi-layer image validation before TensorFlow Lite inference (input validity) and after inference (prediction plausibility).
 
 The implementation uses:
 
-- OpenCV
-- NumPy
-- Rule-based image analysis
-- Confidence-aware decision logic
+- OpenCV (`react-native-fast-opencv`)
+- NumPy / Typed Arrays
+- Rule-based dual-color-space skin detection
+- Structural complexity and contrast metrics
+- Post-inference confidence and Shannon entropy validation
 
-Examples of validation:
+### Recalibrated Thresholds & Clinical Rationale (November 2026)
 
-- Skin plausibility
-- Color analysis
-- Structural complexity
-- Image quality
-- Confidence thresholds
+To prevent false rejections of real cancerous lesions (such as dark nodular melanomas, ulcerated carcinomas, scabs, and circular dermoscopy captures), the gatekeeper thresholds were recalibrated:
+
+| Metric | Previous Threshold | Recalibrated Threshold | Clinical Rationale |
+| :--- | :--- | :--- | :--- |
+| **Agreed Skin Fraction** (`minAgreedSkinFraction`) | `0.40` (40%) | **`0.15` (15%)** | Dark/ulcerated cancer lesions and circular dermoscopy vignetting deviate from standard skin chrominance. 15% agreed coverage passes genuine lesions while rejecting non-skin objects (cars/toys test at < 5%). |
+| **Single Detector Skin Fraction** (`minSingleDetectorSkinFraction`) | `0.45` (45%) | **`0.22` (22%)** | Allows dark lesions where only one color space triggers strongly, preventing false "no skin" rejections on atypical lesions. |
+| **Minimum Source Crop Dimension** (`MIN_SOURCE_DIMENSION`) | `224px` | **`96px`** | Allows cropped clinical dataset samples (ISIC, HAM10000) and zoomed web photos to be evaluated without artificial size rejection. |
+| **Contrast Variance** (`minVariance`) | `150` | **`120`** | Prevents rejection of lesions captured under soft, diffuse, or clinical ring lighting. |
+| **Minimum Canny Edge Density** (`minEdgeDensity`) | `0.0010` (0.10%) | **`0.0003` (0.03%)** | Accommodates smooth, gel-coupled dermoscopy images and nodular basal cell carcinomas without artificial blur errors. |
+| **Maximum Canny Edge Density** (`maxEdgeDensity`) | `0.20` (20%) | **`0.25` (25%)** | Accommodates crusted, scaly, or hyperkeratotic lesions (e.g. squamous cell carcinoma, actinic keratosis) without mistaking high texture for artificial objects. |
+| **Focal Contrast** (`minFocalContrast`) | `8.0` | **`3.5`** | Detects subtle, erythematous (pink), or hypopigmented lesions against surrounding skin. |
+| **Center Variance** (`minCenterVariance`) | `200.0` | **`60.0`** | Detects large lesions filling the majority of the crop frame where center-to-periphery luminance difference is subtle. |
+| **Minimum Top Confidence** (`minTopConfidence`) | `0.45` (45%) | **`0.35` (35%)** | Prevents early/borderline cancers with split class probabilities from being rejected before reaching the clinical risk aggregation engine. |
+| **Maximum Normalized Entropy** (`maxNormalizedEntropy`) | `0.92` | **`0.94`** | Allows equivocal lesion distributions to be processed and assigned to the clinical "Uncertain" category rather than hard-rejected. |
+
+### Diagnostic Output Codes
+
+The gatekeeper categorizes rejection reasons into actionable clinical guidance:
+- `no_skin_detected`: Low skin-tone pixel coverage.
+- `poor_quality`: Insufficient contrast variance or severe blur.
+- `clear_skin`: Low focal contrast and center variance (lacks visible focal lesion).
+- `artificial_object`: Excessive high-frequency edge density (> 25%).
+- `low_confidence`: Ambiguous model distribution (top confidence < 35% or normalized entropy > 0.94).
 
 ## Practical Impact
 

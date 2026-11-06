@@ -36,11 +36,13 @@ There is a clear need for a screening tool that is not just accurate, but fair a
 * Data augmentation (random flips, rotations, crops, and color variations) will be applied using Albumentations.  
 * The DDI (Diverse Dermatology Images) dataset from Stanford AIMI will be reserved exclusively for fairness evaluation and will not be used during training.
 
-### **Phase 2 — Input Validity Gatekeeper**
+### **Phase 2 — Multi-Layer Gatekeeper Pipeline**
 
-* A lightweight rule-based image validity gatekeeper will be developed using OpenCV and NumPy.  
-* The gatekeeper will perform skin-tone color analysis, structural image complexity checks, and basic quality assessment.  
-* Invalid images (non-skin objects, incorrect body regions, or poor-quality captures) will be rejected before diagnostic inference.
+* A lightweight, multi-layer image validity and prediction gatekeeper is implemented using OpenCV (`react-native-fast-opencv`) and TypeScript math:
+  * **Layer 1 (Dual-Space Chrominance):** Evaluates skin-tone pixel coverage across YCrCb and HSV color spaces. Calibrated to `≥15%` agreed coverage or `≥22%` single-detector coverage to accept dark, ulcerated melanomas and circular dermoscopic apertures while rejecting non-skin artifacts.
+  * **Layer 2 (Structural & Focal Contrast):** Validates image sharpness and lesion boundaries using contrast variance (`≥120`), Canny edge density (`0.0003` to `0.25`), and focal contrast (`≥3.5`) / center variance (`≥60.0`) to differentiate genuine lesions from clear unmarked skin or cluttered artificial objects.
+  * **Layer 3 (Post-Inference Uncertainty):** Evaluates output softmax probabilities, rejecting ambiguous predictions with top confidence `<35%` or normalized Shannon entropy `>0.94`.
+* Invalid or ambiguous captures (non-skin objects, blurry photos, unmarked clear skin, or out-of-distribution inputs) are rejected before clinical risk display with actionable retake guidance.
 
 ### **Phase 3 — Fairness-Aware Model Training**
 

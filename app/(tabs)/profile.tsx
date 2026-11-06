@@ -13,6 +13,7 @@
  */
 
 import { deleteAllPhotos, deleteAllScans, listScans } from '@/src/storage'
+import { useSession } from '@/src/context/SessionContext'
 import { useAuth, useUser } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
 import * as FileSystem from 'expo-file-system/legacy'
@@ -39,8 +40,9 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { isLoaded: isAuthLoaded, isSignedIn: isAuthSignedIn, userId, signOut } = useAuth()
-  const { isLoaded: isUserLoaded, isSignedIn: isUserSignedIn, user } = useUser()
+  const { isSignedIn: isAuthSignedIn, userId, signOut } = useAuth()
+  const { isSignedIn: isUserSignedIn, user } = useUser()
+  const { session, activeOwnerId, isSignedIn: isSessionSignedIn, signOutSession } = useSession()
 
   const [activeModal, setActiveModal] = useState<
     'none' | 'personal' | 'privacy' | 'help'
@@ -51,10 +53,8 @@ export default function ProfileScreen() {
   const [nameInput, setNameInput] = useState('')
   const [isSavingName, setIsSavingName] = useState(false)
 
-  const isLoaded = isAuthLoaded && isUserLoaded
-  const isSignedIn = Boolean(isAuthSignedIn || isUserSignedIn)
-
-  const ownerId = userId ?? user?.id ?? ''
+  const isSignedIn = isSessionSignedIn || Boolean(isAuthSignedIn || isUserSignedIn)
+  const ownerId = activeOwnerId || userId || user?.id || ''
 
   const userFullName =
     user?.fullName ||
@@ -62,20 +62,22 @@ export default function ProfileScreen() {
     (user?.unsafeMetadata?.fullName as string | undefined) ||
     (user?.unsafeMetadata?.name as string | undefined) ||
     user?.firstName ||
+    session?.fullName ||
     undefined
 
   const displayName = isSignedIn
-    ? userFullName || user?.primaryEmailAddress?.emailAddress?.split('@')[0] || 'User'
+    ? userFullName || session?.fullName || session?.username || session?.email?.split('@')[0] || user?.primaryEmailAddress?.emailAddress?.split('@')[0] || 'User'
     : 'Guest User'
 
   const displayEmail = isSignedIn
-    ? user?.primaryEmailAddress?.emailAddress ||
+    ? session?.email ||
+      user?.primaryEmailAddress?.emailAddress ||
       user?.emailAddresses?.[0]?.emailAddress ||
       'Signed in'
     : 'Offline Screening Mode'
 
-  const memberSince = isSignedIn && user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+  const memberSince = isSignedIn && (user?.createdAt || session?.lastSyncAt)
+    ? new Date(user?.createdAt || session?.lastSyncAt || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
     : 'Guest Mode'
 
   const handleOpenPersonalModal = useCallback(() => {
@@ -144,17 +146,18 @@ export default function ProfileScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              await signOutSession()
               await signOut()
-              router.replace('/onboarding')
             } catch (err) {
-              console.warn('[Profile] Sign out failed:', err)
-              Alert.alert('Sign out failed', 'Please try again.')
+              console.warn('[Profile] Remote sign out failed (offline):', err)
+            } finally {
+              router.replace('/onboarding')
             }
           },
         },
       ],
     )
-  }, [signOut, router])
+  }, [signOutSession, signOut, router])
 
   const handleExportData = useCallback(async () => {
     try {
@@ -244,14 +247,6 @@ export default function ProfileScreen() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  if (!isLoaded) {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top, alignItems: 'center', justifyContent: 'center' }]}>
-        <ActivityIndicator size="large" color="#00687B" />
-      </View>
-    )
-  }
-
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
@@ -336,7 +331,12 @@ export default function ProfileScreen() {
           ) : (
             <TouchableOpacity
               style={styles.guestActionButton}
-              onPress={() => router.replace('/onboarding')}
+              onPress={async () => {
+                try {
+                  await signOutSession()
+                } catch {}
+                router.replace('/onboarding')
+              }}
               activeOpacity={0.85}
             >
               <Ionicons name="arrow-back-outline" size={18} color="#191C1D" />

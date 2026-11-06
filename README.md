@@ -65,6 +65,8 @@ Results Display (Urgent Result / Detailed Card / Symptom Notes)
 Local Storage (SQLite Transaction + App-Private Filesystem Photo)
 ```
 
+For complete technical specifications, dual-color space formulas, edge density ranges, and clinical recalibration details, see the [Gatekeeper Technical Specification](./Docs/GATEKEEPER_SPECIFICATION.md).
+
 ## Tech Stack
 
 ### Frontend & Mobile Core

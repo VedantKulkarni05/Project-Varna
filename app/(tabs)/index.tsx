@@ -14,7 +14,7 @@ import { preloadModel } from '@/src/ml'
 import { getDashboardStats, listScans, mergeGuestScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import { dashboardStyles as styles } from '@/styles/dashboard.styles'
-import { useAuth } from '@clerk/expo'
+import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { useRouter, type RelativePathString } from 'expo-router'
@@ -84,8 +84,7 @@ export default function DashboardScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { userId } = useAuth()
-  const ownerId = userId ?? ''
+  const { activeOwnerId: ownerId } = useSession()
 
   const [totalScans, setTotalScans] = useState(0)
   const [lastScanAt, setLastScanAt] = useState<string | null>(null)

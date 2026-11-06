@@ -6,7 +6,7 @@
  */
 
 import { Image } from 'react-native'
-import { ColorConversionCodes, DataTypes, OpenCV } from 'react-native-fast-opencv'
+import { ColorConversionCodes, DataTypes, Mat, OpenCV } from 'react-native-fast-opencv'
 import {
   createNormalizedTensor,
   IMAGENET_MEAN,
@@ -53,10 +53,16 @@ export async function preprocessImage(imageUri: string): Promise<Float32Array> {
       console.log('[Preprocessing] Loading and processing image:', normalizedImageUri)
     }
 
-    // Step 1: Load image and get dimensions
-    const imageInfo = await loadImage(normalizedImageUri)
-    if (__DEV__) {
-      console.log('[Preprocessing] Original image size:', imageInfo.width, 'x', imageInfo.height)
+    // Step 1: Load image and get dimensions (for diagnostic logging)
+    try {
+      const imageInfo = await loadImage(normalizedImageUri)
+      if (__DEV__) {
+        console.log('[Preprocessing] Original image size:', imageInfo.width, 'x', imageInfo.height)
+      }
+    } catch (sizeErr) {
+      if (__DEV__) {
+        console.warn('[Preprocessing] Non-critical image size check skipped:', sizeErr)
+      }
     }
 
     // Step 2: Load image pixels using OpenCV
@@ -110,14 +116,13 @@ async function loadImagePixels(imageUri: string, targetSize: number): Promise<{ 
       throw new Error('Image manipulation did not return base64 data')
     }
 
-    const OpenCVAny = OpenCV as any
-    const image = OpenCVAny.Mat.createFromBase64(resizedAsset.base64)
-    const rgbImage = OpenCVAny.Mat.create(targetSize, targetSize, DataTypes.CV_8UC3)
-    OpenCVAny.cvtColor(image, rgbImage, ColorConversionCodes.COLOR_BGR2RGB)
+    const image = Mat.createFromBase64(resizedAsset.base64)
+    const rgbImage = Mat.create(targetSize, targetSize, DataTypes.CV_8UC3)
+    OpenCV.cvtColor(image, rgbImage, ColorConversionCodes.COLOR_BGR2RGB)
     const data = rgbImage.toBuffer('uint8').buffer
 
-    await OpenCVAny.delete(image)
-    await OpenCVAny.delete(rgbImage)
+    image.release()
+    rgbImage.release()
 
     return { data, width: targetSize, height: targetSize }
   } catch (error) {

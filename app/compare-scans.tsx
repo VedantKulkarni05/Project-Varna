@@ -11,7 +11,7 @@ import { fmt } from '@/src/ml/resultHelpers'
 import { getScanById, listScans, resolveAbsoluteUri } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import { compareScansStyles as styles } from '@/styles/compareScans.styles'
-import { useAuth } from '@clerk/expo'
+import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -30,8 +30,7 @@ export default function CompareScansScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const db = useSQLiteContext()
-  const { userId } = useAuth()
-  const ownerId = userId ?? ''
+  const { activeOwnerId: ownerId } = useSession()
 
   const { id: initialId, compareId: initialCompareId } = useLocalSearchParams<{
     id?: string

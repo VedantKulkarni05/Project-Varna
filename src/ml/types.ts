@@ -65,6 +65,8 @@ export interface GatekeeperResult {
     skinFraction: number      // Percentage of pixels classified as skin (YCrCb + HSV)
     variance: number          // Image variance (blur detection)
     edgeDensity: number       // Canny edge density (structural complexity)
+    focalContrast?: number    // Contrast delta between central ROI and surrounding skin
+    centerVariance?: number   // Variance of the central ROI
     entropy?: number          // Shannon entropy (confidence check)
   }
 }

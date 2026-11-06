@@ -20,6 +20,14 @@ export {
     updateScanNotes,
 } from './repositories/scanRepository'
 export { getSettings, updateSettings } from './repositories/settingsRepository'
+export {
+    clearLocalSession,
+    getLocalSession,
+    LOCAL_AUTH_SESSION_KEY,
+    saveGuestSession,
+    saveSignedInSession,
+} from './auth/sessionStore'
+export type { LocalAuthSession } from './auth/sessionStore'
 export { saveScanResult } from './saveScanResult'
 export type { SaveScanDependencies, SaveScanOptions } from './saveScanResultCore'
 export type {

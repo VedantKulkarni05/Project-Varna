@@ -1,4 +1,5 @@
 import { mergeGuestScans } from '@/src/storage'
+import { useSession } from '@/src/context/SessionContext'
 import { useAuth, useClerk, useSignIn } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
@@ -39,14 +40,23 @@ export default function LoginScreen() {
   const [errorMsg, setErrorMsg] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const { setSignedInSession } = useSession()
+
   useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      if (userId) {
-        mergeGuestScans(db, userId).catch(() => {})
-      }
+    if (isLoaded && isSignedIn && userId) {
+      void setSignedInSession({
+        id: userId,
+        email: user?.primaryEmailAddress?.emailAddress ?? null,
+        fullName:
+          user?.fullName ||
+          [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
+          null,
+        username: user?.username ?? null,
+      })
+      mergeGuestScans(db, userId).catch(() => {})
       router.replace('/(tabs)')
     }
-  }, [isLoaded, isSignedIn, userId, db, router])
+  }, [isLoaded, isSignedIn, userId, user, db, router, setSignedInSession])
 
   const goToHome = async (targetUserId?: string) => {
     try {
@@ -60,9 +70,18 @@ export default function LoginScreen() {
       client?.sessions?.find((s) => s.id === signIn?.createdSessionId)?.user?.id
     if (finalUserId) {
       try {
+        await setSignedInSession({
+          id: finalUserId,
+          email: emailAddress || user?.primaryEmailAddress?.emailAddress || null,
+          fullName:
+            user?.fullName ||
+            [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
+            null,
+          username: user?.username ?? null,
+        })
         await mergeGuestScans(db, finalUserId)
       } catch (err) {
-        console.warn('[Login] Guest scan merge failed:', err)
+        console.warn('[Login] Guest scan merge / session save failed:', err)
       }
     }
     router.replace('/(tabs)')

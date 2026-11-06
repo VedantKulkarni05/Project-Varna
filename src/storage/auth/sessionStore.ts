@@ -1,0 +1,162 @@
+import type * as SecureStore from 'expo-secure-store'
+
+export const LOCAL_AUTH_SESSION_KEY = 'varna_auth_session'
+
+export interface LocalAuthSession {
+  role: 'signed_in' | 'guest'
+  userId: string
+  email: string | null
+  fullName: string | null
+  username: string | null
+  lastSyncAt: string
+}
+
+export interface SessionStorageDriver {
+  getItemAsync: (
+    key: string,
+    options?: SecureStore.SecureStoreOptions,
+  ) => Promise<string | null>
+  setItemAsync: (
+    key: string,
+    value: string,
+    options?: SecureStore.SecureStoreOptions,
+  ) => Promise<void>
+  deleteItemAsync: (
+    key: string,
+    options?: SecureStore.SecureStoreOptions,
+  ) => Promise<void>
+}
+
+const SECURE_STORE_OPTIONS = {
+  keychainAccessible: 1, // SecureStore.AFTER_FIRST_UNLOCK
+}
+
+let customDriver: SessionStorageDriver | null = null
+let defaultDriver: SessionStorageDriver | null = null
+
+export function setSessionStorageDriver(driver: SessionStorageDriver | null) {
+  customDriver = driver
+}
+
+function getDefaultDriver(): SessionStorageDriver {
+  if (!defaultDriver) {
+    try {
+      // Lazy load to allow execution in non-native test harnesses
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      defaultDriver = require('expo-secure-store')
+    } catch {
+      defaultDriver = {
+        getItemAsync: async () => null,
+        setItemAsync: async () => {},
+        deleteItemAsync: async () => {},
+      }
+    }
+  }
+  return defaultDriver!
+}
+
+function getDriver(): SessionStorageDriver {
+  return customDriver ?? getDefaultDriver()
+}
+
+/**
+ * Reads the local authentication badge from encrypted storage.
+ * Returns null if no active session exists (first-time launch or logged out).
+ */
+export async function getLocalSession(): Promise<LocalAuthSession | null> {
+  try {
+    const raw = await getDriver().getItemAsync(
+      LOCAL_AUTH_SESSION_KEY,
+      SECURE_STORE_OPTIONS,
+    )
+    if (!raw) return null
+
+    const parsed = JSON.parse(raw) as Partial<LocalAuthSession>
+    if (!parsed || (parsed.role !== 'signed_in' && parsed.role !== 'guest')) {
+      return null
+    }
+
+    return {
+      role: parsed.role,
+      userId: parsed.role === 'signed_in' ? (parsed.userId ?? '') : '',
+      email: parsed.email ?? null,
+      fullName: parsed.fullName ?? null,
+      username: parsed.username ?? null,
+      lastSyncAt: parsed.lastSyncAt ?? new Date().toISOString(),
+    }
+  } catch (err) {
+    console.warn('[SessionStore] Failed to read local session:', err)
+    return null
+  }
+}
+
+/**
+ * Persists an active signed-in user session in encrypted local storage.
+ */
+export async function saveSignedInSession(user: {
+  id: string
+  email?: string | null
+  fullName?: string | null
+  username?: string | null
+}): Promise<LocalAuthSession> {
+  const session: LocalAuthSession = {
+    role: 'signed_in',
+    userId: user.id,
+    email: user.email ?? null,
+    fullName: user.fullName ?? null,
+    username: user.username ?? null,
+    lastSyncAt: new Date().toISOString(),
+  }
+
+  try {
+    await getDriver().setItemAsync(
+      LOCAL_AUTH_SESSION_KEY,
+      JSON.stringify(session),
+      SECURE_STORE_OPTIONS,
+    )
+  } catch (err) {
+    console.warn('[SessionStore] Failed to save signed-in session:', err)
+  }
+
+  return session
+}
+
+/**
+ * Persists an offline guest session in encrypted local storage.
+ */
+export async function saveGuestSession(): Promise<LocalAuthSession> {
+  const session: LocalAuthSession = {
+    role: 'guest',
+    userId: '',
+    email: null,
+    fullName: null,
+    username: null,
+    lastSyncAt: new Date().toISOString(),
+  }
+
+  try {
+    await getDriver().setItemAsync(
+      LOCAL_AUTH_SESSION_KEY,
+      JSON.stringify(session),
+      SECURE_STORE_OPTIONS,
+    )
+  } catch (err) {
+    console.warn('[SessionStore] Failed to save guest session:', err)
+  }
+
+  return session
+}
+
+/**
+ * Removes the local session badge upon explicit sign out or reset.
+ */
+export async function clearLocalSession(): Promise<void> {
+  try {
+    await getDriver().deleteItemAsync(
+      LOCAL_AUTH_SESSION_KEY,
+      SECURE_STORE_OPTIONS,
+    )
+  } catch (err) {
+    console.warn('[SessionStore] Failed to clear local session:', err)
+  }
+}

@@ -13,7 +13,7 @@ import type { SkinAssessmentResult } from '@/src/ml'
 import { runSkinAssessment } from '@/src/ml'
 import { cropToScanGuide } from '@/src/ml/scanImage'
 import { saveScanResult } from '@/src/storage'
-import { useAuth } from '@clerk/expo'
+import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { useIsFocused } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
@@ -45,7 +45,7 @@ export default function ScanScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const isFocused = useIsFocused()
-  const { userId } = useAuth()
+  const { activeOwnerId } = useSession()
   const { bodySite, symptomNotes } = useLocalSearchParams<{
     bodySite?: string
     symptomNotes?: string
@@ -129,7 +129,7 @@ export default function ScanScreen() {
       isSavingRef.current = true
       setIsSaving(true)
       await saveScanResult(db, capturedTempUri.current, result, {
-        ownerId: userId ?? '',
+        ownerId: activeOwnerId,
         bodySite: bodySite || null,
         symptomNotes: symptomNotes || null,
       })
@@ -143,7 +143,7 @@ export default function ScanScreen() {
       isSavingRef.current = false
       setIsSaving(false)
     }
-  }, [db, result, router, userId, bodySite, symptomNotes])
+  }, [db, result, router, activeOwnerId, bodySite, symptomNotes])
 
   const resetAssessment = () => { setResult(null); setError(null) }
 
@@ -294,8 +294,8 @@ export default function ScanScreen() {
       {(error || (result && !result.success)) && (
         <View style={styles.errorOverlay}>
           <Ionicons name="alert-circle" size={64} color="#EF4444" />
-          <Text style={styles.errorText}>Assessment Failed</Text>
-          <Text style={styles.errorSubtext}>{error || 'The image could not be processed'}</Text>
+          <Text style={styles.errorText}>{result?.error ? 'Image Rejected' : 'Assessment Failed'}</Text>
+          <Text style={styles.errorSubtext}>{error || result?.error || 'The image could not be processed'}</Text>
           <TouchableOpacity onPress={resetAssessment} style={styles.retryButton}><Text style={styles.retryButtonText}>Retry</Text></TouchableOpacity>
         </View>
       )}

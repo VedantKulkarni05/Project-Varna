@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router'
 import React from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useSession } from '@/src/context/SessionContext'
 
 // Mirrors colors['text-cta'] in tailwind.config.js — Ionicons color prop
 // can't read Tailwind className, so this stays a plain constant.
@@ -184,12 +185,22 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
 
 const OnboardingScreen = () => {
   const router = useRouter()
+  const { setGuestSession } = useSession()
+
+  const handleGuest = async () => {
+    try {
+      await setGuestSession()
+    } catch (err) {
+      console.warn('[Onboarding] Failed to save guest session:', err)
+    }
+    router.replace('/(tabs)')
+  }
 
   return (
     <Onboarding
       onGetStarted={() => router.push('/(auth)/register')}
       onExistingAccount={() => router.push('/(auth)/login')}
-      onGuestMode={() => router.replace('/(tabs)')}
+      onGuestMode={handleGuest}
     />
   )
 }

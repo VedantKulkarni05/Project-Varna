@@ -51,7 +51,7 @@ export async function validateGatekeeper(imageUri: string): Promise<GatekeeperRe
     if (__DEV__) {
       console.log('[Gatekeeper] Validation results:')
       console.log('  Color space passed:', colorResult.passed, 'skin fraction:', colorResult.skinFraction.toFixed(3), 'reasons:', colorResult.reasons)
-      console.log('  Structural passed:', structuralResult.passed, 'variance:', structuralResult.variance.toFixed(1), 'edge density:', structuralResult.edgeDensity.toFixed(4), 'reasons:', structuralResult.reasons)
+      console.log('  Structural passed:', structuralResult.passed, 'variance:', structuralResult.variance.toFixed(1), 'edge density:', structuralResult.edgeDensity.toFixed(4), 'focal contrast:', structuralResult.focalContrast.toFixed(1), 'reasons:', structuralResult.reasons)
     }
 
     const result: GatekeeperResult = {
@@ -61,6 +61,8 @@ export async function validateGatekeeper(imageUri: string): Promise<GatekeeperRe
         skinFraction: colorResult.skinFraction,
         variance: structuralResult.variance,
         edgeDensity: structuralResult.edgeDensity,
+        focalContrast: structuralResult.focalContrast,
+        centerVariance: structuralResult.centerVariance,
         entropy: undefined
       }
     }
@@ -86,6 +88,13 @@ export function validateModelConfidence(probabilities: readonly number[]) {
   return validateConfidence(probabilities)
 }
 
+function toFileUri(imageUri: string): string {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(imageUri)) {
+    return imageUri
+  }
+  return `file://${imageUri.startsWith('/') ? imageUri : `/${imageUri}`}`
+}
+
 /**
  * Load and downsample image from URI using OpenCV for standardized, reliable metric computation.
  *
@@ -100,7 +109,7 @@ async function loadImageWithOpenCV(imageUri: string): Promise<{ data: Uint8Array
 
     // Standardize resolution to 512x512 for consistent edge density and color analysis
     const ImageManipulator = await import('expo-image-manipulator')
-    const fileUri = imageUri.startsWith('file://') ? imageUri : `file://${imageUri}`
+    const fileUri = toFileUri(imageUri)
     const standardizedAsset = await ImageManipulator.manipulateAsync(
       fileUri,
       [{ resize: { width: 512, height: 512 } }],
@@ -319,12 +328,14 @@ function calculateMaskAgreementFraction(first: Uint8Array, second: Uint8Array, w
 
 /**
  * Layer 2: Structural complexity analysis.
- * Calculates image variance and edge density to detect artificial objects vs clear skin.
+ * Calculates image variance, edge density, and focal contrast to detect artificial objects vs clear skin.
  */
 function performStructuralValidation(imageData: { data: Uint8Array; width: number; height: number }): {
   passed: boolean;
   variance: number;
   edgeDensity: number;
+  focalContrast: number;
+  centerVariance: number;
   reasons: string[];
 } {
   const { data, width, height } = imageData
@@ -345,14 +356,88 @@ function performStructuralValidation(imageData: { data: Uint8Array; width: numbe
 
   // Use OpenCV Canny, matching the Python reference implementation.
   const edgeDensity = calculateCannyEdgeDensity(data, width, height)
-  const structuralValidation = validateStructuralMetrics(variance, edgeDensity)
+
+  // Calculate focal contrast between central ROI and peripheral surrounding skin
+  const { contrastDelta, centerVariance } = calculateFocalContrast(grayData, width, height)
+
+  const structuralValidation = validateStructuralMetrics(
+    variance,
+    edgeDensity,
+    contrastDelta,
+    centerVariance,
+  )
 
   return {
     passed: structuralValidation.passed,
     variance,
     edgeDensity,
-    reasons: structuralValidation.reasons
+    focalContrast: contrastDelta,
+    centerVariance,
+    reasons: structuralValidation.reasons,
   }
+}
+
+/**
+ * Calculates focal contrast: the luminance difference between the central ROI
+ * (where a lesion is framed) and the peripheral surrounding skin annulus.
+ * Also returns the central ROI's internal variance to detect large lesions.
+ */
+function calculateFocalContrast(
+  grayData: Float32Array,
+  width: number,
+  height: number,
+): { contrastDelta: number; centerVariance: number } {
+  const centerX = width / 2
+  const centerY = height / 2
+  const rCenterSq = (0.35 * width) * (0.35 * width)
+  const rPeriInSq = (0.60 * width) * (0.60 * width)
+  const rPeriOutSq = (0.90 * width) * (0.90 * width)
+
+  let centerSum = 0
+  let centerCount = 0
+  let periSum = 0
+  let periCount = 0
+
+  for (let y = 0; y < height; y++) {
+    const dy = y - centerY
+    const dySq = dy * dy
+    const rowOffset = y * width
+    for (let x = 0; x < width; x++) {
+      const dx = x - centerX
+      const distSq = dx * dx + dySq
+      const val = grayData[rowOffset + x]
+
+      if (distSq <= rCenterSq) {
+        centerSum += val
+        centerCount++
+      } else if (distSq >= rPeriInSq && distSq <= rPeriOutSq) {
+        periSum += val
+        periCount++
+      }
+    }
+  }
+
+  const centerMean = centerCount > 0 ? centerSum / centerCount : 0
+  const periMean = periCount > 0 ? periSum / periCount : 0
+  const contrastDelta = Math.abs(centerMean - periMean)
+
+  let centerVarSum = 0
+  for (let y = 0; y < height; y++) {
+    const dy = y - centerY
+    const dySq = dy * dy
+    const rowOffset = y * width
+    for (let x = 0; x < width; x++) {
+      const dx = x - centerX
+      const distSq = dx * dx + dySq
+      if (distSq <= rCenterSq) {
+        const diff = grayData[rowOffset + x] - centerMean
+        centerVarSum += diff * diff
+      }
+    }
+  }
+  const centerVariance = centerCount > 0 ? centerVarSum / centerCount : 0
+
+  return { contrastDelta, centerVariance }
 }
 
 function calculateVariance(grayData: Float32Array, width: number, height: number): number {

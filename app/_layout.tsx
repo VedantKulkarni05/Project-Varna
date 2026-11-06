@@ -1,6 +1,8 @@
 import { DATABASE_NAME, cleanupOrphanPhotos, initializeDatabase } from '@/src/storage';
 import { tokenCache } from '@/src/utils/cache';
-import { ClerkProvider } from '@clerk/expo';
+import { ClerkProvider, useAuth, useUser } from '@clerk/expo';
+import { resourceCache } from '@clerk/expo/resource-cache';
+import { SessionProvider, useSession } from '@/src/context/SessionContext';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -47,6 +49,49 @@ function OrphanPhotoCleanup() {
   return null;
 }
 
+/**
+ * Silently synchronizes Clerk's cloud session with our encrypted LocalAuthSession.
+ * Runs non-blocking in the background. Never interrupts or freezes the UI.
+ */
+function AuthSyncBridge() {
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const { user } = useUser();
+  const { session, setSignedInSession, signOutSession } = useSession();
+
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    if (isSignedIn && userId && user) {
+      const email = user.primaryEmailAddress?.emailAddress ?? null;
+      const fullName =
+        user.fullName ||
+        [user.firstName, user.lastName].filter(Boolean).join(' ') ||
+        null;
+      const username = user.username ?? null;
+
+      if (
+        session?.role !== 'signed_in' ||
+        session.userId !== userId ||
+        session.email !== email ||
+        session.fullName !== fullName ||
+        session.username !== username
+      ) {
+        void setSignedInSession({
+          id: userId,
+          email,
+          fullName,
+          username,
+        });
+      }
+    } else if (isLoaded && !isSignedIn && session?.role === 'signed_in') {
+      // Remote revocation detected while online: clear local session badge
+      void signOutSession();
+    }
+  }, [isLoaded, isSignedIn, userId, user, session, setSignedInSession, signOutSession]);
+
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     CormorantGaramond_700Bold_Italic: require('../assets/fonts/CormorantGaramond-BoldItalic.ttf'),
@@ -84,15 +129,22 @@ export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={initializeDatabase}>
       <OrphanPhotoCleanup />
-      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-        <SafeAreaProvider>
-          <StatusBar
-            barStyle='dark-content'
-            backgroundColor='transparent'
-            translucent={true}
-          />
-          <Stack screenOptions={{ headerShown: false }} />
-        </SafeAreaProvider>
+      <ClerkProvider
+        publishableKey={publishableKey}
+        tokenCache={tokenCache}
+        __experimental_resourceCache={resourceCache}
+      >
+        <SessionProvider>
+          <AuthSyncBridge />
+          <SafeAreaProvider>
+            <StatusBar
+              barStyle='dark-content'
+              backgroundColor='transparent'
+              translucent={true}
+            />
+            <Stack screenOptions={{ headerShown: false }} />
+          </SafeAreaProvider>
+        </SessionProvider>
       </ClerkProvider>
     </SQLiteProvider>
   );

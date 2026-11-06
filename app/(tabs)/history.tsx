@@ -15,7 +15,7 @@ import ScanThumbnailCard from '@/components/ui/ScanThumbnailCard'
 import { listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import type { RiskLevel } from '@/src/ml/types'
-import { useAuth } from '@clerk/expo'
+import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { historyStyles as styles } from '@/styles/history.styles'
 import { useSQLiteContext } from 'expo-sqlite'
@@ -52,8 +52,7 @@ export default function HistoryScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { userId } = useAuth()
-  const ownerId = userId ?? ''
+  const { activeOwnerId: ownerId } = useSession()
 
   const [scans, setScans] = useState<ScanRecord[]>([])
   const [loading, setLoading] = useState(true)

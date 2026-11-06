@@ -9,7 +9,7 @@ import {
   updateScanNotes,
 } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
-import { useAuth } from '@clerk/expo'
+import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -32,8 +32,7 @@ export default function ScanDetailScreen() {
   const db = useSQLiteContext()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { userId } = useAuth()
-  const ownerId = userId ?? ''
+  const { activeOwnerId: ownerId } = useSession()
 
   const [scan, setScan] = useState<ScanRecord | null>(null)
   const [notes, setNotes] = useState('')

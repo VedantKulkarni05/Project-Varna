@@ -8,6 +8,7 @@
 // Import the actual module and extract the TensorflowModel class
 import type { TensorflowModel } from 'react-native-fast-tflite'
 import { loadTensorflowModel } from 'react-native-fast-tflite'
+import { Asset } from 'expo-asset'
 import manifestData from '../../assets/models/model_manifest.json'
 import modelAsset from '../../assets/models/projectVarnaNet_float32.tflite'
 import { validateModelOutput } from './modelContract'
@@ -42,7 +43,32 @@ export async function loadModel(): Promise<TensorflowModel> {
       console.log('[Inference] Loading model:', manifest.model_file)
     }
 
-    modelInstance = await loadTensorflowModel(modelAsset, [])
+    // In production release APKs, resolve modelAsset via expo-asset to ensure a valid file URI
+    let modelSource: { url: string } | number = modelAsset
+    try {
+      const [asset] = await Asset.loadAsync(modelAsset)
+      const resolvedUri = asset.localUri ?? asset.uri
+      if (resolvedUri) {
+        modelSource = { url: resolvedUri }
+      }
+    } catch (assetErr) {
+      if (__DEV__) {
+        console.warn('[Inference] Asset.loadAsync fallback to modelAsset:', assetErr)
+      }
+    }
+
+    try {
+      modelInstance = await loadTensorflowModel(modelSource, [])
+    } catch (primaryErr) {
+      if (modelSource !== modelAsset) {
+        if (__DEV__) {
+          console.warn('[Inference] loadTensorflowModel with url failed, trying modelAsset fallback:', primaryErr)
+        }
+        modelInstance = await loadTensorflowModel(modelAsset, [])
+      } else {
+        throw primaryErr
+      }
+    }
 
     if (__DEV__) {
       console.log('[Inference] Model loaded successfully')

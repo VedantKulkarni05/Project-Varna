@@ -1,6 +1,6 @@
 import { Image } from 'react-native'
 
-const MIN_SOURCE_DIMENSION = 224
+const MIN_SOURCE_DIMENSION = 96
 const MAX_SOURCE_ASPECT_RATIO = 3
 
 /**
