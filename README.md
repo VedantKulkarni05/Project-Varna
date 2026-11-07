@@ -10,9 +10,16 @@
 
 Project Varna is a privacy-focused mobile application for early-stage skin lesion assessment. It performs on-device machine learning inference without transmitting images to external servers, providing an accessible screening tool designed to perform reliably across diverse skin tones.
 
-<a href="https://youtu.be/t7wtb_ttn4Y" target="_blank">
-  <img src="https://youtube.com" alt="Watch Project Varna App" width="640" />
-</a>
+<p align="center">
+  <a href="https://youtu.be/t7wtb_ttn4Y" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.youtube.com/vi/t7wtb_ttn4Y/maxresdefault.jpg" alt="Watch Project Varna App Demo" width="720" style="max-width: 100%; border-radius: 12px;" />
+  </a>
+</p>
+<p align="center">
+  <a href="https://youtu.be/t7wtb_ttn4Y" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.shields.io/badge/YouTube-Watch%20Demo-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch Demo on YouTube" />
+  </a>
+</p>
 
 
 ## Features
