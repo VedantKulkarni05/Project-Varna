@@ -1,6 +1,6 @@
 # Project Varna
 
-**Status:** Stage I Mobile Completion Verified (November 5, 2026). Fully functional offline on-device screening, multi-layer gatekeeper, local SQLite persistence, multi-account data isolation, production Clerk authentication with guest-to-account scan merging, and all 9 target UI flows are implemented and verified.
+**Status:** Stage I Mobile Completion Verified. Fully functional offline on-device screening, multi-layer gatekeeper, local SQLite persistence, multi-account data isolation, production Clerk authentication with guest-to-account scan merging, and all 9 target UI flows are implemented and verified.
 
 <p align="center">
   <img src="./assets/logo/Banner.png" alt="Project Logo">
@@ -9,6 +9,11 @@
 ## Project Overview
 
 Project Varna is a privacy-focused mobile application for early-stage skin lesion assessment. It performs on-device machine learning inference without transmitting images to external servers, providing an accessible screening tool designed to perform reliably across diverse skin tones.
+
+<a href="https://youtu.be/t7wtb_ttn4Y" target="_blank">
+  <img src="https://youtube.com" alt="Watch Project Varna App" width="640" />
+</a>
+
 
 ## Features
 
