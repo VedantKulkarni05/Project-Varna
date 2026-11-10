@@ -9,8 +9,7 @@ const createTokenCache = (): TokenCache => {
         const item = await SecureStore.getItemAsync(key)
         return item
       } catch (error) {
-        console.error('SecureStore get item error: ', error)
-        await SecureStore.deleteItemAsync(key)
+        console.warn('[Cache] SecureStore read failed (device may be locked):', error)
         return null
       }
     },

@@ -108,15 +108,11 @@ export async function saveSignedInSession(user: {
     lastSyncAt: new Date().toISOString(),
   }
 
-  try {
-    await getDriver().setItemAsync(
-      LOCAL_AUTH_SESSION_KEY,
-      JSON.stringify(session),
-      SECURE_STORE_OPTIONS,
-    )
-  } catch (err) {
-    console.warn('[SessionStore] Failed to save signed-in session:', err)
-  }
+  await getDriver().setItemAsync(
+    LOCAL_AUTH_SESSION_KEY,
+    JSON.stringify(session),
+    SECURE_STORE_OPTIONS,
+  )
 
   return session
 }
@@ -134,15 +130,11 @@ export async function saveGuestSession(): Promise<LocalAuthSession> {
     lastSyncAt: new Date().toISOString(),
   }
 
-  try {
-    await getDriver().setItemAsync(
-      LOCAL_AUTH_SESSION_KEY,
-      JSON.stringify(session),
-      SECURE_STORE_OPTIONS,
-    )
-  } catch (err) {
-    console.warn('[SessionStore] Failed to save guest session:', err)
-  }
+  await getDriver().setItemAsync(
+    LOCAL_AUTH_SESSION_KEY,
+    JSON.stringify(session),
+    SECURE_STORE_OPTIONS,
+  )
 
   return session
 }

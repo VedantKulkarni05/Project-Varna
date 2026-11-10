@@ -21,6 +21,7 @@ const {
   cancelAllReminders,
   pauseReminder,
   resumeReminder,
+  scheduleTestNotification,
 } = require('../../src/notifications/notificationService.ts');
 
 class SqliteCliDatabase {
@@ -83,6 +84,15 @@ class MockNotificationDriver {
   }
 
   async scheduleNotificationAsync(request) {
+    if (
+      request.trigger &&
+      typeof request.trigger === 'object' &&
+      !('type' in request.trigger || 'channelId' in request.trigger)
+    ) {
+      throw new TypeError(
+        "The trigger object you provided is invalid. It needs to contain a 'type' or 'channelId' entry."
+      );
+    }
     this.counter++;
     const id = 'mock_notif_' + this.counter;
     this.scheduled.push({ id, request });
@@ -254,6 +264,19 @@ describe('Notification Service integration', () => {
 
       const rows = await db.getAllAsync('SELECT * FROM reminders WHERE ownerId = ?', ['user_bulk']);
       assert.equal(rows.length, 0);
+    });
+  });
+
+  describe('scheduleTestNotification', () => {
+    test('schedules test notification with valid Expo 54 date trigger and default channel', async () => {
+      const id = await scheduleTestNotification({ secondsFromNow: 5, scanId: 'test_scan' });
+      assert.ok(id);
+      assert.equal(mockDriver.scheduled.length, 1);
+      const req = mockDriver.scheduled[0].request;
+      assert.equal(req.trigger.type, 'date');
+      assert.equal(req.trigger.channelId, 'default');
+      assert.ok(req.trigger.date instanceof Date);
+      assert.equal(req.content.data.scanId, 'test_scan');
     });
   });
 });

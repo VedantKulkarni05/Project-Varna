@@ -60,12 +60,36 @@ function getDefaultDriver(): NotificationDriver {
               console.warn('[NotificationDriver] Failed to set notification channel:', e)
             }
           }
+
+          // Normalize trigger for Expo SDK 54 runtime validation
+          let trigger: any = request.trigger
+          if (trigger && typeof trigger === 'object') {
+            if (trigger instanceof Date) {
+              trigger = {
+                type: 'date',
+                date: trigger,
+                ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
+              }
+            } else if (!('type' in trigger) && 'date' in trigger) {
+              trigger = {
+                type: 'date',
+                date: trigger.date,
+                channelId: trigger.channelId ?? (Platform.OS === 'android' ? 'default' : undefined),
+              }
+            } else if (Platform.OS === 'android' && !trigger.channelId) {
+              trigger = {
+                ...trigger,
+                channelId: 'default',
+              }
+            }
+          }
+
           return NotificationsModule.scheduleNotificationAsync({
             content: {
               ...request.content,
               ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
             },
-            trigger: request.trigger,
+            trigger,
           })
         },
         cancelScheduledNotificationAsync: async (identifier) => {
@@ -108,7 +132,13 @@ function getDefaultDriver(): NotificationDriver {
               // Ignore channel error
             }
           }
-          const res = await NotificationsModule.requestPermissionsAsync()
+          const res = await NotificationsModule.requestPermissionsAsync({
+            ios: {
+              allowAlert: true,
+              allowBadge: true,
+              allowSound: true,
+            },
+          })
           return {
             status: res.status,
             canAskAgain: res.canAskAgain,

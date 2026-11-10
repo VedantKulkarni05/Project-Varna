@@ -174,10 +174,10 @@ export default function CustomTabBar ({
   return (
     <View
       className='absolute left-6 right-6 flex-row items-center justify-around rounded-full bg-[#1B1B1B] px-3 py-3'
-      style={{
-        ...styles.container,
-        bottom: Math.max(insets.bottom + 16, 28)
-      }}
+      style={[
+        styles.container,
+        { bottom: Math.max(insets.bottom + 16, 28) }
+      ]}
     >
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key]

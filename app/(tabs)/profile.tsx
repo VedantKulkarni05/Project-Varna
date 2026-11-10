@@ -12,7 +12,7 @@
  *   • Primary action: Sign Out (for registered users) or Sign In / Register (for guests)
  */
 
-import { deleteAllPhotos, deleteAllScans, listReminders, listScans } from '@/src/storage'
+import { deleteAllPhotos, deleteAllScans, listReminders, listScans, type ScanRecord } from '@/src/storage'
 import { cancelAllReminders } from '@/src/notifications/notificationService'
 import { useSession } from '@/src/context/SessionContext'
 import { useAuth, useUser } from '@clerk/expo'
@@ -27,7 +27,9 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   ScrollView,
+  Share,
   Text,
   TextInput,
   TouchableOpacity,
@@ -178,38 +180,111 @@ export default function ProfileScreen() {
   const handleExportData = useCallback(async () => {
     try {
       setIsExporting(true)
-      const scans = await listScans(db, { ownerId })
+
+      const userScans = await listScans(db, { ownerId })
+      const guestScans = ownerId ? await listScans(db, { ownerId: '' }) : []
+      const scanMap = new Map<string, ScanRecord>()
+      for (const s of [...userScans, ...guestScans]) {
+        scanMap.set(s.id, s)
+      }
+      const scans = Array.from(scanMap.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )
+
       const exportPayload = {
         exportedAt: new Date().toISOString(),
         ownerId: ownerId || 'guest',
         totalScans: scans.length,
         version: '1.0.0',
-        scans: scans.map((s) => ({
-          id: s.id,
-          createdAt: s.createdAt,
-          riskLevel: s.riskLevel,
-          topClass: s.topClass,
-          malignantProbability: s.malignantProbability,
-          probabilities: s.allProbabilities,
-          bodySite: s.bodySite,
-          symptomNotes: s.symptomNotes,
-          imagePath: s.imagePath,
-          thumbnailPath: s.thumbnailPath,
-        })),
+        scans: scans.map((s) => {
+          let parsedProbabilities: unknown = s.allProbabilities
+          try {
+            parsedProbabilities = JSON.parse(s.allProbabilities)
+          } catch {}
+          return {
+            id: s.id,
+            createdAt: s.createdAt,
+            riskLevel: s.riskLevel,
+            topClass: s.topClass,
+            malignantProbability: s.malignantProbability,
+            probabilities: parsedProbabilities,
+            bodySite: s.bodySite,
+            symptomNotes: s.symptomNotes,
+            imagePath: s.imagePath,
+            thumbnailPath: s.thumbnailPath,
+          }
+        }),
       }
 
-      const fileName = `varna_export_${Date.now()}.json`
-      const destinationUri = `${FileSystem.documentDirectory}${fileName}`
-      await FileSystem.writeAsStringAsync(
-        destinationUri,
-        JSON.stringify(exportPayload, null, 2),
-      )
+      const jsonString = JSON.stringify(exportPayload, null, 2)
+      const baseName = `varna_export_${Date.now()}`
 
-      Alert.alert(
-        'Export Successful',
-        `Exported ${scans.length} scan record${scans.length === 1 ? '' : 's'} to local file:\n\n${fileName}\n\nYour data is saved strictly in local device storage.`,
-        [{ text: 'OK' }],
-      )
+      if (Platform.OS === 'android' && FileSystem.StorageAccessFramework) {
+        // Dismiss modal first so Android directory picker and alert modals render without window collisions
+        setActiveModal('none')
+
+        let directoryUri: string | null = null
+        try {
+          const downloadUri =
+            FileSystem.StorageAccessFramework.getUriForDirectoryInRoot('Download')
+          const permissions =
+            await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync(
+              downloadUri,
+            )
+          if (permissions.granted && permissions.directoryUri) {
+            directoryUri = permissions.directoryUri
+          }
+        } catch (safErr) {
+          console.warn('[Profile] StorageAccessFramework directory picker error:', safErr)
+        }
+
+        if (!directoryUri) {
+          Alert.alert(
+            'Export Cancelled',
+            'No destination folder was selected. Your scan data was not exported.',
+            [{ text: 'OK' }],
+          )
+          return
+        }
+
+        const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          directoryUri,
+          baseName,
+          'application/json',
+        )
+
+        await FileSystem.StorageAccessFramework.writeAsStringAsync(
+          fileUri,
+          jsonString,
+          { encoding: FileSystem.EncodingType.UTF8 },
+        )
+
+        Alert.alert(
+          'Export Successful',
+          `Exported ${scans.length} scan record${scans.length === 1 ? '' : 's'} as JSON to your Downloads folder:\n\n${baseName}.json\n\nYou can access this file from your device Downloads folder or Files app.`,
+          [{ text: 'OK' }],
+        )
+      } else {
+        const fileName = `${baseName}.json`
+        const destinationUri = `${FileSystem.documentDirectory}${fileName}`
+        await FileSystem.writeAsStringAsync(destinationUri, jsonString, {
+          encoding: FileSystem.EncodingType.UTF8,
+        })
+
+        try {
+          await Share.share({
+            title: 'Project Varna Data Export',
+            url: destinationUri,
+            message: `Project Varna screening records export (${scans.length} scans).`,
+          })
+        } catch {
+          Alert.alert(
+            'Export Saved',
+            `Exported ${scans.length} scan record${scans.length === 1 ? '' : 's'} to local storage:\n\n${fileName}`,
+            [{ text: 'OK' }],
+          )
+        }
+      }
     } catch (err) {
       console.warn('[Profile] Export data failed:', err)
       Alert.alert('Export Failed', 'Unable to export scan data. Please try again.')
@@ -219,26 +294,50 @@ export default function ProfileScreen() {
   }, [db, ownerId])
 
   const handleDeleteAllData = useCallback(() => {
+    // Dismiss modal first so Android confirmation alerts render cleanly without window collisions
+    setActiveModal('none')
     Alert.alert(
       'Delete All My Data?',
       'This will permanently delete all your scan records, notes, and local photo files from this device.\n\nThis action cannot be undone.',
       [
-        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => setActiveModal('privacy'),
+        },
         {
           text: 'Delete All',
           style: 'destructive',
           onPress: async () => {
             try {
               setIsDeleting(true)
-              await cancelAllReminders(db, ownerId).catch((err) => {
-                console.warn('[Profile] Failed to cancel reminders on deleteAll:', err)
+
+              // Gather all possible owner identities on this device (signed-in user ID, active session ID, and guest '')
+              const targetOwnerIds = new Set<string>()
+              if (ownerId) targetOwnerIds.add(ownerId)
+              if (activeOwnerId) targetOwnerIds.add(activeOwnerId)
+              if (userId) targetOwnerIds.add(userId)
+              targetOwnerIds.add('') // Always clear guest data as well to prevent auto-merge reappearance
+
+              for (const id of targetOwnerIds) {
+                await cancelAllReminders(db, id).catch((err) => {
+                  console.warn(`[Profile] Failed to cancel reminders for owner "${id}":`, err)
+                })
+                await deleteAllScans(db, id).catch((err) => {
+                  console.warn(`[Profile] Failed to delete scans for owner "${id}":`, err)
+                })
+              }
+
+              // Permanently remove all stored scan photos and thumbnails
+              await deleteAllPhotos().catch((err) => {
+                console.warn('[Profile] Failed to delete photos on deleteAll:', err)
               })
-              await deleteAllScans(db, ownerId, deleteAllPhotos)
+
               setActiveRemindersCount(0)
               Alert.alert(
                 'Data Deleted',
                 'All local scan records, reminders, and associated photos have been permanently removed from this device.',
-                [{ text: 'OK', onPress: () => setActiveModal('none') }],
+                [{ text: 'OK' }],
               )
             } catch (err) {
               console.warn('[Profile] Delete all data failed:', err)
@@ -250,7 +349,7 @@ export default function ProfileScreen() {
         },
       ],
     )
-  }, [db, ownerId])
+  }, [db, ownerId, activeOwnerId, userId])
 
   const openGitHub = useCallback(async () => {
     try {
@@ -520,7 +619,7 @@ export default function ProfileScreen() {
                   <View style={styles.optionCopy}>
                     <Text style={styles.optionTitle}>Export My Data</Text>
                     <Text style={styles.optionSubtitle}>
-                      Save all your scan records and notes to a local JSON file.
+                      Export all scan records and notes as JSON to your device Downloads folder.
                     </Text>
                   </View>
                 </>

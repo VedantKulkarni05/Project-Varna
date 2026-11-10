@@ -19,7 +19,7 @@ import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { historyStyles as styles } from '@/styles/history.styles'
 import { useSQLiteContext } from 'expo-sqlite'
-import { useRouter, type RelativePathString } from 'expo-router'
+import { useFocusEffect, useRouter, type RelativePathString } from 'expo-router'
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
@@ -58,8 +58,16 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
 
   // ── Data loading ────────────────────────────────────────────────────────────
 
@@ -74,7 +82,7 @@ export default function HistoryScreen() {
       const results = await listScans(db, {
         ownerId,
         riskLevel,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       })
       setScans(results)
     } catch (err) {
@@ -84,13 +92,14 @@ export default function HistoryScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [db, ownerId, activeFilter, search])
+  }, [db, ownerId, activeFilter, debouncedSearch])
 
-  // Reload whenever filter or search changes
-  useEffect(() => {
-    setLoading(true)
-    void loadScans()
-  }, [loadScans])
+  // Reload whenever screen gains focus or when filter/search changes
+  useFocusEffect(
+    useCallback(() => {
+      void loadScans()
+    }, [loadScans]),
+  )
 
   const onRefresh = useCallback(() => {
     setRefreshing(true)

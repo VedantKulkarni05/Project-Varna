@@ -1,26 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
   Modal,
   ScrollView,
-  Switch,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { COLORS } from '@/styles/theme'
-import { setReminderModalStyles as styles } from '@/styles/setReminderModal.styles'
+import { useSQLiteContext } from 'expo-sqlite'
+import { useSession } from '@/src/context/SessionContext'
 import type { ReminderFrequency, ReminderRecord } from '@/src/storage/types'
 import {
   calculateNextTriggerDate,
   ensureNotificationPermissions,
   scheduleLesionReminder,
+  scheduleTestNotification,
 } from '@/src/notifications/notificationService'
-import { formatReportDate } from '@/src/utils/reportFormatter'
-import { useSQLiteContext } from 'expo-sqlite'
-import { useSession } from '@/src/context/SessionContext'
+import { COLORS } from '@/styles/theme'
+import { setReminderModalStyles as styles } from '@/styles/setReminderModal.styles'
+
+import { FrequencySelector } from './FrequencySelector'
+import { CustomIntervalPicker } from './CustomIntervalPicker'
+import { TriggerPreviewCard } from './TriggerPreviewCard'
+import { PrivacyModeRow } from './PrivacyModeRow'
 
 export interface SetReminderModalProps {
   visible: boolean
@@ -31,188 +35,6 @@ export interface SetReminderModalProps {
   existingReminder?: ReminderRecord | null
   onSaved: (reminder: ReminderRecord) => void
 }
-
-interface FrequencyOption {
-  label: string
-  value: ReminderFrequency
-  hint: string
-}
-
-const FREQUENCIES: FrequencyOption[] = [
-  { label: 'Hourly', value: 'hourly', hint: 'Every 1 hour' },
-  { label: 'Daily', value: 'daily', hint: 'Every 24 hours' },
-  { label: 'Weekly', value: 'weekly', hint: 'Every 7 days' },
-  { label: 'Monthly', value: 'monthly', hint: 'Every 30 days' },
-  { label: 'Custom', value: 'custom', hint: 'Custom interval' },
-]
-
-interface CustomOffsetOption {
-  label: string
-  days: number
-}
-
-const CUSTOM_OFFSETS: CustomOffsetOption[] = [
-  { label: '+3 Days', days: 3 },
-  { label: '+7 Days', days: 7 },
-  { label: '+14 Days', days: 14 },
-  { label: '+30 Days', days: 30 },
-  { label: '+60 Days', days: 60 },
-  { label: '+90 Days', days: 90 },
-]
-
-/* -------------------------------------------------------------------------- */
-/* Sub-Component: Frequency Selector Chips                                    */
-/* -------------------------------------------------------------------------- */
-
-interface FrequencySelectorProps {
-  selected: ReminderFrequency
-  onSelect: (freq: ReminderFrequency) => void
-}
-
-function FrequencySelector({ selected, onSelect }: FrequencySelectorProps) {
-  return (
-    <>
-      <Text style={styles.sectionLabel}>REMINDER FREQUENCY</Text>
-      <View style={styles.frequencyRow}>
-        {FREQUENCIES.map((item) => {
-          const isSelected = selected === item.value
-          return (
-            <TouchableOpacity
-              key={item.value}
-              style={[styles.freqChip, isSelected && styles.freqChipSelected]}
-              onPress={() => onSelect(item.value)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${item.label} frequency`}
-            >
-              <Text style={[styles.freqChipText, isSelected && styles.freqChipTextSelected]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
-          )
-        })}
-      </View>
-    </>
-  )
-}
-
-/* -------------------------------------------------------------------------- */
-/* Sub-Component: Custom Interval Presets & Stepper                           */
-/* -------------------------------------------------------------------------- */
-
-interface CustomIntervalPickerProps {
-  days: number
-  onChangeDays: (days: number) => void
-}
-
-function CustomIntervalPicker({ days, onChangeDays }: CustomIntervalPickerProps) {
-  return (
-    <View style={styles.customSection}>
-      <Text style={styles.sectionLabel}>CUSTOM INTERVAL PRESETS</Text>
-      <View style={styles.customChipsRow}>
-        {CUSTOM_OFFSETS.map((item) => {
-          const isSelected = days === item.days
-          return (
-            <TouchableOpacity
-              key={item.days}
-              style={[styles.customChip, isSelected && styles.customChipSelected]}
-              onPress={() => onChangeDays(item.days)}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${item.label} preset`}
-            >
-              <Text style={[styles.customChipText, isSelected && styles.customChipTextSelected]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
-          )
-        })}
-      </View>
-
-      <View style={styles.stepperContainer}>
-        <Text style={styles.stepperLabel}>Fine-tune interval:</Text>
-        <View style={styles.stepperControls}>
-          <TouchableOpacity
-            style={styles.stepperBtn}
-            onPress={() => onChangeDays(Math.max(1, days - 1))}
-            accessibilityLabel="Decrease days"
-            accessibilityRole="button"
-          >
-            <Ionicons name="remove" size={16} color={COLORS.primary} />
-          </TouchableOpacity>
-          <Text style={styles.stepperValue}>
-            {days} {days === 1 ? 'day' : 'days'}
-          </Text>
-          <TouchableOpacity
-            style={styles.stepperBtn}
-            onPress={() => onChangeDays(Math.min(365, days + 1))}
-            accessibilityLabel="Increase days"
-            accessibilityRole="button"
-          >
-            <Ionicons name="add" size={16} color={COLORS.primary} />
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
-  )
-}
-
-/* -------------------------------------------------------------------------- */
-/* Sub-Component: Trigger Preview Card                                        */
-/* -------------------------------------------------------------------------- */
-
-interface TriggerPreviewCardProps {
-  date: Date
-}
-
-function TriggerPreviewCard({ date }: TriggerPreviewCardProps) {
-  return (
-    <View style={styles.previewCard}>
-      <View style={styles.previewIconWrap}>
-        <Ionicons name="time" size={18} color={COLORS.primary} />
-      </View>
-      <View style={styles.previewTextWrap}>
-        <Text style={styles.previewLabel}>Next Reminder Scheduled For:</Text>
-        <Text style={styles.previewDate}>{formatReportDate(date)}</Text>
-      </View>
-    </View>
-  )
-}
-
-/* -------------------------------------------------------------------------- */
-/* Sub-Component: Privacy Mode Row                                            */
-/* -------------------------------------------------------------------------- */
-
-interface PrivacyModeRowProps {
-  enabled: boolean
-  onToggle: (value: boolean) => void
-}
-
-function PrivacyModeRow({ enabled, onToggle }: PrivacyModeRowProps) {
-  return (
-    <View style={styles.privacyRow}>
-      <View style={styles.privacyTextWrap}>
-        <Text style={styles.privacyTitle}>Privacy Mode</Text>
-        <Text style={styles.privacySubtitle}>
-          Conceals lesion site and class from lockscreen notifications.
-        </Text>
-      </View>
-      <Switch
-        value={enabled}
-        onValueChange={onToggle}
-        trackColor={{ false: '#D8E2DF', true: COLORS.cyan }}
-        thumbColor={enabled ? COLORS.primary : '#FFFFFF'}
-        accessibilityLabel="Privacy Mode switch"
-      />
-    </View>
-  )
-}
-
-/* -------------------------------------------------------------------------- */
-/* Main Modal Component                                                       */
-/* -------------------------------------------------------------------------- */
 
 export default function SetReminderModal({
   visible,
@@ -226,13 +48,17 @@ export default function SetReminderModal({
   const db = useSQLiteContext()
   const { activeOwnerId: ownerId, session } = useSession()
 
+  // Form State
   const [frequency, setFrequency] = useState<ReminderFrequency>('monthly')
   const [customDays, setCustomDays] = useState<number>(14)
   const [privacyMode, setPrivacyMode] = useState<boolean>(false)
-  const [saving, setSaving] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  // Reset/sync form state whenever modal becomes visible or reminder changes
+  // Status State
+  const [isSaving, setIsSaving] = useState(false)
+  const [isTestingNotif, setIsTestingNotif] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  // Synchronize form state when modal opens or target reminder changes
   useEffect(() => {
     if (visible) {
       setFrequency(existingReminder?.frequency ?? 'monthly')
@@ -242,30 +68,23 @@ export default function SetReminderModal({
           : 14,
       )
       setPrivacyMode(existingReminder?.privacyMode ?? false)
-      setErrorMsg(null)
-      setSaving(false)
+      setErrorMessage(null)
+      setIsSaving(false)
     }
   }, [visible, existingReminder])
 
+  // Computed next scheduled alarm time
   const nextTriggerDate = useMemo(() => {
     return calculateNextTriggerDate(frequency, {
       customIntervalHours: frequency === 'custom' ? customDays * 24 : undefined,
     })
   }, [frequency, customDays])
 
-  const handleSave = async () => {
+  // Unified save routine
+  const executeSave = useCallback(async () => {
     try {
-      setSaving(true)
-      setErrorMsg(null)
-
-      const hasPermission = await ensureNotificationPermissions()
-      if (!hasPermission) {
-        Alert.alert(
-          'Notifications Permission Needed',
-          'Notification permissions are currently disabled. You can still save this reminder schedule, but please enable notification permissions in your device settings to receive timely alerts.',
-          [{ text: 'Got it' }],
-        )
-      }
+      setIsSaving(true)
+      setErrorMessage(null)
 
       const reminder = await scheduleLesionReminder(db, {
         ownerId,
@@ -282,11 +101,84 @@ export default function SetReminderModal({
       onClose()
     } catch (err) {
       console.error('[SetReminderModal] Failed to schedule reminder:', err)
-      setErrorMsg('Unable to schedule reminder. Please try again.')
+      setErrorMessage('Unable to schedule reminder. Please try again.')
     } finally {
-      setSaving(false)
+      setIsSaving(false)
     }
-  }
+  }, [
+    db,
+    ownerId,
+    scanId,
+    frequency,
+    bodySite,
+    lesionClass,
+    session?.fullName,
+    privacyMode,
+    customDays,
+    onSaved,
+    onClose,
+  ])
+
+  // Save handler with notification permission verification
+  const handleSave = useCallback(async () => {
+    setIsSaving(true)
+    setErrorMessage(null)
+
+    const hasPermission = await ensureNotificationPermissions()
+    if (!hasPermission) {
+      Alert.alert(
+        'Notifications Permission Needed',
+        'Notification permissions are currently disabled. Would you like to save this reminder schedule without push alerts?',
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+            onPress: () => setIsSaving(false),
+          },
+          {
+            text: 'Save Without Alerts',
+            onPress: executeSave,
+          },
+        ],
+      )
+      return
+    }
+
+    await executeSave()
+  }, [executeSave])
+
+  // Test trigger handler
+  const handleTestNotification = useCallback(async () => {
+    try {
+      setIsTestingNotif(true)
+      const hasPermission = await ensureNotificationPermissions()
+      if (!hasPermission) {
+        Alert.alert(
+          'Notifications Permission Needed',
+          'Please enable notification permissions in your device settings to receive reminder alerts.',
+          [{ text: 'Got it' }],
+        )
+        return
+      }
+
+      await scheduleTestNotification({
+        secondsFromNow: 5,
+        fullName: session?.fullName,
+        scanId,
+      })
+
+      Alert.alert(
+        'Test Alert Scheduled',
+        'A test notification will trigger in 5 seconds. You can lock or minimize your screen now to see it.',
+        [{ text: 'Got it' }],
+      )
+    } catch (err) {
+      console.error('[SetReminderModal] Failed to send test notification:', err)
+      Alert.alert('Error', 'Unable to trigger test notification. Please try again.')
+    } finally {
+      setIsTestingNotif(false)
+    }
+  }, [session?.fullName, scanId])
 
   return (
     <Modal
@@ -302,7 +194,7 @@ export default function SetReminderModal({
             showsVerticalScrollIndicator={false}
             bounces={false}
           >
-            {/* Header */}
+            {/* Modal Header */}
             <View style={styles.header}>
               <View style={styles.headerTitleRow}>
                 <Ionicons name="notifications-outline" size={22} color={COLORS.primary} />
@@ -324,7 +216,7 @@ export default function SetReminderModal({
               Choose how often you would like to be reminded to re-scan and track changes for this spot.
             </Text>
 
-            {/* Frequency Selector */}
+            {/* Frequency Selection */}
             <FrequencySelector selected={frequency} onSelect={setFrequency} />
 
             {/* Custom Interval Picker */}
@@ -332,20 +224,39 @@ export default function SetReminderModal({
               <CustomIntervalPicker days={customDays} onChangeDays={setCustomDays} />
             )}
 
-            {/* Live Next Scheduled Trigger Preview */}
+            {/* Live Schedule Preview */}
             <TriggerPreviewCard date={nextTriggerDate} />
 
-            {/* Privacy Mode Switch */}
+            {/* Lockscreen Privacy Toggle */}
             <PrivacyModeRow enabled={privacyMode} onToggle={setPrivacyMode} />
 
-            {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
+            {errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
+
+            {/* Quick Test Notification Button */}
+            <TouchableOpacity
+              style={styles.testBtn}
+              onPress={handleTestNotification}
+              disabled={isTestingNotif || isSaving}
+              accessibilityRole="button"
+              accessibilityLabel="Send test notification in 5 seconds"
+              activeOpacity={0.8}
+            >
+              {isTestingNotif ? (
+                <ActivityIndicator color={COLORS.primary} size="small" />
+              ) : (
+                <>
+                  <Ionicons name="paper-plane-outline" size={16} color={COLORS.primary} />
+                  <Text style={styles.testBtnText}>Send Test Notification (5s)</Text>
+                </>
+              )}
+            </TouchableOpacity>
 
             {/* Action Buttons */}
             <View style={styles.actions}>
               <TouchableOpacity
                 style={styles.cancelBtn}
                 onPress={onClose}
-                disabled={saving}
+                disabled={isSaving}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
               >
@@ -355,11 +266,11 @@ export default function SetReminderModal({
               <TouchableOpacity
                 style={styles.saveBtn}
                 onPress={handleSave}
-                disabled={saving}
+                disabled={isSaving}
                 accessibilityRole="button"
                 accessibilityLabel={existingReminder ? 'Update reminder' : 'Set reminder'}
               >
-                {saving ? (
+                {isSaving ? (
                   <ActivityIndicator color={COLORS.textWhite} size="small" />
                 ) : (
                   <>

@@ -212,6 +212,23 @@ export const setReminderModalStyles = StyleSheet.create({
     marginBottom: 12,
     textAlign: 'center',
   },
+  testBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    marginBottom: 16,
+    borderRadius: 14,
+    backgroundColor: '#E8F3F6',
+    borderWidth: 1,
+    borderColor: '#C5DFE6',
+  },
+  testBtnText: {
+    color: COLORS.primary,
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
+  },
   actions: {
     flexDirection: 'row',
     gap: 12,

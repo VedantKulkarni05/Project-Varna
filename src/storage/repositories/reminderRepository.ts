@@ -168,6 +168,10 @@ export async function updateReminder(
     values.push(updates.lesionClass)
   }
 
+  if (clauses.length === 0) {
+    return
+  }
+
   clauses.push('updatedAt = ?')
   values.push(new Date().toISOString())
 

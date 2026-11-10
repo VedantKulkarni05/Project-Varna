@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSQLiteContext } from 'expo-sqlite'
@@ -17,8 +17,10 @@ import type { ReminderRecord } from '@/src/storage/types'
 import { listReminders } from '@/src/storage'
 import {
   cancelReminder,
+  ensureNotificationPermissions,
   pauseReminder,
   resumeReminder,
+  scheduleTestNotification,
 } from '@/src/notifications/notificationService'
 import { formatReportDate } from '@/src/utils/reportFormatter'
 import { remindersStyles as styles } from '@/styles/reminders.styles'
@@ -33,6 +35,36 @@ export default function RemindersScreen() {
   const [reminders, setReminders] = useState<ReminderRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [sendingTest, setSendingTest] = useState(false)
+
+  const handleSendTestNotification = async () => {
+    try {
+      setSendingTest(true)
+      const hasPermission = await ensureNotificationPermissions()
+      if (!hasPermission) {
+        Alert.alert(
+          'Notifications Permission Needed',
+          'Please enable notification permissions in your device settings to receive reminder alerts.',
+          [{ text: 'Got it' }],
+        )
+        return
+      }
+      await scheduleTestNotification({
+        secondsFromNow: 5,
+        fullName: session?.fullName,
+      })
+      Alert.alert(
+        'Test Alert Scheduled',
+        'A test reminder will appear in 5 seconds. You can lock or minimize your screen now to see it.',
+        [{ text: 'Got it' }],
+      )
+    } catch (err) {
+      console.error('[RemindersScreen] Test notification failed:', err)
+      Alert.alert('Error', 'Unable to schedule test notification.')
+    } finally {
+      setSendingTest(false)
+    }
+  }
 
   const loadReminders = useCallback(async () => {
     try {
@@ -46,9 +78,11 @@ export default function RemindersScreen() {
     }
   }, [db, ownerId])
 
-  useEffect(() => {
-    void loadReminders()
-  }, [loadReminders])
+  useFocusEffect(
+    useCallback(() => {
+      void loadReminders()
+    }, [loadReminders]),
+  )
 
   const onRefresh = () => {
     setRefreshing(true)
@@ -128,6 +162,22 @@ export default function RemindersScreen() {
         <Text style={styles.subtitle}>
           Active follow-up reminders scheduled on this device to help you track lesion changes over time.
         </Text>
+
+        <TouchableOpacity
+          style={styles.testNotificationButton}
+          onPress={handleSendTestNotification}
+          disabled={sendingTest}
+          activeOpacity={0.8}
+        >
+          {sendingTest ? (
+            <ActivityIndicator color={COLORS.primary} size="small" />
+          ) : (
+            <>
+              <Ionicons name="paper-plane-outline" size={16} color={COLORS.primary} />
+              <Text style={styles.testNotificationText}>Send Test Notification (5s)</Text>
+            </>
+          )}
+        </TouchableOpacity>
 
         {loading ? (
           <ActivityIndicator color={COLORS.primary} size="large" style={{ marginVertical: 32 }} />

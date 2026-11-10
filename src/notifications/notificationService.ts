@@ -136,7 +136,11 @@ export async function scheduleLesionReminder(
         },
         sound: true,
       },
-      trigger: { date: nextTrigger } as any,
+      trigger: {
+        type: 'date',
+        date: nextTrigger,
+        channelId: 'default',
+      } as any,
     })
   } catch (error) {
     console.warn('[NotificationService] Native scheduling failed (saving record without alarm):', error)
@@ -239,7 +243,11 @@ export async function resumeReminder(
         },
         sound: true,
       },
-      trigger: { date: nextTrigger } as any,
+      trigger: {
+        type: 'date',
+        date: nextTrigger,
+        channelId: 'default',
+      } as any,
     })
   } catch (e) {
     console.warn('[NotificationService] Failed to schedule notification on resume:', e)
@@ -297,4 +305,37 @@ export async function cancelAllReminders(
     }
   }
   await db.runAsync('DELETE FROM reminders WHERE ownerId = ?', ownerId)
+}
+
+/**
+ * Schedules a test notification to fire in `secondsFromNow` seconds (default 5s)
+ * for testing and verification purposes.
+ */
+export async function scheduleTestNotification(
+  options?: {
+    secondsFromNow?: number
+    fullName?: string | null
+    scanId?: string
+  },
+): Promise<string> {
+  const driver = getNotificationDriver()
+  const seconds = Math.max(1, options?.secondsFromNow ?? 5)
+  const triggerDate = new Date(Date.now() + seconds * 1000)
+
+  return driver.scheduleNotificationAsync({
+    content: {
+      title: 'Time for your skin check',
+      body: 'Your test reminder is working! Regular monitoring helps protect your skin.',
+      data: {
+        scanId: options?.scanId || 'test',
+        type: 'lesion_followup',
+      },
+      sound: true,
+    },
+    trigger: {
+      type: 'date',
+      date: triggerDate,
+      channelId: 'default',
+    } as any,
+  })
 }

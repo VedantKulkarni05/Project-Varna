@@ -50,6 +50,23 @@ export const remindersStyles = StyleSheet.create({
     lineHeight: 18,
     marginBottom: 16,
   },
+  testNotificationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#E8F3F6',
+    borderColor: '#C5DFE6',
+    borderWidth: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    marginBottom: 16,
+  },
+  testNotificationText: {
+    color: COLORS.primary,
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
+  },
   reminderCard: {
     backgroundColor: COLORS.surface,
     borderColor: COLORS.border,

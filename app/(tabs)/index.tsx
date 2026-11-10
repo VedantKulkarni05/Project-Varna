@@ -17,7 +17,7 @@ import { dashboardStyles as styles } from '@/styles/dashboard.styles'
 import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
-import { useRouter, type RelativePathString } from 'expo-router'
+import { useFocusEffect, useRouter, type RelativePathString } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useState } from 'react'
 import {
@@ -114,7 +114,11 @@ export default function DashboardScreen() {
     }
   }, [db, ownerId])
 
-  useEffect(() => { void loadData() }, [loadData])
+  useFocusEffect(
+    useCallback(() => {
+      void loadData()
+    }, [loadData]),
+  )
 
   useEffect(() => {
     // Automatically merge any guest scans taken before logging in
