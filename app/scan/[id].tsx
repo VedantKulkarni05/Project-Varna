@@ -16,12 +16,13 @@ import { Image } from 'expo-image'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { scanDetailStyles as styles } from '@/styles/scanDetail.styles'
 import { COLORS } from '@/styles/theme'
 import { formatClinicalSummary, formatReportDate } from '@/src/utils/reportFormatter'
 import {
   cancelReminder,
   cancelRemindersByScanId,
+  formatReminderFrequencyLabel,
+  isFiveSecondTestInterval,
   pauseReminder,
   resumeReminder,
 } from '@/src/notifications/notificationService'
@@ -188,125 +189,125 @@ export default function ScanDetailScreen() {
   }
 
   if (loading) {
-    return <ActivityIndicator style={styles.centered} color="#49CBEB" />
+    return <ActivityIndicator className="flex-1 items-center justify-center bg-background" color={COLORS.cyan} />
   }
 
   if (!scan) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.notFound}>Scan not found</Text>
+      <View className="flex-1 items-center justify-center bg-background">
+        <Text className="text-text-primary text-lg mb-4">Scan not found</Text>
         <TouchableOpacity
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/history'))}
-          style={styles.backButton}
+          className="bg-cyan rounded-full px-5 py-2.5"
         >
-          <Text style={styles.backButtonText}>Go back</Text>
+          <Text className="text-text-primary font-semibold">Go back</Text>
         </TouchableOpacity>
       </View>
     )
   }
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-background">
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View className="flex-row items-center justify-between px-5 pb-3.5" style={{ paddingTop: insets.top + 8 }}>
         <TouchableOpacity
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/history'))}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={24} color="#191C1D" />
+          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Scan Detail</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleShare} accessibilityLabel="Share clinical summary" style={styles.headerIconButton}>
-            <Ionicons name="share-outline" size={22} color="#191C1D" />
+        <Text className="text-text-primary font-body-semibold text-lg">Scan Detail</Text>
+        <View className="flex-row items-center gap-3">
+          <TouchableOpacity onPress={handleShare} accessibilityLabel="Share clinical summary" className="p-1">
+            <Ionicons name="share-outline" size={22} color={COLORS.textPrimary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={confirmDelete} accessibilityLabel="Delete scan" style={styles.headerIconButton}>
-            <Ionicons name="trash-outline" size={22} color="#C62828" />
+          <TouchableOpacity onPress={confirmDelete} accessibilityLabel="Delete scan" className="p-1">
+            <Ionicons name="trash-outline" size={22} color={COLORS.danger} />
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
-        <Image source={{ uri: resolveAbsoluteUri(scan.imagePath) }} style={styles.photo} contentFit="cover" />
-        <View style={styles.resultHeader}>
+      <ScrollView contentContainerClassName="p-5" contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        <Image source={{ uri: resolveAbsoluteUri(scan.imagePath) }} className="w-full aspect-square rounded-[18px] bg-surface-alt" contentFit="cover" />
+        <View className="flex-row items-center justify-between my-4.5">
           <View>
-            <Text style={styles.date}>{new Date(scan.createdAt).toLocaleString()}</Text>
-            <Text style={styles.className}>{scan.topClass}</Text>
+            <Text className="text-text-muted text-xs mb-1">{new Date(scan.createdAt).toLocaleString()}</Text>
+            <Text className="text-text-primary font-body-semibold text-xl">{scan.topClass}</Text>
           </View>
           <RiskBadge level={scan.riskLevel} />
         </View>
 
         {/* Action Buttons Row: Evolution Tracking & Clinical Share */}
-        <View style={styles.actionRow}>
+        <View className="flex-row items-center gap-2.5 mb-4">
           <TouchableOpacity
-            style={styles.compareButton}
-            onPress={() => router.push({ pathname: '/compare-scans', params: { id: scan.id } } as any)}
+            className="flex-1 flex-row items-center justify-center gap-1.5 bg-primary-light border border-cyan py-3 rounded-[14px]"
+            onPress={() => router.push({ pathname: '/compare-scans', params: { id: scan.id } })}
             activeOpacity={0.85}
           >
-            <Ionicons name="git-compare-outline" size={17} color="#087C94" />
-            <Text style={styles.compareButtonText}>Compare</Text>
+            <Ionicons name="git-compare-outline" size={17} color={COLORS.primary} />
+            <Text className="text-primary font-body-semibold text-[13px]">Compare</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.shareButton}
+            className="flex-1 flex-row items-center justify-center gap-1.5 bg-surface border border-border py-3 rounded-[14px]"
             onPress={handleShare}
             activeOpacity={0.85}
           >
-            <Ionicons name="share-social-outline" size={17} color="#191C1D" />
-            <Text style={styles.shareButtonText}>Share Report</Text>
+            <Ionicons name="share-social-outline" size={17} color={COLORS.textPrimary} />
+            <Text className="text-text-primary font-body-semibold text-[13px]">Share Report</Text>
           </TouchableOpacity>
         </View>
 
         {/* Follow-Up Reminder Section */}
         {reminder ? (
-          <View style={styles.reminderCard}>
-            <View style={styles.reminderHeaderRow}>
-              <View style={styles.reminderTitleRow}>
+          <View className="bg-surface border border-border rounded-2xl p-4 mb-4">
+            <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-row items-center gap-2">
                 <Ionicons name="notifications" size={18} color={COLORS.primary} />
-                <Text style={styles.reminderTitle}>Follow-Up Reminder</Text>
+                <Text className="text-text-primary font-body-semibold text-sm">Follow-Up Reminder</Text>
               </View>
               <View
-                style={[
-                  styles.reminderStatusPill,
-                  { backgroundColor: reminder.isPaused ? '#FEF3C7' : '#E8F7EE' },
-                ]}
+                className={`px-2 py-0.5 rounded-lg ${reminder.isPaused ? 'bg-[#FEF3C7]' : 'bg-[#E8F7EE]'}`}
               >
                 <Text
-                  style={[
-                    styles.reminderStatusText,
-                    { color: reminder.isPaused ? '#D97706' : '#168447' },
-                  ]}
+                  className={`font-body-semibold text-[11px] ${
+                    reminder.isPaused ? 'text-[#D97706]' : 'text-[#168447]'
+                  }`}
                 >
                   {reminder.isPaused ? 'Paused' : 'Active'}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.reminderDetailsRow}>
+            <View className="flex-row items-center gap-2 bg-surface-alt py-2 px-3 rounded-xl mb-3">
               <Ionicons
                 name={reminder.isPaused ? 'pause-circle-outline' : 'alarm-outline'}
                 size={16}
                 color={COLORS.primary}
               />
-              <Text style={styles.reminderDetailsText}>
-                {reminder.frequency.charAt(0).toUpperCase() + reminder.frequency.slice(1)} • Next:{' '}
-                <Text style={styles.reminderDateBold}>
-                  {reminder.isPaused ? 'Paused' : formatReportDate(reminder.scheduledAt)}
+              <Text className="text-text-secondary font-body text-xs flex-1">
+                {formatReminderFrequencyLabel(reminder.frequency, reminder.customIntervalHours)} • Next:{' '}
+                <Text className="text-primary font-body-semibold">
+                  {reminder.isPaused
+                    ? 'Paused'
+                    : formatReportDate(reminder.scheduledAt, {
+                        includeSeconds: isFiveSecondTestInterval(reminder.customIntervalHours),
+                      })}
                 </Text>
               </Text>
             </View>
 
-            <View style={styles.reminderActionsRow}>
+            <View className="flex-row gap-2">
               <TouchableOpacity
-                style={styles.reminderActionBtn}
+                className="flex-1 flex-row items-center justify-center gap-1 bg-surface-alt border border-border py-2 rounded-xl"
                 onPress={() => setIsReminderModalVisible(true)}
               >
                 <Ionicons name="create-outline" size={15} color={COLORS.textSecondary} />
-                <Text style={styles.reminderActionBtnText}>Edit</Text>
+                <Text className="text-text-secondary font-body-semibold text-xs">Edit</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.reminderActionBtn}
+                className="flex-1 flex-row items-center justify-center gap-1 bg-surface-alt border border-border py-2 rounded-xl"
                 onPress={handleTogglePauseReminder}
               >
                 <Ionicons
@@ -314,33 +315,33 @@ export default function ScanDetailScreen() {
                   size={15}
                   color={COLORS.textSecondary}
                 />
-                <Text style={styles.reminderActionBtnText}>
+                <Text className="text-text-secondary font-body-semibold text-xs">
                   {reminder.isPaused ? 'Resume' : 'Pause'}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.reminderCancelBtn}
+                className="px-3 py-2 rounded-xl bg-[#FDECEC] items-center justify-center"
                 onPress={handleCancelReminder}
                 accessibilityLabel="Cancel reminder"
               >
-                <Ionicons name="trash-outline" size={16} color="#C62828" />
+                <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <TouchableOpacity
-            style={styles.setReminderBtn}
+            className="flex-row items-center justify-center gap-2 bg-[#F0FAFC] border border-[#C3EFF7] rounded-[14px] py-3 mb-4"
             onPress={() => setIsReminderModalVisible(true)}
             activeOpacity={0.85}
           >
             <Ionicons name="alarm-outline" size={18} color={COLORS.primary} />
-            <Text style={styles.setReminderBtnText}>Set Follow-Up Reminder</Text>
+            <Text className="text-primary font-body-semibold text-sm">Set Follow-Up Reminder</Text>
           </TouchableOpacity>
         )}
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>RESULT</Text>
+        <View className="bg-surface border border-border rounded-2xl p-4 mb-4">
+          <Text className="text-text-muted font-body-semibold text-[11px] tracking-[0.8px] mb-2.5">RESULT</Text>
           <Metric label="Malignant probability" value={fmt(scan.malignantProbability)} />
           <Metric label="Classification" value={IS_MALIGNANT[scan.topClass as LesionClass] ? 'Malignant class' : 'Benign class'} />
           {scan.bodySite ? <Metric label="Body site" value={scan.bodySite} /> : null}
@@ -348,34 +349,42 @@ export default function ScanDetailScreen() {
         </View>
 
         {probabilities && (
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>CLASS PROBABILITIES</Text>
+          <View className="bg-surface border border-border rounded-2xl p-4 mb-4">
+            <Text className="text-text-muted font-body-semibold text-[11px] tracking-[0.8px] mb-2.5">CLASS PROBABILITIES</Text>
             {probabilities.map(({ label, value }) => (
-              <View key={label} style={styles.probabilityRow}>
-                <View style={styles.probabilityText}>
-                  <Text style={styles.probabilityLabel}>{label}</Text>
-                  <Text style={styles.probabilityValue}>{fmt(value)}</Text>
+              <View key={label} className="mt-2.5">
+                <View className="flex-row justify-between">
+                  <Text className="text-[#3D494D] text-[13px]">{label}</Text>
+                  <Text className="text-text-secondary text-[13px]">{fmt(value)}</Text>
                 </View>
-                <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${Math.min(value * 100, 100)}%`, backgroundColor: CLASS_BAR_COLOR[label] }]} />
+                <View className="h-[7px] bg-[#E3EAEC] rounded-full mt-1.5 overflow-hidden">
+                  <View
+                    className="h-full rounded-full"
+                    style={{ width: `${Math.min(value * 100, 100)}%`, backgroundColor: CLASS_BAR_COLOR[label] }}
+                  />
                 </View>
               </View>
             ))}
           </View>
         )}
 
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>NOTES</Text>
+        <View className="bg-surface border border-border rounded-2xl p-4 mb-4">
+          <Text className="text-text-muted font-body-semibold text-[11px] tracking-[0.8px] mb-2.5">NOTES</Text>
           <TextInput
             value={notes}
             onChangeText={setNotes}
             placeholder="Add symptoms or observations..."
             placeholderTextColor="#8A989D"
             multiline
-            style={styles.notes}
+            textAlignVertical="top"
+            className="min-h-[90px] text-text-primary text-sm bg-background rounded-xl border border-[#DCE5E8] p-3"
           />
-          <TouchableOpacity style={styles.saveNotes} onPress={saveNotes} disabled={savingNotes}>
-            {savingNotes ? <ActivityIndicator color="#191C1D" /> : <Text style={styles.saveNotesText}>Save notes</Text>}
+          <TouchableOpacity
+            className="items-center bg-cyan rounded-full mt-3 py-2.5"
+            onPress={saveNotes}
+            disabled={savingNotes}
+          >
+            {savingNotes ? <ActivityIndicator color={COLORS.textPrimary} /> : <Text className="text-text-primary font-body-semibold">Save notes</Text>}
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -397,9 +406,9 @@ export default function ScanDetailScreen() {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.metric}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
+    <View className="flex-row justify-between py-2">
+      <Text className="text-text-secondary text-sm">{label}</Text>
+      <Text className="text-text-primary font-body-semibold text-sm">{value}</Text>
     </View>
   )
 }

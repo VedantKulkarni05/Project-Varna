@@ -28,9 +28,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /**
  * Formats a Date or ISO timestamp deterministically without locale discrepancies.
- * Format: "06 Nov 2026, 02:15 PM"
+ * Format: "06 Nov 2026, 02:15 PM" (or with seconds when `includeSeconds` is true).
  */
-export function formatReportDate(input: Date | string): string {
+export function formatReportDate(
+  input: Date | string,
+  options?: { includeSeconds?: boolean },
+): string {
   const d = typeof input === 'string' ? new Date(input) : input
   if (isNaN(d.getTime())) return 'Unknown Date'
 
@@ -40,12 +43,17 @@ export function formatReportDate(input: Date | string): string {
 
   let hours = d.getHours()
   const minutes = String(d.getMinutes()).padStart(2, '0')
+  const seconds = String(d.getSeconds()).padStart(2, '0')
   const ampm = hours >= 12 ? 'PM' : 'AM'
   hours = hours % 12
   hours = hours ? hours : 12
   const strHours = String(hours).padStart(2, '0')
 
-  return `${day} ${month} ${year}, ${strHours}:${minutes} ${ampm}`
+  const timeStr = options?.includeSeconds
+    ? `${strHours}:${minutes}:${seconds} ${ampm}`
+    : `${strHours}:${minutes} ${ampm}`
+
+  return `${day} ${month} ${year}, ${timeStr}`
 }
 
 function getRiskLevelLabel(level: RiskLevel): string {

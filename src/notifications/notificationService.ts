@@ -9,6 +9,7 @@ import type { SQLiteDatabase } from 'expo-sqlite'
 import type { ReminderFrequency, ReminderRecord } from '../storage/types.ts'
 import {
   createReminder,
+  deleteAllRemindersByOwner,
   deleteReminder as dbDeleteReminder,
   deleteRemindersByScanId,
   getReminderById,
@@ -18,6 +19,47 @@ import {
 } from '../storage/repositories/reminderRepository.ts'
 import { getNotificationDriver } from './notificationDriver.ts'
 import { getNotificationMessage } from './notificationMessages.ts'
+
+export const TEST_5S_INTERVAL_SECONDS = 5
+export const TEST_5S_INTERVAL_HOURS = TEST_5S_INTERVAL_SECONDS / 3600
+
+/**
+ * Returns true if `customIntervalHours` represents the 5-second test timer (~0.00139 hours).
+ */
+export function isFiveSecondTestInterval(customIntervalHours?: number | null): boolean {
+  if (
+    typeof customIntervalHours !== 'number' ||
+    !Number.isFinite(customIntervalHours) ||
+    customIntervalHours <= 0
+  ) {
+    return false
+  }
+  return Math.abs(customIntervalHours * 3600 - TEST_5S_INTERVAL_SECONDS) <= 1
+}
+
+/**
+ * Formats a stored reminder frequency cleanly for display across cards and modals.
+ */
+export function formatReminderFrequencyLabel(
+  frequency: ReminderFrequency,
+  customIntervalHours?: number | null,
+): string {
+  if (frequency === 'custom') {
+    if (isFiveSecondTestInterval(customIntervalHours)) {
+      return '5s Test'
+    }
+    if (
+      typeof customIntervalHours === 'number' &&
+      Number.isFinite(customIntervalHours) &&
+      customIntervalHours >= 24
+    ) {
+      const days = Math.round(customIntervalHours / 24)
+      return `Every ${days} ${days === 1 ? 'day' : 'days'}`
+    }
+    return 'Custom'
+  }
+  return frequency.charAt(0).toUpperCase() + frequency.slice(1)
+}
 
 export interface ScheduleOptions {
   ownerId?: string
@@ -140,7 +182,7 @@ export async function scheduleLesionReminder(
         type: 'date',
         date: nextTrigger,
         channelId: 'default',
-      } as any,
+      },
     })
   } catch (error) {
     console.warn('[NotificationService] Native scheduling failed (saving record without alarm):', error)
@@ -247,7 +289,7 @@ export async function resumeReminder(
         type: 'date',
         date: nextTrigger,
         channelId: 'default',
-      } as any,
+      },
     })
   } catch (e) {
     console.warn('[NotificationService] Failed to schedule notification on resume:', e)
@@ -304,7 +346,7 @@ export async function cancelAllReminders(
       }
     }
   }
-  await db.runAsync('DELETE FROM reminders WHERE ownerId = ?', ownerId)
+  await deleteAllRemindersByOwner(db, ownerId)
 }
 
 /**
@@ -336,6 +378,6 @@ export async function scheduleTestNotification(
       type: 'date',
       date: triggerDate,
       channelId: 'default',
-    } as any,
+    },
   })
 }

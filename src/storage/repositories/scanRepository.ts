@@ -86,6 +86,17 @@ export async function listScans(
 }
 
 /**
+ * Returns all active (non-deleted) scan IDs across all owners.
+ * Intended for internal system jobs like orphan photo cleanup.
+ */
+export async function listScanIds(db: SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM scans WHERE deletedAt IS NULL',
+  )
+  return rows.map((r) => r.id)
+}
+
+/**
  * Deletes a single scan row and, optionally, its associated photo files.
  *
  * The optional `onDeletePhotos` callback is called *after* the row is removed

@@ -13,7 +13,6 @@ import ScanThumbnailCard from '@/components/ui/ScanThumbnailCard'
 import { preloadModel } from '@/src/ml'
 import { getDashboardStats, listScans, mergeGuestScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
-import { dashboardStyles as styles } from '@/styles/dashboard.styles'
 import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
@@ -58,9 +57,9 @@ function formatLastScan(iso: string | null): string {
 
 function StatBox({ value, label }: { value: string; label: string }) {
   return (
-    <View style={styles.statBox}>
+    <View className="flex-1 items-center justify-center py-3.5 px-1 rounded-card-sm border border-text-primary min-h-[74px]">
       <Text
-        style={styles.statValue}
+        className="font-body-semibold text-xl text-text-primary mb-0.5 text-center"
         numberOfLines={1}
         adjustsFontSizeToFit
         maxFontSizeMultiplier={1.35}
@@ -68,7 +67,7 @@ function StatBox({ value, label }: { value: string; label: string }) {
         {value}
       </Text>
       <Text
-        style={styles.statLabel}
+        className="font-body text-[9px] leading-3 text-[rgba(61,73,77,0.6)] tracking-[0.7px] text-center"
         numberOfLines={2}
         maxFontSizeMultiplier={1.35}
       >
@@ -150,13 +149,14 @@ export default function DashboardScreen() {
   }, [loadData])
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: Math.max(insets.bottom + 100, 120) },
-        ]}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 14,
+          paddingBottom: Math.max(insets.bottom + 100, 120),
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -167,88 +167,86 @@ export default function DashboardScreen() {
         }
       >
         {/* ── Header ── */}
-        <View style={styles.header}>
-          <View style={styles.logoRow}>
+        <View className="flex-row items-center justify-between mb-[22px]">
+          <View className="flex-row items-center gap-2">
             <Image
               source={require('../../assets/logo/Icon.png')}
-              style={styles.logoIcon}
+              className="w-7 h-7"
               contentFit="contain"
             />
-            <Text style={styles.logoLabel}>Varna</Text>
+            <Text className="font-body-semibold text-xl text-[#00687b] tracking-[0.2px]">Varna</Text>
           </View>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/profile')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <View style={styles.avatar}>
+            <View className="w-9 h-9 rounded-full bg-surface-alt items-center justify-center">
               <Ionicons name="person" size={18} color="#3d494d" />
             </View>
           </TouchableOpacity>
         </View>
 
         {/* ── Greeting ── */}
-        <Text style={styles.greeting}>{greeting()}</Text>
+        <Text className="font-heading text-[30px] leading-[38px] text-text-primary mb-4.5">{greeting()}</Text>
 
         {loadError && (
           <TouchableOpacity
-            style={styles.errorBanner}
+            className="flex-row items-center gap-2 bg-danger-bg border border-danger-border rounded-card-md p-3 mb-4"
             onPress={loadData}
             activeOpacity={0.8}
           >
             <Ionicons name="alert-circle-outline" size={18} color="#C62828" />
-            <Text style={styles.errorBannerText}>{loadError} Tap to retry.</Text>
+            <Text className="flex-1 text-danger font-body text-sublabel">{loadError} Tap to retry.</Text>
           </TouchableOpacity>
         )}
 
         {/* ── Stats ── */}
         {loading ? (
-          <View style={styles.statsLoading}>
+          <View className="h-20 justify-center items-center mb-5">
             <ActivityIndicator color="#49CBEB" />
           </View>
         ) : (
-          <View style={styles.statsRow}>
+          <View className="flex-row mb-[30px] gap-3">
             <StatBox value={String(totalScans)} label="TOTAL SCANS" />
-            <View style={styles.statDivider} />
             <StatBox value={formatLastScan(lastScanAt)} label="LAST SCAN" />
-            <View style={styles.statDivider} />
             <StatBox value={streak > 0 ? String(streak) : '—'} label="STREAK" />
           </View>
         )}
 
         {/* ── CTA card ── */}
-        <View style={styles.ctaCard}>
-          <View style={styles.ctaGlow} pointerEvents="none" />
-          <Text style={styles.ctaTitle}>Ready to Scan?</Text>
-          <Text style={styles.ctaSubtitle}>Tap below for instant AI analysis.</Text>
-          <View style={styles.ctaButtonRow}>
+        <View className="bg-dark-background rounded-card-3xl min-h-[208px] px-[22px] pt-[30px] pb-[22px] mb-8 overflow-hidden relative">
+          <View className="absolute -top-5 -right-[55px] w-[210px] h-[250px] rounded-[110px] bg-card-dark opacity-90" pointerEvents="none" />
+          <Text className="font-heading text-[27px] text-text-white mb-1.5">Ready to Scan?</Text>
+          <Text className="font-body text-sm text-[rgba(255,255,255,0.6)] leading-5 mb-5">Tap below for instant AI analysis.</Text>
+          <View className="flex-row items-center gap-2.5 flex-wrap">
             <TouchableOpacity
-              style={styles.ctaButton}
+              className="flex-row items-center justify-center gap-2 bg-cyan rounded-full py-3.5 px-5"
               onPress={() => router.push('/(tabs)/scan')}
               activeOpacity={0.85}
             >
               <Ionicons name="scan" size={16} color="#191C1D" />
-              <Text style={styles.ctaButtonText}>Start Scan</Text>
+              <Text className="font-body-semibold text-sm text-text-primary">Start Scan</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.ctaSecondaryButton}
+              className="flex-row items-center justify-center gap-1.5 bg-[rgba(255,255,255,0.12)] rounded-full border border-[rgba(255,255,255,0.25)] py-3.5 px-4"
               onPress={() => router.push('/symptom-checker')}
               activeOpacity={0.85}
             >
               <Ionicons name="clipboard-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.ctaSecondaryButtonText}>Symptom Checker</Text>
+              <Text className="font-body-semibold text-sublabel text-text-white">Symptom Checker</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* ── Recent Scans ── */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent Scans</Text>
+        <View className="flex-row items-center justify-between mb-3.5">
+          <Text className="font-body-semibold text-[17px] text-text-primary">Recent Scans</Text>
           {recentScans.length > 0 && (
             <TouchableOpacity
               onPress={() => router.push('/(tabs)/history')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.seeAll}>See all</Text>
+              <Text className="font-body text-sublabel text-cyan">See all</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -256,10 +254,10 @@ export default function DashboardScreen() {
         {loading ? (
           <ActivityIndicator color="#49CBEB" style={{ marginTop: 16 }} />
         ) : recentScans.length === 0 ? (
-          <View style={styles.emptyState}>
+          <View className="items-center py-8 gap-2">
             <Ionicons name="scan-outline" size={40} color="#BCC9CD" />
-            <Text style={styles.emptyText}>No scans yet</Text>
-            <Text style={styles.emptySubtext}>Your scan history will appear here.</Text>
+            <Text className="font-body-semibold text-base text-text-secondary-alt">No scans yet</Text>
+            <Text className="font-body text-sublabel text-[rgba(61,73,77,0.65)] text-center">Your scan history will appear here.</Text>
           </View>
         ) : (
           recentScans.map((scan) => (
@@ -274,4 +272,3 @@ export default function DashboardScreen() {
     </View>
   )
 }
-

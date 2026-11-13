@@ -10,7 +10,7 @@ import RiskBadge from '@/components/ui/RiskBadge'
 import { fmt } from '@/src/ml/resultHelpers'
 import { getScanById, listScans, resolveAbsoluteUri } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
-import { compareScansStyles as styles } from '@/styles/compareScans.styles'
+import { COLORS } from '@/styles/theme'
 import { formatEvolutionSummary } from '@/src/utils/reportFormatter'
 import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
@@ -171,43 +171,43 @@ export default function CompareScansScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#49CBEB" />
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator size="large" color={COLORS.cyan} />
       </View>
     )
   }
 
   if (allScans.length < 2) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
         <Stack.Screen options={{ headerShown: false }} />
-        <View style={styles.header}>
+        <View className="flex-row items-center justify-between px-5 py-3">
           <TouchableOpacity
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/history'))}
             accessibilityLabel="Go back"
-            style={styles.backButton}
+            className="w-9 h-9 justify-center"
           >
-            <Ionicons name="arrow-back" size={24} color="#191C1D" />
+            <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Compare Scans</Text>
+          <Text className="text-text-primary font-body-semibold text-lg">Compare Scans</Text>
           <View style={{ width: 36 }} />
         </View>
 
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <Ionicons name="git-compare-outline" size={48} color="#087C94" />
+        <View className="flex-1 items-center justify-center px-9">
+          <View className="w-[84px] h-[84px] rounded-full bg-primary-light items-center justify-center mb-4.5">
+            <Ionicons name="git-compare-outline" size={48} color={COLORS.primary} />
           </View>
-          <Text style={styles.emptyTitle}>At Least 2 Scans Needed</Text>
-          <Text style={styles.emptyText}>
+          <Text className="text-text-primary font-body-semibold text-xl mb-2 text-center">At Least 2 Scans Needed</Text>
+          <Text className="text-text-muted font-body text-sm text-center leading-[21px] mb-6">
             Lesion evolution tracking compares changes in size, border, or risk over time.
             You currently have {allScans.length} saved scan.
           </Text>
           <TouchableOpacity
-            style={styles.ctaButton}
+            className="flex-row items-center gap-2 bg-cyan px-5.5 py-3 rounded-full"
             onPress={() => router.push('/(tabs)/scan')}
           >
-            <Ionicons name="scan" size={18} color="#10161A" />
-            <Text style={styles.ctaButtonText}>Scan Another Spot</Text>
+            <Ionicons name="scan" size={18} color={COLORS.darkBackground} />
+            <Text className="text-dark-background font-body-semibold text-sm">Scan Another Spot</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -215,60 +215,61 @@ export default function CompareScansScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <Stack.Screen options={{ headerShown: false }} />
 
       {/* Header */}
-      <View style={styles.header}>
+      <View className="flex-row items-center justify-between px-5 py-3">
         <TouchableOpacity
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/history'))}
           accessibilityLabel="Go back"
-          style={styles.backButton}
+          className="w-9 h-9 justify-center"
         >
-          <Ionicons name="arrow-back" size={24} color="#191C1D" />
+          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Evolution Tracking</Text>
-        <View style={styles.headerActions}>
+        <Text className="text-text-primary font-body-semibold text-lg">Evolution Tracking</Text>
+        <View className="flex-row items-center gap-2">
           {baselineScan && followupScan && (
             <TouchableOpacity
               onPress={handleShareEvolution}
               accessibilityLabel="Share evolution summary"
-              style={styles.headerShareButton}
+              className="p-1.5 rounded-lg"
             >
-              <Ionicons name="share-outline" size={22} color="#191C1D" />
+              <Ionicons name="share-outline" size={22} color={COLORS.textPrimary} />
             </TouchableOpacity>
           )}
-          <View style={styles.scanCountBadge}>
-            <Text style={styles.scanCountText}>{allScans.length} Scans</Text>
+          <View className="bg-surface-alt px-2.5 py-1 rounded-xl">
+            <Text className="text-text-secondary text-xs font-body-semibold">{allScans.length} Scans</Text>
           </View>
         </View>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerClassName="px-5 pt-1.5"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
-        <Text style={styles.subtitle}>
+        <Text className="text-text-muted font-body text-[13px] leading-[18px] mb-3.5">
           Compare changes in shape, border irregularity, and clinical risk scores between visits.
         </Text>
 
         {/* Days Elapsed Pill */}
         {daysElapsed !== null && (
-          <View style={styles.timelineBanner}>
-            <Ionicons name="time-outline" size={16} color="#087C94" />
-            <Text style={styles.timelineText}>
+          <View className="flex-row items-center gap-2 bg-[#F0FAFC] border border-[#C3EFF7] py-2 px-3 rounded-xl mb-4">
+            <Ionicons name="time-outline" size={16} color={COLORS.primary} />
+            <Text className="text-primary font-body-semibold text-[13px]">
               {daysElapsed === 0 ? 'Scans taken on the same day' : `${daysElapsed} days elapsed between scans`}
             </Text>
           </View>
         )}
 
         {/* Side-by-Side Visual Cards */}
-        <View style={styles.comparisonGrid}>
+        <View className="flex-row gap-3 mb-4">
           {/* Baseline Card (Older) */}
-          <View style={styles.scanColumn}>
-            <View style={styles.columnHeader}>
-              <Text style={styles.columnLabel}>BASELINE</Text>
-              <Text style={styles.columnDate}>
+          <View className="flex-1 bg-surface rounded-2xl p-2.5 border border-border">
+            <View className="mb-2">
+              <Text className="text-primary font-body-semibold text-[11px] tracking-[0.8px]">BASELINE</Text>
+              <Text className="text-text-muted text-[11px] mt-0.5">
                 {baselineScan ? new Date(baselineScan.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
               </Text>
             </View>
@@ -277,19 +278,19 @@ export default function CompareScansScreen() {
               <>
                 <Image
                   source={{ uri: resolveAbsoluteUri(baselineScan.imagePath) }}
-                  style={styles.scanPhoto}
+                  className="w-full aspect-square rounded-xl bg-[#E3EAEC] mb-2"
                   contentFit="cover"
                 />
-                <View style={styles.metaRow}>
+                <View className="mb-1.5">
                   <RiskBadge level={baselineScan.riskLevel} />
                 </View>
-                <Text style={styles.scanClass} numberOfLines={1}>{baselineScan.topClass}</Text>
-                <Text style={styles.scanProb}>
+                <Text className="text-text-primary font-body-semibold text-[13px] mb-0.5" numberOfLines={1}>{baselineScan.topClass}</Text>
+                <Text className="text-text-secondary text-[11px]">
                   Risk: {fmt(baselineScan.malignantProbability)}
                 </Text>
                 {baselineScan.bodySite && (
-                  <View style={styles.sitePill}>
-                    <Text style={styles.sitePillText}>{baselineScan.bodySite}</Text>
+                  <View className="bg-[#E3EAEC] px-1.5 py-0.5 rounded-md self-start mt-1">
+                    <Text className="text-[#3D494D] text-[10px] font-body-semibold">{baselineScan.bodySite}</Text>
                   </View>
                 )}
               </>
@@ -297,10 +298,10 @@ export default function CompareScansScreen() {
           </View>
 
           {/* Follow-up Card (Newer) */}
-          <View style={styles.scanColumn}>
-            <View style={styles.columnHeader}>
-              <Text style={styles.columnLabel}>FOLLOW-UP</Text>
-              <Text style={styles.columnDate}>
+          <View className="flex-1 bg-surface rounded-2xl p-2.5 border border-border">
+            <View className="mb-2">
+              <Text className="text-primary font-body-semibold text-[11px] tracking-[0.8px]">FOLLOW-UP</Text>
+              <Text className="text-text-muted text-[11px] mt-0.5">
                 {followupScan ? new Date(followupScan.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
               </Text>
             </View>
@@ -309,19 +310,19 @@ export default function CompareScansScreen() {
               <>
                 <Image
                   source={{ uri: resolveAbsoluteUri(followupScan.imagePath) }}
-                  style={styles.scanPhoto}
+                  className="w-full aspect-square rounded-xl bg-[#E3EAEC] mb-2"
                   contentFit="cover"
                 />
-                <View style={styles.metaRow}>
+                <View className="mb-1.5">
                   <RiskBadge level={followupScan.riskLevel} />
                 </View>
-                <Text style={styles.scanClass} numberOfLines={1}>{followupScan.topClass}</Text>
-                <Text style={styles.scanProb}>
+                <Text className="text-text-primary font-body-semibold text-[13px] mb-0.5" numberOfLines={1}>{followupScan.topClass}</Text>
+                <Text className="text-text-secondary text-[11px]">
                   Risk: {fmt(followupScan.malignantProbability)}
                 </Text>
                 {followupScan.bodySite && (
-                  <View style={styles.sitePill}>
-                    <Text style={styles.sitePillText}>{followupScan.bodySite}</Text>
+                  <View className="bg-[#E3EAEC] px-1.5 py-0.5 rounded-md self-start mt-1">
+                    <Text className="text-[#3D494D] text-[10px] font-body-semibold">{followupScan.bodySite}</Text>
                   </View>
                 )}
               </>
@@ -331,20 +332,29 @@ export default function CompareScansScreen() {
 
         {/* Risk Progression Banner */}
         {riskProgression && (
-          <View style={[styles.riskBanner, { backgroundColor: riskProgression.bg }]}>
-            <Text style={[styles.riskBannerTitle, { color: riskProgression.color }]}>
+          <View
+            className="rounded-[14px] p-3.5 mb-4"
+            style={{ backgroundColor: riskProgression.bg }}
+          >
+            <Text
+              className="font-body-semibold text-sm mb-1"
+              style={{ color: riskProgression.color }}
+            >
               {riskProgression.title}
             </Text>
-            <Text style={[styles.riskBannerDesc, { color: riskProgression.color }]}>
+            <Text
+              className="font-body text-xs leading-[17px]"
+              style={{ color: riskProgression.color }}
+            >
               {riskProgression.description}
             </Text>
           </View>
         )}
 
         {/* Change Selection Dropdown / Scroller */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>SELECT COMPARISON SCAN</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scanPicker}>
+        <View className="bg-surface rounded-2xl p-3.5 border border-border mb-4">
+          <Text className="text-text-muted font-body-semibold text-[11px] tracking-[0.8px] mb-2.5">SELECT COMPARISON SCAN</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {allScans.map((s) => {
               const isBaseline = baselineScan?.id === s.id
               const isFollowup = followupScan?.id === s.id
@@ -353,7 +363,11 @@ export default function CompareScansScreen() {
               return (
                 <TouchableOpacity
                   key={s.id}
-                  style={[styles.pickerItem, isSelected && styles.pickerItemSelected]}
+                  className={`items-center p-2 rounded-xl w-[90px] border ${
+                    isSelected
+                      ? 'border-cyan border-2 bg-[#F0FAFC]'
+                      : 'bg-background border-border'
+                  }`}
                   onPress={() => {
                     if (isBaseline) return
                     // Switch the follow-up or baseline appropriately
@@ -367,12 +381,12 @@ export default function CompareScansScreen() {
                   }}
                   activeOpacity={0.8}
                 >
-                  <Image source={{ uri: resolveAbsoluteUri(s.imagePath) }} style={styles.pickerThumb} />
-                  <Text style={styles.pickerDate}>
+                  <Image source={{ uri: resolveAbsoluteUri(s.imagePath) }} className="w-[70px] h-[70px] rounded-lg bg-[#E3EAEC] mb-1.5" />
+                  <Text className="text-[#3D494D] text-[11px] font-body-semibold">
                     {new Date(s.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                   </Text>
-                  {isBaseline && <Text style={styles.tagBaseline}>Baseline</Text>}
-                  {isFollowup && <Text style={styles.tagFollowup}>Follow-up</Text>}
+                  {isBaseline && <Text className="text-primary text-[9px] font-body-semibold mt-0.5">Baseline</Text>}
+                  {isFollowup && <Text className="text-risk-low text-[9px] font-body-semibold mt-0.5">Follow-up</Text>}
                 </TouchableOpacity>
               )
             })}
@@ -381,18 +395,18 @@ export default function CompareScansScreen() {
 
         {/* Notes Comparison */}
         {(baselineScan?.symptomNotes || followupScan?.symptomNotes) && (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>CLINICAL NOTES COMPARISON</Text>
-            <View style={styles.notesGrid}>
-              <View style={styles.noteBox}>
-                <Text style={styles.noteHeader}>Baseline Notes:</Text>
-                <Text style={styles.noteContent}>
+          <View className="bg-surface rounded-2xl p-3.5 border border-border mb-4">
+            <Text className="text-text-muted font-body-semibold text-[11px] tracking-[0.8px] mb-2.5">CLINICAL NOTES COMPARISON</Text>
+            <View className="gap-2">
+              <View className="bg-background p-2.5 rounded-xl border border-border">
+                <Text className="text-text-muted text-[11px] font-body-semibold mb-0.5">Baseline Notes:</Text>
+                <Text className="text-text-primary text-xs leading-4">
                   {baselineScan?.symptomNotes || 'No notes entered.'}
                 </Text>
               </View>
-              <View style={styles.noteBox}>
-                <Text style={styles.noteHeader}>Follow-up Notes:</Text>
-                <Text style={styles.noteContent}>
+              <View className="bg-background p-2.5 rounded-xl border border-border">
+                <Text className="text-text-muted text-[11px] font-body-semibold mb-0.5">Follow-up Notes:</Text>
+                <Text className="text-text-primary text-xs leading-4">
                   {followupScan?.symptomNotes || 'No notes entered.'}
                 </Text>
               </View>
@@ -401,13 +415,13 @@ export default function CompareScansScreen() {
         )}
 
         {/* ABCDE Evolution Guide */}
-        <View style={styles.abcdeCard}>
-          <View style={styles.abcdeBadge}>
-            <Text style={styles.abcdeLetter}>E</Text>
+        <View className="flex-row bg-warning-bg rounded-2xl p-3.5 border border-warning-border mb-[18px] items-center gap-3">
+          <View className="w-9 h-9 rounded-full bg-warning items-center justify-center">
+            <Text className="text-text-white font-body-semibold text-lg">E</Text>
           </View>
-          <View style={styles.abcdeContent}>
-            <Text style={styles.abcdeTitle}>ABCDE Rule: E for Evolution</Text>
-            <Text style={styles.abcdeText}>
+          <View className="flex-1">
+            <Text className="text-warning-text font-body-semibold text-[13px] mb-0.5">ABCDE Rule: E for Evolution</Text>
+            <Text className="text-[#78350F] text-[11px] leading-4">
               A spot that is evolving or changing in size, shape, color, or elevation is the most significant clinical warning sign for melanoma.
             </Text>
           </View>
@@ -416,23 +430,23 @@ export default function CompareScansScreen() {
         {/* Share Evolution Action */}
         {baselineScan && followupScan && (
           <TouchableOpacity
-            style={styles.shareEvolutionButton}
+            className="flex-row items-center justify-center gap-2 bg-surface border border-cyan py-3.5 rounded-full mb-3"
             onPress={handleShareEvolution}
             activeOpacity={0.85}
           >
-            <Ionicons name="share-social-outline" size={18} color="#087C94" />
-            <Text style={styles.shareEvolutionButtonText}>Share Evolution Summary</Text>
+            <Ionicons name="share-social-outline" size={18} color={COLORS.primary} />
+            <Text className="text-primary font-body-semibold text-sm">Share Evolution Summary</Text>
           </TouchableOpacity>
         )}
 
         {/* Dermatologist Action */}
         <TouchableOpacity
-          style={styles.specialistButton}
+          className="flex-row items-center justify-center gap-2 bg-dark-background py-3.5 rounded-full"
           onPress={() => router.push('/find-dermatologist')}
           activeOpacity={0.85}
         >
-          <Ionicons name="medical" size={18} color="#FFFFFF" />
-          <Text style={styles.specialistButtonText}>Find a Dermatologist Near You</Text>
+          <Ionicons name="medical" size={18} color={COLORS.textWhite} />
+          <Text className="text-text-white font-body-semibold text-sm">Find a Dermatologist Near You</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

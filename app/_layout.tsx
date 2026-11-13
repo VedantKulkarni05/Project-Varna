@@ -1,4 +1,4 @@
-import { DATABASE_NAME, cleanupOrphanPhotos, initializeDatabase } from '@/src/storage';
+import { DATABASE_NAME, cleanupOrphanPhotos, initializeDatabase, listScanIds } from '@/src/storage';
 import { tokenCache } from '@/src/utils/cache';
 import { ClerkProvider, useAuth, useUser } from '@clerk/expo';
 import { resourceCache } from '@clerk/expo/resource-cache';
@@ -57,11 +57,8 @@ function OrphanPhotoCleanup() {
 
     async function run() {
       try {
-        const rows = await db.getAllAsync<{ id: string }>(
-          'SELECT id FROM scans WHERE deletedAt IS NULL',
-        );
+        const knownIds = await listScanIds(db);
         if (cancelled) return;
-        const knownIds = rows.map((r) => r.id);
         await cleanupOrphanPhotos(knownIds);
       } catch (err) {
         // Cleanup is best-effort; never crash the app over it.
@@ -119,6 +116,18 @@ function AuthSyncBridge() {
   return null;
 }
 
+function handleNotificationResponse(
+  response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } } | null | undefined,
+  router: ReturnType<typeof useRouter>,
+) {
+  const data = response?.notification?.request?.content?.data;
+  if (data?.scanId && typeof data.scanId === 'string') {
+    router.push({ pathname: '/scan/[id]', params: { id: data.scanId } });
+  } else if (data?.type === 'lesion_followup') {
+    router.push('/reminders');
+  }
+}
+
 /**
  * Listens for notification interaction responses (tap) and deep-links
  * the user directly into the relevant scan detail screen.
@@ -138,12 +147,7 @@ function NotificationResponseBridge() {
       Notifications.getLastNotificationResponseAsync()
         .then((response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } } | null) => {
           if (!isMounted || !response) return;
-          const data = response?.notification?.request?.content?.data;
-          if (data?.scanId && typeof data.scanId === 'string') {
-            router.push({ pathname: '/scan/[id]', params: { id: data.scanId } } as any);
-          } else if (data?.type === 'lesion_followup') {
-            router.push('/reminders' as any);
-          }
+          handleNotificationResponse(response, router);
           Notifications.clearLastNotificationResponseAsync().catch(() => {});
         })
         .catch(() => {});
@@ -151,12 +155,7 @@ function NotificationResponseBridge() {
       // 2. Foreground / background notification tap
       subscription = Notifications.addNotificationResponseReceivedListener(
         (response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } }) => {
-          const data = response?.notification?.request?.content?.data;
-          if (data?.scanId && typeof data.scanId === 'string') {
-            router.push({ pathname: '/scan/[id]', params: { id: data.scanId } } as any);
-          } else if (data?.type === 'lesion_followup') {
-            router.push('/reminders' as any);
-          }
+          handleNotificationResponse(response, router);
         },
       );
     } catch {

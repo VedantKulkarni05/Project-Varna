@@ -18,12 +18,13 @@ import { listReminders } from '@/src/storage'
 import {
   cancelReminder,
   ensureNotificationPermissions,
+  formatReminderFrequencyLabel,
+  isFiveSecondTestInterval,
   pauseReminder,
   resumeReminder,
   scheduleTestNotification,
 } from '@/src/notifications/notificationService'
 import { formatReportDate } from '@/src/utils/reportFormatter'
-import { remindersStyles as styles } from '@/styles/reminders.styles'
 import { COLORS } from '@/styles/theme'
 
 export default function RemindersScreen() {
@@ -129,42 +130,42 @@ export default function RemindersScreen() {
   const activeCount = reminders.filter((r) => !r.isPaused).length
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <Stack.Screen options={{ headerShown: false }} />
 
       {/* Header */}
-      <View style={styles.header}>
+      <View className="flex-row items-center justify-between px-5 py-3.5">
         <TouchableOpacity
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
-          style={styles.backButton}
+          className="w-9 h-9 justify-center"
           accessibilityLabel="Go back"
         >
           <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
 
-        <View style={styles.headerTitleRow}>
+        <View className="flex-row items-center gap-2">
           <Ionicons name="notifications" size={20} color={COLORS.primary} />
-          <Text style={styles.headerTitle}>My Reminders</Text>
+          <Text className="text-text-primary font-body-semibold text-title-sm">My Reminders</Text>
         </View>
 
-        <View style={styles.countPill}>
-          <Text style={styles.countPillText}>{activeCount} Active</Text>
+        <View className="bg-primary-light px-2.5 py-1 rounded-card-sm">
+          <Text className="text-primary font-body-semibold text-xs">{activeCount} Active</Text>
         </View>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: insets.bottom + 32 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
         }
       >
-        <Text style={styles.subtitle}>
+        <Text className="text-text-muted font-body text-sublabel leading-[18px] mb-4">
           Active follow-up reminders scheduled on this device to help you track lesion changes over time.
         </Text>
 
         <TouchableOpacity
-          style={styles.testNotificationButton}
+          className="flex-row items-center justify-center gap-2 bg-[#E8F3F6] border border-[#C5DFE6] py-2.5 rounded-card-md mb-4"
           onPress={handleSendTestNotification}
           disabled={sendingTest}
           activeOpacity={0.8}
@@ -174,7 +175,7 @@ export default function RemindersScreen() {
           ) : (
             <>
               <Ionicons name="paper-plane-outline" size={16} color={COLORS.primary} />
-              <Text style={styles.testNotificationText}>Send Test Notification (5s)</Text>
+              <Text className="text-primary font-body-semibold text-sublabel">Send Test Notification (5s)</Text>
             </>
           )}
         </TouchableOpacity>
@@ -182,48 +183,48 @@ export default function RemindersScreen() {
         {loading ? (
           <ActivityIndicator color={COLORS.primary} size="large" style={{ marginVertical: 32 }} />
         ) : reminders.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconCircle}>
+          <View className="items-center justify-center py-16 px-8">
+            <View className="w-20 h-20 rounded-full bg-primary-light items-center justify-center mb-4">
               <Ionicons name="notifications-off-outline" size={40} color={COLORS.primary} />
             </View>
-            <Text style={styles.emptyTitle}>No Follow-Up Reminders</Text>
-            <Text style={styles.emptySubtitle}>
+            <Text className="text-text-primary font-body-semibold text-title-sm mb-1.5 text-center">No Follow-Up Reminders</Text>
+            <Text className="text-text-muted font-body text-sublabel text-center leading-[19px] mb-5">
               You have not scheduled any reminders yet. Open any scan from your history to set a custom follow-up reminder.
             </Text>
             <TouchableOpacity
-              style={styles.emptyCta}
+              className="flex-row items-center gap-2 bg-cyan px-5 py-3 rounded-full"
               onPress={() => router.push('/(tabs)/history')}
             >
               <Ionicons name="time" size={18} color={COLORS.darkBackground} />
-              <Text style={styles.emptyCtaText}>Go to Scan History</Text>
+              <Text className="text-dark-background font-body-semibold text-sm">Go to Scan History</Text>
             </TouchableOpacity>
           </View>
         ) : (
           reminders.map((item) => {
             const isPaused = item.isPaused
-            const freqCap = item.frequency.charAt(0).toUpperCase() + item.frequency.slice(1)
+            const isTestTimer = isFiveSecondTestInterval(item.customIntervalHours)
+            const freqCap = formatReminderFrequencyLabel(item.frequency, item.customIntervalHours)
             const siteLabel = item.bodySite ? item.bodySite : 'Unspecified Site'
 
             return (
-              <View key={item.id} style={styles.reminderCard}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardTitleCol}>
-                    <Text style={styles.cardBodySite}>{siteLabel}</Text>
+              <View key={item.id} className="bg-surface border border-border rounded-card-lg p-4 mb-3.5">
+                <View className="flex-row justify-between items-start mb-2">
+                  <View className="flex-1 mr-3">
+                    <Text className="text-text-primary font-body-semibold text-base">{siteLabel}</Text>
                     {item.lesionClass && (
-                      <Text style={styles.cardClass}>{item.lesionClass}</Text>
+                      <Text className="text-text-muted font-heading-medium text-xs mt-0.5">{item.lesionClass}</Text>
                     )}
                   </View>
 
                   <View
-                    style={[
-                      styles.statusBadge,
-                      isPaused ? styles.statusPaused : styles.statusActive,
-                    ]}
+                    className={`px-2.5 py-1 rounded-card-sm ${
+                      isPaused ? 'bg-risk-uncertain-bg' : 'bg-success-bg'
+                    }`}
                   >
                     <Text
-                      style={
-                        isPaused ? styles.statusTextPaused : styles.statusTextActive
-                      }
+                      className={`font-body-semibold text-caption ${
+                        isPaused ? 'text-risk-uncertain-accent' : 'text-success'
+                      }`}
                     >
                       {isPaused ? 'Paused' : 'Active'}
                     </Text>
@@ -231,41 +232,43 @@ export default function RemindersScreen() {
                 </View>
 
                 {/* Schedule details */}
-                <View style={styles.scheduleInfoRow}>
+                <View className="flex-row items-center gap-2 bg-surface-alt py-2 px-3 rounded-card-sm my-2.5">
                   <Ionicons
                     name={isPaused ? 'pause-circle-outline' : 'alarm-outline'}
                     size={16}
                     color={COLORS.primary}
                   />
-                  <Text style={styles.scheduleInfoText}>
+                  <Text className="text-text-secondary font-body text-xs flex-1">
                     {freqCap} • Next:{' '}
-                    <Text style={styles.scheduleDateBold}>
-                      {isPaused ? 'Paused' : formatReportDate(item.scheduledAt)}
+                    <Text className="font-body-semibold text-primary">
+                      {isPaused
+                        ? 'Paused'
+                        : formatReportDate(item.scheduledAt, { includeSeconds: isTestTimer })}
                     </Text>
                   </Text>
                 </View>
 
                 {item.privacyMode && (
-                  <View style={styles.privacyIndicator}>
+                  <View className="flex-row items-center gap-1.5 mb-3">
                     <Ionicons name="shield-checkmark" size={14} color={COLORS.primary} />
-                    <Text style={styles.privacyIndicatorText}>
+                    <Text className="text-text-muted font-body text-caption">
                       Privacy mode enabled (site concealed on lockscreen)
                     </Text>
                   </View>
                 )}
 
                 {/* Actions */}
-                <View style={styles.cardActions}>
+                <View className="flex-row gap-2.5 border-t border-border pt-3">
                   <TouchableOpacity
-                    style={styles.viewScanBtn}
-                    onPress={() => router.push({ pathname: '/scan/[id]', params: { id: item.scanId } } as any)}
+                    className="flex-1 flex-row items-center justify-center gap-1.5 bg-primary-light border border-cyan py-2.5 rounded-card-sm"
+                    onPress={() => router.push({ pathname: '/scan/[id]', params: { id: item.scanId } })}
                   >
                     <Ionicons name="eye-outline" size={16} color={COLORS.primary} />
-                    <Text style={styles.viewScanBtnText}>View Scan</Text>
+                    <Text className="text-primary font-body-semibold text-sublabel">View Scan</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.pauseBtn}
+                    className="flex-row items-center justify-center gap-1.5 bg-surface-alt border border-border px-3.5 py-2.5 rounded-card-sm"
                     onPress={() => handleTogglePause(item)}
                   >
                     <Ionicons
@@ -273,13 +276,13 @@ export default function RemindersScreen() {
                       size={16}
                       color={COLORS.textSecondary}
                     />
-                    <Text style={styles.pauseBtnText}>
+                    <Text className="text-text-secondary font-heading-medium text-sublabel">
                       {isPaused ? 'Resume' : 'Pause'}
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.deleteBtn}
+                    className="w-10 h-10 items-center justify-center bg-danger-bg rounded-card-sm"
                     onPress={() => handleDelete(item)}
                     accessibilityLabel="Delete reminder"
                   >
@@ -294,4 +297,3 @@ export default function RemindersScreen() {
     </View>
   )
 }
-

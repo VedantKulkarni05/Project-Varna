@@ -2,14 +2,17 @@
  * Symptom Checker Screen — matches Symptom Checker.pdf design.
  *
  * Provides structured pre-scan guidance and collects optional lesion context:
- *   • STEP 01: Body zone selection (Face/Neck, Arm, Torso, Back, Leg, Hand/Foot)
+ *   • STEP 01: Body zone selection via interactive SVG anatomical silhouette
+ *              (AnatomicalBodyMap component — Anterior & Posterior) + quick chips
  *   • STEP 02: Duration noticed (<1 week, 1-4 weeks, 1+ months)
  *   • STEP 03: Recent symptom changes (Growing, Bleeding, Itching, Color change, None)
  *   • CTA: "Analyse Symptoms + Scan" — routes to the Scan screen
  */
 
-import { symptomCheckerStyles as styles } from '@/styles/symptomChecker.styles'
+import AnatomicalBodyMap from '@/components/symptom-checker/AnatomicalBodyMap'
+import { COLORS } from '@/styles/theme'
 import { Ionicons } from '@expo/vector-icons'
+import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import React, { useState } from 'react'
 import {
@@ -42,21 +45,28 @@ const SYMPTOM_CHANGES = [
   'None',
 ]
 
+const CHANGE_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+  Growing: 'trending-up-outline',
+  'Color change': 'color-palette-outline',
+  Bleeding: 'water-outline',
+  Itching: 'hand-left-outline',
+  None: 'checkmark-circle-outline',
+}
+
 export default function SymptomCheckerScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
 
   const [selectedZone, setSelectedZone] = useState<string>('')
-  const [bodyView, setBodyView] = useState<'front' | 'back'>('front')
   const [selectedDuration, setSelectedDuration] = useState<string>('')
   const [selectedChanges, setSelectedChanges] = useState<string[]>([])
 
   const toggleChange = (change: string) => {
+    void Haptics.selectionAsync()
     if (change === 'None') {
       setSelectedChanges(['None'])
       return
     }
-
     setSelectedChanges((prev) => {
       const withoutNone = prev.filter((c) => c !== 'None')
       if (withoutNone.includes(change)) {
@@ -66,7 +76,12 @@ export default function SymptomCheckerScreen() {
     })
   }
 
+  const handleSelectZone = (zone: string) => {
+    setSelectedZone(zone)
+  }
+
   const handleProceedToScan = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     const notesParts = [
       selectedDuration ? `Duration: ${selectedDuration}` : null,
       selectedChanges.length > 0 ? `Changes: ${selectedChanges.join(', ')}` : null,
@@ -83,200 +98,79 @@ export default function SymptomCheckerScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View style={styles.header}>
+      <View className="flex-row items-center justify-between px-4 py-3">
         <TouchableOpacity
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-          style={styles.backButton}
+          className="w-9 h-9 justify-center"
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={24} color="#191C1D" />
+          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.brandTitle}>Varna</Text>
+        <Text className="text-primary font-heading text-[26px]">Varna</Text>
         <View style={{ width: 36 }} />
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: Math.max(insets.bottom + 40, 60) },
-        ]}
+        contentContainerClassName="px-5"
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom + 40, 60),
+        }}
       >
-        <Text style={styles.screenTitle}>Symptom Checker</Text>
-        <Text style={styles.screenSubtitle}>
-          Please provide details about the lesion to help us analyze it effectively before scanning.
+        <Text className="text-text-primary font-body-semibold text-2xl mb-1.5 mt-2">Symptom Checker</Text>
+        <Text className="text-text-secondary font-body text-[13px] leading-[19px] mb-5">
+          Provide details about the lesion to help contextualize your scan results.
         </Text>
 
-        {/* STEP 01 */}
-        <View style={styles.stepCard}>
-          <Text style={styles.stepBadge}>STEP 01</Text>
-          <Text style={styles.stepQuestion}>Where is the lesion?</Text>
-          <Text style={styles.stepHelper}>Tap the interactive anatomical map or select a quick tag:</Text>
+        {/* ── STEP 01 ─────────────────────────────────────────────────────── */}
+        <View className="bg-surface rounded-[18px] border border-border p-4 mb-4">
+          <Text className="text-primary font-body-semibold text-[10px] tracking-[0.8px] mb-1">STEP 01</Text>
+          <Text className="text-text-primary font-body-semibold text-base mb-1">Where is the lesion?</Text>
+          <Text className="text-text-muted font-body text-xs mb-3">
+            Tap a region on the anatomical diagram or use the quick chips below:
+          </Text>
 
-          {/* Interactive 2D Body Map */}
-          <View style={styles.bodyMapWrapper}>
-            <View style={styles.viewToggleRow}>
-              <TouchableOpacity
-                style={[styles.viewTogglePill, bodyView === 'front' && styles.viewTogglePillActive]}
-                onPress={() => setBodyView('front')}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.viewToggleText, bodyView === 'front' && styles.viewToggleTextActive]}>
-                  Anterior (Front)
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.viewTogglePill, bodyView === 'back' && styles.viewTogglePillActive]}
-                onPress={() => setBodyView('back')}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.viewToggleText, bodyView === 'back' && styles.viewToggleTextActive]}>
-                  Posterior (Back)
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Silhouette Figure */}
-            <View style={styles.figureContainer}>
-              {/* Head / Neck */}
-              <TouchableOpacity
-                style={[
-                  styles.figureHead,
-                  selectedZone === 'Face / Neck' && styles.figureRegionActive,
-                ]}
-                onPress={() => setSelectedZone('Face / Neck')}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name="happy-outline"
-                  size={14}
-                  color={selectedZone === 'Face / Neck' ? '#087C94' : '#526166'}
-                />
-                <Text style={[styles.figureLabel, selectedZone === 'Face / Neck' && styles.figureLabelActive]}>
-                  Face / Neck
-                </Text>
-              </TouchableOpacity>
-
-              {/* Upper Body (Chest/Torso or Upper Back + Arms) */}
-              <View style={styles.figureTorsoRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.figureLimb,
-                    selectedZone === 'Left Arm' && styles.figureRegionActive,
-                  ]}
-                  onPress={() => setSelectedZone('Left Arm')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.figureLabel, selectedZone === 'Left Arm' && styles.figureLabelActive]}>
-                    Left Arm
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.figureTorso,
-                    (bodyView === 'front'
-                      ? selectedZone === 'Torso / Chest'
-                      : selectedZone === 'Upper Back') && styles.figureRegionActive,
-                  ]}
-                  onPress={() =>
-                    setSelectedZone(bodyView === 'front' ? 'Torso / Chest' : 'Upper Back')
-                  }
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.figureLabel,
-                      (bodyView === 'front'
-                        ? selectedZone === 'Torso / Chest'
-                        : selectedZone === 'Upper Back') && styles.figureLabelActive,
-                    ]}
-                  >
-                    {bodyView === 'front' ? 'Torso / Chest' : 'Upper Back'}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.figureLimb,
-                    selectedZone === 'Right Arm' && styles.figureRegionActive,
-                  ]}
-                  onPress={() => setSelectedZone('Right Arm')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.figureLabel, selectedZone === 'Right Arm' && styles.figureLabelActive]}>
-                    Right Arm
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Lower Torso / Lower Back */}
-              {bodyView === 'back' && (
-                <TouchableOpacity
-                  style={[
-                    styles.figureLowerBack,
-                    selectedZone === 'Lower Back' && styles.figureRegionActive,
-                  ]}
-                  onPress={() => setSelectedZone('Lower Back')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.figureLabel, selectedZone === 'Lower Back' && styles.figureLabelActive]}>
-                    Lower Back
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {/* Lower Body (Legs & Feet) */}
-              <View style={styles.figureLegsRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.figureLeg,
-                    selectedZone === 'Leg' && styles.figureRegionActive,
-                  ]}
-                  onPress={() => setSelectedZone('Leg')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.figureLabel, selectedZone === 'Leg' && styles.figureLabelActive]}>
-                    Legs
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.figureLeg,
-                    selectedZone === 'Hand / Foot' && styles.figureRegionActive,
-                  ]}
-                  onPress={() => setSelectedZone('Hand / Foot')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.figureLabel, selectedZone === 'Hand / Foot' && styles.figureLabelActive]}>
-                    Hand / Foot
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {selectedZone ? (
-              <View style={styles.selectedZoneBadge}>
-                <Ionicons name="checkmark-circle" size={14} color="#087C94" />
-                <Text style={styles.selectedZoneBadgeText}>Selected: {selectedZone}</Text>
-              </View>
-            ) : null}
+          {/* Interactive SVG Anatomical Body Map */}
+          <View
+            className="bg-[#FAFCFD] rounded-2xl border border-[#E2EAED] py-4 px-2.5 mb-3.5 items-center shadow-sm"
+            style={{
+              shadowColor: '#49CBEB',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.06,
+              shadowRadius: 6,
+              elevation: 1,
+            }}
+          >
+            <AnatomicalBodyMap
+              selectedZone={selectedZone}
+              onSelectZone={handleSelectZone}
+            />
           </View>
 
-          <View style={styles.zoneGrid}>
+          {/* Quick-select chip strip */}
+          <View className="flex-row flex-wrap gap-2 mt-1.5">
             {BODY_ZONES.map((zone) => {
               const isSelected = selectedZone === zone
               return (
                 <TouchableOpacity
                   key={zone}
-                  style={[styles.chip, isSelected && styles.chipSelected]}
-                  onPress={() => setSelectedZone(zone)}
+                  className={`border rounded-full px-3.5 py-2 ${
+                    isSelected
+                      ? 'bg-primary border-primary'
+                      : 'bg-background border-[#D8E2DF]'
+                  }`}
+                  onPress={() => {
+                    void Haptics.selectionAsync()
+                    setSelectedZone(zone)
+                  }}
                   activeOpacity={0.8}
                 >
                   <Text
-                    style={[styles.chipText, isSelected && styles.chipTextSelected]}
+                    className={`font-body-semibold text-xs ${
+                      isSelected ? 'text-text-white' : 'text-[#3D494D]'
+                    }`}
                   >
                     {zone}
                   </Text>
@@ -286,26 +180,32 @@ export default function SymptomCheckerScreen() {
           </View>
         </View>
 
-        {/* STEP 02 */}
-        <View style={styles.stepCard}>
-          <Text style={styles.stepBadge}>STEP 02</Text>
-          <Text style={styles.stepQuestion}>How long have you noticed it?</Text>
+        {/* ── STEP 02 ─────────────────────────────────────────────────────── */}
+        <View className="bg-surface rounded-[18px] border border-border p-4 mb-4">
+          <Text className="text-primary font-body-semibold text-[10px] tracking-[0.8px] mb-1">STEP 02</Text>
+          <Text className="text-text-primary font-body-semibold text-base mb-1">How long have you noticed it?</Text>
 
-          <View style={styles.rowChoices}>
+          <View className="flex-row gap-2 mt-2.5">
             {DURATIONS.map((dur) => {
               const isSelected = selectedDuration === dur
               return (
                 <TouchableOpacity
                   key={dur}
-                  style={[styles.durationChip, isSelected && styles.durationChipSelected]}
-                  onPress={() => setSelectedDuration(dur)}
+                  className={`flex-1 items-center border rounded-[14px] py-2.5 ${
+                    isSelected
+                      ? 'bg-primary border-primary'
+                      : 'bg-background border-[#D8E2DF]'
+                  }`}
+                  onPress={() => {
+                    void Haptics.selectionAsync()
+                    setSelectedDuration(dur)
+                  }}
                   activeOpacity={0.8}
                 >
                   <Text
-                    style={[
-                      styles.durationText,
-                      isSelected && styles.durationTextSelected,
-                    ]}
+                    className={`font-body-semibold text-xs ${
+                      isSelected ? 'text-text-white' : 'text-[#3D494D]'
+                    }`}
                   >
                     {dur}
                   </Text>
@@ -315,23 +215,36 @@ export default function SymptomCheckerScreen() {
           </View>
         </View>
 
-        {/* STEP 03 */}
-        <View style={styles.stepCard}>
-          <Text style={styles.stepBadge}>STEP 03</Text>
-          <Text style={styles.stepQuestion}>Any changes recently?</Text>
+        {/* ── STEP 03 ─────────────────────────────────────────────────────── */}
+        <View className="bg-surface rounded-[18px] border border-border p-4 mb-4">
+          <Text className="text-primary font-body-semibold text-[10px] tracking-[0.8px] mb-1">STEP 03</Text>
+          <Text className="text-text-primary font-body-semibold text-base mb-1">Any changes recently?</Text>
+          <Text className="text-text-muted font-body text-xs mb-3">Select all that apply.</Text>
 
-          <View style={styles.zoneGrid}>
+          <View className="flex-row flex-wrap gap-2 mt-2.5">
             {SYMPTOM_CHANGES.map((chg) => {
               const isSelected = selectedChanges.includes(chg)
+              const iconName = CHANGE_ICONS[chg] ?? 'ellipse-outline'
               return (
                 <TouchableOpacity
                   key={chg}
-                  style={[styles.chip, isSelected && styles.chipSelected]}
+                  className={`flex-row items-center gap-1.5 rounded-full px-3.5 py-[9px] border ${
+                    isSelected
+                      ? 'bg-[#DDF6FB] border-[#087C94] border-[1.5px]'
+                      : 'bg-background border-[#D8E2DF]'
+                  }`}
                   onPress={() => toggleChange(chg)}
                   activeOpacity={0.8}
                 >
+                  <Ionicons
+                    name={iconName}
+                    size={14}
+                    color={isSelected ? COLORS.primary : COLORS.textMuted}
+                  />
                   <Text
-                    style={[styles.chipText, isSelected && styles.chipTextSelected]}
+                    className={`font-body-semibold text-xs ${
+                      isSelected ? 'text-primary' : 'text-[#3D494D]'
+                    }`}
                   >
                     {chg}
                   </Text>
@@ -341,22 +254,28 @@ export default function SymptomCheckerScreen() {
           </View>
         </View>
 
-        {/* CTA Button */}
+        {/* ── CTA Button ──────────────────────────────────────────────────── */}
         <TouchableOpacity
-          style={styles.ctaButton}
+          className="flex-row items-center justify-center gap-2.5 bg-[#1D1D1D] rounded-full py-4 mt-2 shadow-md"
+          style={{
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.22,
+            shadowRadius: 8,
+            elevation: 5,
+          }}
           onPress={handleProceedToScan}
           activeOpacity={0.85}
         >
-          <Ionicons name="scan" size={18} color="#191C1D" />
-          <Text style={styles.ctaButtonText}>Analyse Symptoms + Scan</Text>
+          <Ionicons name="scan" size={18} color={COLORS.textWhite} />
+          <Text className="text-text-white font-heading text-lg">Analyse Symptoms + Scan</Text>
+          <Ionicons name="arrow-forward" size={16} color={COLORS.textWhite} />
         </TouchableOpacity>
 
-        <Text style={styles.disclaimerText}>
+        <Text className="text-[#8A969A] font-body text-[11px] leading-4 text-center mt-3.5">
           Symptom details provide context for your private history log. This does not replace clinical consultation.
         </Text>
       </ScrollView>
     </View>
   )
 }
-
-

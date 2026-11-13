@@ -6,7 +6,6 @@ import {
   Animated,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   View
 } from 'react-native'
@@ -132,7 +131,7 @@ function TabItem ({
       onPress={onPress}
       onLongPress={onLongPress}
       hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-      style={styles.pressable}
+      className='flex-1 items-center justify-center py-0.5'
     >
       <Animated.View
         style={{
@@ -144,10 +143,8 @@ function TabItem ({
         <Ionicons name={iconName} size={ICON_SIZE} color={iconColor} />
 
         <Text
+          className='mt-1 text-tab font-body-semibold'
           style={{
-            marginTop: 4,
-            fontSize: 10,
-            fontFamily: 'PlusJakartaSans_600SemiBold',
             color: iconColor,
             letterSpacing: 0.2
           }}
@@ -175,7 +172,7 @@ export default function CustomTabBar ({
     <View
       className='absolute left-6 right-6 flex-row items-center justify-around rounded-full bg-[#1B1B1B] px-3 py-3'
       style={[
-        styles.container,
+        platformShadow,
         { bottom: Math.max(insets.bottom + 16, 28) }
       ]}
     >
@@ -198,22 +195,14 @@ export default function CustomTabBar ({
   )
 }
 
-const styles = StyleSheet.create({
-  container: Platform.select({
-    ios: {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.4,
-      shadowRadius: 20
-    },
-    default: {
-      elevation: 16
-    }
-  }),
-  pressable: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2
+const platformShadow = Platform.select({
+  ios: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20
+  },
+  default: {
+    elevation: 16
   }
 })

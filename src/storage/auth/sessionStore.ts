@@ -27,8 +27,25 @@ export interface SessionStorageDriver {
   ) => Promise<void>
 }
 
-const SECURE_STORE_OPTIONS = {
-  keychainAccessible: 1, // SecureStore.AFTER_FIRST_UNLOCK
+/**
+ * Statically typed equivalent of SecureStore.AFTER_FIRST_UNLOCK.
+ * Used for iOS Keychain accessibility to protect encrypted session tokens
+ * after first device unlock, while keeping headless Node.js test runs native-free.
+ */
+export const KEYCHAIN_AFTER_FIRST_UNLOCK: SecureStore.KeychainAccessibilityConstant = 1
+
+function getSecureStoreOptions(): SecureStore.SecureStoreOptions {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const secureStore = require('expo-secure-store')
+    return {
+      keychainAccessible: secureStore.AFTER_FIRST_UNLOCK ?? KEYCHAIN_AFTER_FIRST_UNLOCK,
+    }
+  } catch {
+    return {
+      keychainAccessible: KEYCHAIN_AFTER_FIRST_UNLOCK,
+    }
+  }
 }
 
 let customDriver: SessionStorageDriver | null = null
@@ -67,7 +84,7 @@ export async function getLocalSession(): Promise<LocalAuthSession | null> {
   try {
     const raw = await getDriver().getItemAsync(
       LOCAL_AUTH_SESSION_KEY,
-      SECURE_STORE_OPTIONS,
+      getSecureStoreOptions(),
     )
     if (!raw) return null
 
@@ -111,7 +128,7 @@ export async function saveSignedInSession(user: {
   await getDriver().setItemAsync(
     LOCAL_AUTH_SESSION_KEY,
     JSON.stringify(session),
-    SECURE_STORE_OPTIONS,
+    getSecureStoreOptions(),
   )
 
   return session
@@ -133,7 +150,7 @@ export async function saveGuestSession(): Promise<LocalAuthSession> {
   await getDriver().setItemAsync(
     LOCAL_AUTH_SESSION_KEY,
     JSON.stringify(session),
-    SECURE_STORE_OPTIONS,
+    getSecureStoreOptions(),
   )
 
   return session
@@ -146,7 +163,7 @@ export async function clearLocalSession(): Promise<void> {
   try {
     await getDriver().deleteItemAsync(
       LOCAL_AUTH_SESSION_KEY,
-      SECURE_STORE_OPTIONS,
+      getSecureStoreOptions(),
     )
   } catch (err) {
     console.warn('[SessionStore] Failed to clear local session:', err)

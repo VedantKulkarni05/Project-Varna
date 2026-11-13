@@ -20,23 +20,13 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AuthLogo from '@/assets/logo/InnerLogo-Main.png'
-
-function isSessionExistsError(error: { code?: string; message?: string } | null | undefined) {
-  if (!error) return false
-  return (
-    error.code === 'session_exists' ||
-    /already\s+signed\s+in/i.test(error.message ?? '')
-  )
-}
-
-function generateFallbackUsername(name: string, email: string): string {
-  const cleanName = (name || '').toLowerCase().replace(/[^a-z0-9_]/g, '')
-  const cleanEmail = (email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '')
-  const base = cleanName.length >= 3 ? cleanName : cleanEmail.length >= 3 ? cleanEmail : 'user'
-  const truncated = base.slice(0, 15)
-  const suffix = Math.floor(1000 + Math.random() * 9000)
-  return `${truncated}_${suffix}`
-}
+import { RegisterVerificationStep } from '@/components/auth/RegisterVerificationStep'
+import {
+  completeAuthAndNavigate,
+  generateFallbackUsername,
+  getAuthErrorMessage,
+  isSessionExistsError,
+} from './_authHelpers'
 
 export default function RegisterScreen() {
   const router = useRouter()
@@ -79,33 +69,21 @@ export default function RegisterScreen() {
   }, [isLoaded, isSignedIn, userId, user, db, router, setSignedInSession])
 
   const goToHome = async (targetUserId?: string) => {
-    try {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    } catch {}
-    const finalUserId =
-      targetUserId ||
-      userId ||
-      user?.id ||
-      session?.user?.id ||
-      client?.sessions?.find((s) => s.id === signUp?.createdSessionId)?.user?.id
-    if (finalUserId) {
-      try {
-        await setSignedInSession({
-          id: finalUserId,
-          email: emailAddress || user?.primaryEmailAddress?.emailAddress || null,
-          fullName:
-            fullName ||
-            user?.fullName ||
-            [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
-            null,
-          username: username || user?.username || null,
-        })
-        await mergeGuestScans(db, finalUserId)
-      } catch (err) {
-        console.warn('[Register] Guest scan merge / session save failed:', err)
-      }
-    }
-    router.replace('/(tabs)')
+    await completeAuthAndNavigate({
+      db,
+      router,
+      setSignedInSession,
+      mergeGuestScans,
+      targetUserId,
+      userId,
+      user,
+      session,
+      client,
+      createdSessionId: signUp?.createdSessionId,
+      emailAddress,
+      fullName,
+      username,
+    })
   }
 
   const handleSignUp = async () => {
@@ -205,12 +183,12 @@ export default function RegisterScreen() {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
       setIsVerifying(true)
       setIsSubmitting(false)
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isSessionExistsError(err)) {
         await goToHome()
         return
       }
-      setErrorMsg(err?.message ?? 'An unexpected error occurred. Please try again.')
+      setErrorMsg(getAuthErrorMessage(err))
       setIsSubmitting(false)
     }
   }
@@ -345,12 +323,12 @@ export default function RegisterScreen() {
       }
 
       await goToHome()
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isSessionExistsError(err)) {
         await goToHome()
         return
       }
-      setErrorMsg(err?.message ?? 'An unexpected error occurred. Please try again.')
+      setErrorMsg(getAuthErrorMessage(err))
       setIsSubmitting(false)
     }
   }
@@ -371,8 +349,8 @@ export default function RegisterScreen() {
       } else {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message ?? 'An unexpected error occurred. Please try again.')
+    } catch (err: unknown) {
+      setErrorMsg(getAuthErrorMessage(err))
     } finally {
       setIsSubmitting(false)
     }
@@ -396,111 +374,17 @@ export default function RegisterScreen() {
 
   if (isVerifying) {
     return (
-      <SafeAreaView className='flex-1 bg-[#F7FAF9]'>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className='flex-1'
-        >
-          <View className='flex-1 px-xl pt-xl'>
-            {/* Back */}
-            <Pressable
-              onPress={() => setIsVerifying(false)}
-              disabled={isSubmitting}
-              className='h-11 w-11 items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white'
-              style={{ opacity: isSubmitting ? 0.5 : 1 }}
-            >
-              <Ionicons
-                name='chevron-back'
-                size={20}
-                color='#191C1D'
-              />
-            </Pressable>
-
-            {/* Center Content */}
-            <View className='flex-1 items-center justify-center'>
-              <Text className='text-center font-heading text-hero text-text-primary'>
-                Verify Code
-              </Text>
-
-              <Text className='mt-md text-center font-body text-body text-text-secondary'>
-                Enter the six-digit code sent to
-              </Text>
-
-              <Text className='mt-xs text-center font-body-semibold text-text-primary'>
-                {emailAddress}
-              </Text>
-
-              {/* OTP Boxes */}
-              <Pressable
-                onPress={() => otpInputRef.current?.focus()}
-                className='mt-2xl flex-row justify-center gap-sm'
-              >
-                {[0, 1, 2, 3, 4, 5].map((index) => (
-                  <View
-                    key={index}
-                    className='h-16 w-12 items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white'
-                  >
-                    <Text className='font-body-semibold text-body text-text-primary'>
-                      {code[index] ?? ''}
-                    </Text>
-                  </View>
-                ))}
-              </Pressable>
-
-              {/* Hidden Input */}
-              <TextInput
-                ref={otpInputRef}
-                value={code}
-                onChangeText={(text) =>
-                  setCode(text.replace(/[^0-9]/g, '').slice(0, 6))
-                }
-                keyboardType='number-pad'
-                maxLength={6}
-                className='absolute h-0 w-0 opacity-0'
-                autoFocus
-                editable={!isSubmitting}
-              />
-
-              {errorMsg ? (
-                <Text className='mt-lg text-center font-body text-sm text-red-500'>
-                  {errorMsg}
-                </Text>
-              ) : null}
-
-              {/* Resend */}
-              <View className='mt-xl items-center'>
-                <Text className='font-body text-link text-text-secondary'>
-                  Didn&apos;t receive the code?
-                </Text>
-
-                <Pressable
-                  onPress={handleResendCode}
-                  disabled={isSubmitting}
-                  style={{ opacity: isSubmitting ? 0.5 : 1 }}
-                >
-                  <Text className='mt-xs font-body-semibold text-link text-text-link'>
-                    {isSubmitting ? 'Sending…' : 'Resend code'}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Bottom Button */}
-            <View className='pb-xl'>
-              <Pressable
-                onPress={handleVerify}
-                disabled={isSubmitting}
-                className='rounded-2xl bg-cta-bg py-md items-center shadow-soft'
-                style={{ opacity: isSubmitting ? 0.6 : 1 }}
-              >
-                <Text className='font-heading text-cta-label text-text-cta'>
-                  {isSubmitting ? 'Verifying…' : 'Verify'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+      <RegisterVerificationStep
+        emailAddress={emailAddress}
+        code={code}
+        setCode={setCode}
+        isSubmitting={isSubmitting}
+        errorMsg={errorMsg}
+        onVerify={handleVerify}
+        onResend={handleResendCode}
+        onBack={() => setIsVerifying(false)}
+        otpInputRef={otpInputRef}
+      />
     )
   }
 

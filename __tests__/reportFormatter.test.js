@@ -34,9 +34,13 @@ const sampleScan = {
 describe('Clinical Report Formatter', () => {
   describe('formatReportDate', () => {
     test('formats valid date consistently', () => {
-      const fixed = new Date(2026, 10, 6, 14, 15); // Nov 6, 2026, 2:15 PM
+      const fixed = new Date(2026, 10, 6, 14, 15, 7); // Nov 6, 2026, 2:15:07 PM
       const formatted = formatReportDate(fixed);
       assert.equal(formatted, '06 Nov 2026, 02:15 PM');
+      assert.equal(
+        formatReportDate(fixed, { includeSeconds: true }),
+        '06 Nov 2026, 02:15:07 PM',
+      );
     });
 
     test('returns Unknown Date for invalid input', () => {

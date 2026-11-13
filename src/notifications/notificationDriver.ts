@@ -21,9 +21,23 @@ export interface SchedulableNotificationContent {
   sound?: boolean | string
 }
 
+export interface NotificationDateTrigger {
+  type: 'date'
+  date: Date | number
+  channelId?: string
+}
+
+export type SchedulableNotificationTrigger =
+  | NotificationDateTrigger
+  | Notifications.NotificationTriggerInput
+  | Date
+  | { date: Date | number }
+  | Record<string, unknown>
+  | null
+
 export interface SchedulableNotificationRequest {
   content: SchedulableNotificationContent
-  trigger: Notifications.NotificationTriggerInput | Date | { date: Date | number } | Record<string, unknown> | null
+  trigger: SchedulableNotificationTrigger
 }
 
 export interface NotificationDriver {
@@ -35,6 +49,29 @@ export interface NotificationDriver {
 
 let customDriver: NotificationDriver | null = null
 let defaultDriver: NotificationDriver | null = null
+const shortTriggerTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+const SHORT_TRIGGER_FALLBACK_MAX_MS = 30_000
+
+function getTriggerTargetTimestampMs(trigger: any): number | null {
+  if (!trigger || typeof trigger !== 'object') return null
+  if (trigger.type === 'date' && trigger.date != null) {
+    const ms = trigger.date instanceof Date ? trigger.date.getTime() : Number(trigger.date)
+    return Number.isFinite(ms) ? ms : null
+  }
+  if (trigger.type === 'timeInterval' && typeof trigger.seconds === 'number') {
+    return Date.now() + trigger.seconds * 1000
+  }
+  return null
+}
+
+function clearShortTriggerTimer(identifier: string): void {
+  const timer = shortTriggerTimers.get(identifier)
+  if (timer) {
+    clearTimeout(timer)
+    shortTriggerTimers.delete(identifier)
+  }
+}
 
 function getDefaultDriver(): NotificationDriver {
   if (!defaultDriver) {
@@ -84,15 +121,56 @@ function getDefaultDriver(): NotificationDriver {
             }
           }
 
-          return NotificationsModule.scheduleNotificationAsync({
-            content: {
-              ...request.content,
-              ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
-            },
+          const content = {
+            ...request.content,
+            ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
+          }
+
+          const identifier: string = await NotificationsModule.scheduleNotificationAsync({
+            content,
             trigger,
           })
+
+          // On Android 12–15 without SCHEDULE_EXACT_ALARM granted, AlarmManager uses inexact
+          // batching (`setAndAllowWhileIdle`) which can delay short 5-second test alarms by
+          // minutes. Arm a non-duplicating safety timer for short triggers <= 30s that only fires
+          // immediately if the native alarm is still pending after its target time passes.
+          const targetMs = getTriggerTargetTimestampMs(trigger)
+          if (Platform.OS === 'android' && identifier && targetMs !== null) {
+            const delayMs = targetMs - Date.now()
+            if (delayMs > 0 && delayMs <= SHORT_TRIGGER_FALLBACK_MAX_MS) {
+              clearShortTriggerTimer(identifier)
+              const timer = setTimeout(() => {
+                shortTriggerTimers.delete(identifier)
+                void (async () => {
+                  try {
+                    if (typeof NotificationsModule.getAllScheduledNotificationsAsync !== 'function') {
+                      return
+                    }
+                    const pending = await NotificationsModule.getAllScheduledNotificationsAsync()
+                    const stillPending =
+                      Array.isArray(pending) &&
+                      pending.some((item: any) => item?.identifier === identifier)
+                    if (!stillPending) return
+
+                    await NotificationsModule.cancelScheduledNotificationAsync(identifier).catch(() => {})
+                    await NotificationsModule.scheduleNotificationAsync({
+                      content,
+                      trigger: null,
+                    })
+                  } catch (fallbackErr) {
+                    console.warn('[NotificationDriver] Short-trigger fallback check failed:', fallbackErr)
+                  }
+                })()
+              }, delayMs + 350)
+              shortTriggerTimers.set(identifier, timer)
+            }
+          }
+
+          return identifier
         },
         cancelScheduledNotificationAsync: async (identifier) => {
+          clearShortTriggerTimer(identifier)
           return NotificationsModule.cancelScheduledNotificationAsync(identifier)
         },
         getPermissionsAsync: async () => {
@@ -114,7 +192,7 @@ function getDefaultDriver(): NotificationDriver {
           return {
             status: res.status,
             canAskAgain: res.canAskAgain,
-            granted: res.granted,
+            granted: Boolean(res.granted) && res.status !== 'denied',
           }
         },
         requestPermissionsAsync: async () => {
@@ -142,7 +220,7 @@ function getDefaultDriver(): NotificationDriver {
           return {
             status: res.status,
             canAskAgain: res.canAskAgain,
-            granted: res.granted,
+            granted: Boolean(res.granted) && res.status !== 'denied',
           }
         },
       }

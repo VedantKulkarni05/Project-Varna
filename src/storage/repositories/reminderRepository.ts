@@ -4,6 +4,7 @@ import type {
   ReminderRecord,
   UpdateReminderInput,
 } from '../types.ts'
+import { generateReminderId } from '../../utils/uuid.ts'
 
 interface ReminderRow {
   id: string
@@ -39,15 +40,11 @@ function rowToRecord(row: ReminderRow): ReminderRecord {
   }
 }
 
-function generateId(): string {
-  return 'rem_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-}
-
 export async function createReminder(
   db: SQLiteDatabase,
   input: CreateReminderInput,
 ): Promise<ReminderRecord> {
-  const id = input.id ?? generateId()
+  const id = input.id ?? generateReminderId()
   const now = input.createdAt ?? new Date().toISOString()
   const ownerId = input.ownerId ?? ''
 
@@ -219,4 +216,11 @@ export async function deleteRemindersByScanId(
     scanId,
     ownerId,
   )
+}
+
+export async function deleteAllRemindersByOwner(
+  db: SQLiteDatabase,
+  ownerId = '',
+): Promise<void> {
+  await db.runAsync('DELETE FROM reminders WHERE ownerId = ?', ownerId)
 }

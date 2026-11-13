@@ -18,6 +18,7 @@ const {
   togglePauseReminder,
   deleteReminder,
   deleteRemindersByScanId,
+  deleteAllRemindersByOwner,
 } = require('../../src/storage/repositories/reminderRepository.ts');
 const { mergeGuestScans } = require('../../src/storage/repositories/scanRepository.ts');
 
@@ -190,6 +191,36 @@ describe('reminder repository integration', () => {
     await deleteRemindersByScanId(db, 'scan-5', 'owner-A');
     const afterScanDelete = await getReminderByScanId(db, 'scan-5', 'owner-A');
     assert.equal(afterScanDelete, null);
+  });
+
+  test('deleteAllRemindersByOwner removes all reminders for specific owner only', async () => {
+    await createReminder(db, {
+      scanId: 'scan-bulk-1',
+      ownerId: 'owner-purge',
+      frequency: 'weekly',
+      scheduledAt: '2026-11-20T10:00:00.000Z',
+    });
+    await createReminder(db, {
+      scanId: 'scan-bulk-2',
+      ownerId: 'owner-purge',
+      frequency: 'monthly',
+      scheduledAt: '2026-12-20T10:00:00.000Z',
+    });
+    const keeper = await createReminder(db, {
+      scanId: 'scan-bulk-keep',
+      ownerId: 'owner-keep',
+      frequency: 'daily',
+      scheduledAt: '2026-11-15T10:00:00.000Z',
+    });
+
+    await deleteAllRemindersByOwner(db, 'owner-purge');
+
+    const purgedList = await listReminders(db, { ownerId: 'owner-purge', includePaused: true });
+    assert.equal(purgedList.length, 0);
+
+    const kept = await getReminderById(db, keeper.id, 'owner-keep');
+    assert.ok(kept);
+    assert.equal(kept.scanId, 'scan-bulk-keep');
   });
 
   test('mergeGuestScans migrates reminders created under guest ownership', async () => {

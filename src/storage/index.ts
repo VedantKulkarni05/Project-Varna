@@ -1,5 +1,4 @@
 export { DATABASE_NAME, initializeDatabase } from './db/client'
-export { DATABASE_VERSION, migrateDbIfNeeded } from './db/migrations'
 export {
     cleanupOrphanPhotos,
     deleteAllPhotos,
@@ -15,6 +14,7 @@ export {
     calculateScanStreak,
     getDashboardStats,
     getScanById,
+    listScanIds,
     listScans,
     mergeGuestScans,
     updateScanNotes,
@@ -22,6 +22,7 @@ export {
 export { getSettings, updateSettings } from './repositories/settingsRepository'
 export {
     createReminder,
+    deleteAllRemindersByOwner,
     deleteReminder,
     deleteRemindersByScanId,
     getReminderById,

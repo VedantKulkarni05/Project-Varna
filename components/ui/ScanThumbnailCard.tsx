@@ -17,7 +17,7 @@ import type { ScanRecord } from '@/src/storage/types'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import React from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Text, TouchableOpacity, View } from 'react-native'
 
 interface ScanThumbnailCardProps {
   scan: ScanRecord
@@ -50,34 +50,35 @@ export default function ScanThumbnailCard({ scan, onPress }: ScanThumbnailCardPr
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      className="flex-row items-center bg-[#F4F5F6] rounded-card-md px-4 py-3 mb-3.5 shadow-card"
+      style={{ elevation: 1 }}
       onPress={() => onPress?.(scan)}
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={`${scanTitle(scan)}, ${scan.riskLevel} risk`}
     >
       {/* Thumbnail */}
-      <View style={styles.thumbnailWrap}>
+      <View className="w-16 h-16 rounded-[2px] overflow-hidden mr-4 bg-[#F0F4F5]">
         {imageUri ? (
           <Image
             source={{ uri: imageUri }}
-            style={styles.thumbnail}
+            className="w-16 h-16"
             contentFit="cover"
             transition={150}
           />
         ) : (
-          <View style={styles.thumbnailPlaceholder}>
+          <View className="w-16 h-16 items-center justify-center bg-surface-alt">
             <Ionicons name="image-outline" size={20} color="rgba(25,28,29,0.35)" />
           </View>
         )}
       </View>
 
       {/* Title + date */}
-      <View style={styles.content}>
-        <Text style={styles.title} numberOfLines={1}>
+      <View className="flex-1 mr-2.5">
+        <Text className="text-sm font-body-semibold text-text-primary mb-[3px]" numberOfLines={1}>
           {scanTitle(scan)}
         </Text>
-        <Text style={styles.date} numberOfLines={1}>
+        <Text className="text-xs font-body text-text-disclaimer" numberOfLines={1}>
           {formatScanDate(scan.createdAt)}
         </Text>
       </View>
@@ -87,54 +88,3 @@ export default function ScanThumbnailCard({ scan, onPress }: ScanThumbnailCardPr
     </TouchableOpacity>
   )
 }
-
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F4F5F6',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  thumbnailWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 2,
-    overflow: 'hidden',
-    marginRight: 16,
-    backgroundColor: '#F0F4F5',
-  },
-  thumbnail: {
-    width: 64,
-    height: 64,
-  },
-  thumbnailPlaceholder: {
-    width: 64,
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EEF2F3',
-  },
-  content: {
-    flex: 1,
-    marginRight: 10,
-  },
-  title: {
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: '#191C1D',
-    marginBottom: 3,
-  },
-  date: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_400Regular',
-    color: 'rgba(61, 73, 77, 0.7)',
-  },
-})

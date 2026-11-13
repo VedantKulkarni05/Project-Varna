@@ -14,7 +14,10 @@ const {
   resetNotificationDriver,
 } = require('../../src/notifications/notificationDriver.ts');
 const {
+  TEST_5S_INTERVAL_HOURS,
   calculateNextTriggerDate,
+  formatReminderFrequencyLabel,
+  isFiveSecondTestInterval,
   scheduleLesionReminder,
   cancelReminder,
   cancelRemindersByScanId,
@@ -277,6 +280,49 @@ describe('Notification Service integration', () => {
       assert.equal(req.trigger.channelId, 'default');
       assert.ok(req.trigger.date instanceof Date);
       assert.equal(req.content.data.scanId, 'test_scan');
+    });
+  });
+
+  describe('5-second test timer reminder scheduling', () => {
+    test('calculates 5-second delay and formats frequency labels accurately', () => {
+      const base = new Date(2026, 10, 6, 12, 0, 0);
+      const next = calculateNextTriggerDate('custom', {
+        customIntervalHours: TEST_5S_INTERVAL_HOURS,
+        now: base,
+      });
+
+      assert.equal(Math.round((next.getTime() - base.getTime()) / 1000), 5);
+      assert.equal(isFiveSecondTestInterval(TEST_5S_INTERVAL_HOURS), true);
+      assert.equal(isFiveSecondTestInterval(24), false);
+      assert.equal(formatReminderFrequencyLabel('custom', TEST_5S_INTERVAL_HOURS), '5s Test');
+      assert.equal(formatReminderFrequencyLabel('custom', 14 * 24), 'Every 14 days');
+      assert.equal(formatReminderFrequencyLabel('hourly', null), 'Hourly');
+    });
+
+    test('persists 5s test reminder in SQLite and resumes with 5s trigger offset', async () => {
+      const base = new Date(2026, 10, 6, 12, 0, 0);
+      const rem = await scheduleLesionReminder(db, {
+        ownerId: 'user_456',
+        scanId: 'scan_5s',
+        frequency: 'custom',
+        customIntervalHours: TEST_5S_INTERVAL_HOURS,
+        bodySite: 'Upper Back',
+        fullName: 'Vedant Kulkarni',
+        now: base,
+      });
+
+      assert.equal(rem.frequency, 'custom');
+      assert.equal(isFiveSecondTestInterval(rem.customIntervalHours), true);
+      assert.equal(new Date(rem.scheduledAt).getTime() - base.getTime(), 5000);
+      assert.ok(rem.notificationId);
+
+      // Pause and resume must preserve the 5-second test interval
+      await pauseReminder(db, rem.id, 'user_456');
+      const resumeBefore = Date.now();
+      const resumed = await resumeReminder(db, rem.id, 'user_456', { fullName: 'Vedant Kulkarni' });
+      const resumedDeltaMs = new Date(resumed.scheduledAt).getTime() - resumeBefore;
+      assert.equal(resumed.isPaused, false);
+      assert.ok(resumedDeltaMs >= 4000 && resumedDeltaMs <= 7000);
     });
   });
 });

@@ -17,13 +17,13 @@ import type { ScanRecord } from '@/src/storage/types'
 import type { RiskLevel } from '@/src/ml/types'
 import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
-import { historyStyles as styles } from '@/styles/history.styles'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useFocusEffect, useRouter, type RelativePathString } from 'expo-router'
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Text,
   TextInput,
   TouchableOpacity,
@@ -41,8 +41,8 @@ interface FilterTab {
 }
 
 const FILTER_TABS: FilterTab[] = [
-  { key: 'all',       label: 'All Scans' },
-  { key: 'high',      label: 'High Risk' },
+  { key: 'all', label: 'All Scans' },
+  { key: 'high', label: 'High Risk' },
   { key: 'uncertain', label: 'Follow-up' },
 ]
 
@@ -75,7 +75,7 @@ export default function HistoryScreen() {
     try {
       setErrorMessage(null)
       const riskLevel: RiskLevel | undefined =
-        activeFilter === 'high'      ? 'high'      :
+        activeFilter === 'high' ? 'high' :
         activeFilter === 'uncertain' ? 'uncertain' :
         undefined
 
@@ -121,18 +121,18 @@ export default function HistoryScreen() {
   const keyExtractor = useCallback((item: ScanRecord) => item.id, [])
 
   const ListEmpty = loading ? null : errorMessage ? (
-    <TouchableOpacity style={styles.emptyState} onPress={loadScans} activeOpacity={0.7}>
+    <TouchableOpacity className="items-center pt-[60px] px-8 gap-2.5" onPress={loadScans} activeOpacity={0.7}>
       <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-      <Text style={styles.emptyTitle}>Unable to load history</Text>
-      <Text style={styles.emptySubtext}>{errorMessage}</Text>
+      <Text className="font-body-semibold text-body text-text-secondary-alt">Unable to load history</Text>
+      <Text className="font-body text-sublabel text-[rgba(61,73,77,0.65)] text-center leading-[19px]">{errorMessage}</Text>
     </TouchableOpacity>
   ) : (
-    <View style={styles.emptyState}>
+    <View className="items-center pt-[60px] px-8 gap-2.5">
       <Ionicons name="time-outline" size={48} color="#BCC9CD" />
-      <Text style={styles.emptyTitle}>
+      <Text className="font-body-semibold text-body text-text-secondary-alt">
         {search.trim() ? 'No results found' : 'No scans yet'}
       </Text>
-      <Text style={styles.emptySubtext}>
+      <Text className="font-body text-sublabel text-[rgba(61,73,77,0.65)] text-center leading-[19px]">
         {search.trim()
           ? 'Try a different search term or filter.'
           : 'Your scan history will appear here after your first scan.'}
@@ -143,32 +143,35 @@ export default function HistoryScreen() {
   // ── Layout ──────────────────────────────────────────────────────────────────
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Scan History</Text>
+      <View className="flex-row items-center justify-between px-5 pb-3.5 pt-2">
+        <Text className="font-body-semibold text-title-md text-text-primary">Scan History</Text>
         {scans.length >= 2 && (
           <TouchableOpacity
-            style={styles.compareHeaderButton}
-            onPress={() => router.push('/compare-scans' as any)}
+            className="flex-row items-center gap-1.5 bg-primary-light border border-cyan px-3 py-1.5 rounded-card-md"
+            onPress={() => router.push('/compare-scans')}
             accessibilityLabel="Compare scans"
           >
             <Ionicons name="git-compare-outline" size={16} color="#087C94" />
-            <Text style={styles.compareHeaderButtonText}>Compare</Text>
+            <Text className="font-body-semibold text-xs text-primary">Compare</Text>
           </TouchableOpacity>
         )}
       </View>
 
       {/* Search bar */}
-      <View style={styles.searchWrap}>
+      <View
+        className="flex-row items-center bg-surface-card-tint rounded-card-sm mx-5 mb-3.5 px-3 border border-border-alt"
+        style={{ paddingVertical: Platform.OS === 'ios' ? 10 : 4 }}
+      >
         <Ionicons
           name="search-outline"
           size={16}
           color="rgba(61,73,77,0.5)"
-          style={styles.searchIcon}
+          className="mr-2"
         />
         <TextInput
-          style={styles.searchInput}
+          className="flex-1 font-body text-sm text-text-primary py-0"
           placeholder="Search history..."
           placeholderTextColor="rgba(61,73,77,0.45)"
           value={search}
@@ -185,17 +188,25 @@ export default function HistoryScreen() {
       </View>
 
       {/* Filter tabs */}
-      <View style={styles.filterRow}>
+      <View className="flex-row px-5 gap-2 mb-4">
         {FILTER_TABS.map((tab) => {
           const active = activeFilter === tab.key
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[styles.filterTab, active && styles.filterTabActive]}
+              className={`px-3.5 py-1.5 rounded-full border ${
+                active ? 'bg-text-primary border-text-primary' : 'bg-surface-subtle border-transparent'
+              }`}
               onPress={() => setActiveFilter(tab.key)}
               activeOpacity={0.75}
             >
-              <Text style={[styles.filterLabel, active && styles.filterLabelActive]}>
+              <Text
+                className={
+                  active
+                    ? 'font-body-semibold text-text-white text-sublabel'
+                    : 'font-body text-sublabel text-text-secondary-alt'
+                }
+              >
                 {tab.label}
               </Text>
             </TouchableOpacity>
@@ -215,10 +226,10 @@ export default function HistoryScreen() {
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ListEmptyComponent={ListEmpty}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: Math.max(insets.bottom + 100, 120) },
-          ]}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingBottom: Math.max(insets.bottom + 100, 120),
+          }}
           onRefresh={onRefresh}
           refreshing={refreshing}
           showsVerticalScrollIndicator={false}
@@ -229,4 +240,3 @@ export default function HistoryScreen() {
     </View>
   )
 }
-

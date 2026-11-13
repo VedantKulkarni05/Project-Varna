@@ -108,34 +108,59 @@ export async function processAndSaveScan(
   // 1. Ensure the scan folder exists.
   await FileSystem.makeDirectoryAsync(folderUri, { intermediates: true })
 
-  // 2. Resize the main image (long edge ≤ SAVED_IMAGE_MAX_PX) and save it.
-  const imageDestUri = `${folderUri}image.jpg`
-  const ctx = ImageManipulator.manipulate(tempUri)
-  ctx.resize({ width: SAVED_IMAGE_MAX_PX })
-  const imageRef = await ctx.renderAsync()
-  const imageResult = await imageRef.saveAsync({
-    format: SaveFormat.JPEG,
-    compress: SAVED_IMAGE_QUALITY,
-  })
+  let intermediateImageUri: string | null = null
+  let intermediateThumbUri: string | null = null
 
-  // 3. Copy the resized result into the permanent folder.
-  //    saveAsync writes to the cache directory; we move it into the scan folder.
-  await FileSystem.copyAsync({ from: imageResult.uri, to: imageDestUri })
+  try {
+    // 2. Resize the main image (long edge ≤ SAVED_IMAGE_MAX_PX) and save it.
+    const imageDestUri = `${folderUri}image.jpg`
+    const ctx = ImageManipulator.manipulate(tempUri)
+    ctx.resize({ width: SAVED_IMAGE_MAX_PX })
+    const imageRef = await ctx.renderAsync()
+    const imageResult = await imageRef.saveAsync({
+      format: SaveFormat.JPEG,
+      compress: SAVED_IMAGE_QUALITY,
+    })
+    intermediateImageUri = imageResult.uri
 
-  // 4. Generate thumbnail (long edge = THUMBNAIL_PX) from the same temp source.
-  const thumbDestUri = `${folderUri}thumbnail.jpg`
-  const thumbCtx = ImageManipulator.manipulate(tempUri)
-  thumbCtx.resize({ width: THUMBNAIL_PX })
-  const thumbRef = await thumbCtx.renderAsync()
-  const thumbResult = await thumbRef.saveAsync({
-    format: SaveFormat.JPEG,
-    compress: THUMBNAIL_QUALITY,
-  })
-  await FileSystem.copyAsync({ from: thumbResult.uri, to: thumbDestUri })
+    // 3. Copy the resized result into the permanent folder.
+    //    saveAsync writes to the cache directory; we move it into the scan folder.
+    await FileSystem.copyAsync({ from: imageResult.uri, to: imageDestUri })
 
-  return {
-    imagePath: toRelativePath(imageDestUri),
-    thumbnailPath: toRelativePath(thumbDestUri),
+    // 4. Generate thumbnail (long edge = THUMBNAIL_PX) from the already-downsampled image.
+    //    Downsampling from the 1024px intermediate rather than the raw 12–50MP camera capture
+    //    avoids a second full bitmap decode, cutting peak memory and processing latency.
+    const thumbDestUri = `${folderUri}thumbnail.jpg`
+    const thumbCtx = ImageManipulator.manipulate(imageResult.uri)
+    thumbCtx.resize({ width: THUMBNAIL_PX })
+    const thumbRef = await thumbCtx.renderAsync()
+    const thumbResult = await thumbRef.saveAsync({
+      format: SaveFormat.JPEG,
+      compress: THUMBNAIL_QUALITY,
+    })
+    intermediateThumbUri = thumbResult.uri
+    await FileSystem.copyAsync({ from: thumbResult.uri, to: thumbDestUri })
+
+    return {
+      imagePath: toRelativePath(imageDestUri),
+      thumbnailPath: toRelativePath(thumbDestUri),
+    }
+  } finally {
+    // 5. Clean up temporary intermediate files generated in the cache directory.
+    const cleanupTasks: Promise<unknown>[] = []
+    if (intermediateImageUri) {
+      cleanupTasks.push(
+        FileSystem.deleteAsync(intermediateImageUri, { idempotent: true }).catch(() => {}),
+      )
+    }
+    if (intermediateThumbUri) {
+      cleanupTasks.push(
+        FileSystem.deleteAsync(intermediateThumbUri, { idempotent: true }).catch(() => {}),
+      )
+    }
+    if (cleanupTasks.length > 0) {
+      await Promise.allSettled(cleanupTasks)
+    }
   }
 }
 

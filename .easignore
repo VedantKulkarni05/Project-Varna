@@ -41,3 +41,7 @@ ml-training/
 temp/
 assets/SC/
 assets/testImages/
+
+# Generated native projects (let EAS run CNG prebuild from app.json)
+android/
+ios/

@@ -9,7 +9,6 @@
  *   • Clear medical disclaimer: educational only, not a medical diagnosis
  */
 
-import { learnStyles as styles } from '@/styles/learn.styles'
 import { Ionicons } from '@expo/vector-icons'
 import React, { useState } from 'react'
 import {
@@ -187,42 +186,43 @@ export default function LearnScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingBottom: Math.max(insets.bottom + 100, 120) },
-        ]}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: Math.max(insets.bottom + 100, 120),
+        }}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Lesion Guide</Text>
-          <Text style={styles.headerSubtitle}>
+        <View className="py-3.5">
+          <Text className="text-text-primary font-body-semibold text-2xl mb-1.5">Lesion Guide</Text>
+          <Text className="text-text-secondary font-body text-sublabel leading-[19px]">
             Learn about different types of skin lesions and their characteristics for early detection.
           </Text>
         </View>
 
         {/* Medical Advisory Callout */}
-        <View style={styles.advisoryCard}>
+        <View className="flex-row items-start gap-2.5 bg-surface-tint rounded-card-md border border-primary-light p-3 mb-4">
           <Ionicons name="information-circle-outline" size={20} color="#087C94" />
-          <Text style={styles.advisoryText}>
+          <Text className="flex-1 text-primary font-body text-disclaimer leading-[17px]">
             This guide is for informational screening awareness only. It does not provide medical diagnoses. Always consult a dermatologist for clinical evaluation.
           </Text>
         </View>
 
         {/* Filter Tabs */}
-        <View style={styles.tabsRow}>
+        <View className="flex-row bg-surface rounded-card-md p-1 mb-4">
           {CATEGORY_TABS.map((tab) => {
             const isActive = activeTab === tab.key
             return (
               <TouchableOpacity
                 key={tab.key}
-                style={[styles.tabButton, isActive && styles.tabButtonActive]}
+                className={`flex-1 py-2 items-center rounded-card-sm ${isActive ? 'bg-white shadow-soft' : ''}`}
+                style={isActive ? { elevation: 2 } : undefined}
                 onPress={() => setActiveTab(tab.key)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
+                <Text className={`font-body-semibold text-sublabel ${isActive ? 'text-text-primary' : 'text-text-muted'}`}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -231,43 +231,44 @@ export default function LearnScreen() {
         </View>
 
         {/* Lesion Grid Cards */}
-        <View style={styles.grid}>
+        <View className="gap-3">
           {filteredItems.map((item) => {
             const isExpanded = expandedCode === item.code
             return (
               <TouchableOpacity
                 key={item.code}
-                style={[styles.card, { backgroundColor: item.cardBg }]}
+                className="rounded-card border border-border p-4"
+                style={{ backgroundColor: item.cardBg }}
                 onPress={() => toggleExpand(item.code)}
                 activeOpacity={0.85}
               >
-                <View style={styles.cardHeader}>
-                  <View style={styles.codeBadge}>
-                    <Text style={styles.codeText}>{item.code}</Text>
+                <View className="flex-row justify-between items-center mb-2.5">
+                  <View className="bg-text-primary rounded-lg px-2 py-[3px]">
+                    <Text className="text-text-white font-body-semibold text-caption tracking-[0.5px]">{item.code}</Text>
                   </View>
-                  <View style={[styles.riskBadge, { backgroundColor: item.badgeBg }]}>
-                    <Text style={[styles.riskBadgeText, { color: item.badgeText }]}>
+                  <View className="rounded-[6px] px-2 py-[3px]" style={{ backgroundColor: item.badgeBg }}>
+                    <Text className="font-body-semibold text-micro tracking-[0.4px]" style={{ color: item.badgeText }}>
                       {item.riskLabel}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.cardTitle}>{item.name}</Text>
-                <Text style={styles.cardDescription}>{item.description}</Text>
+                <Text className="text-text-primary font-body-semibold text-base mb-1">{item.name}</Text>
+                <Text className="text-text-secondary font-body text-sublabel leading-[18px]">{item.description}</Text>
 
                 {isExpanded ? (
-                  <View style={styles.featuresSection}>
-                    <Text style={styles.featuresHeading}>Key Visual Signs:</Text>
+                  <View className="mt-3 pt-2.5 border-t border-[#ECEFF0]">
+                    <Text className="text-text-primary font-body-semibold text-disclaimer mb-1.5">Key Visual Signs:</Text>
                     {item.features.map((feat, idx) => (
-                      <View key={idx} style={styles.featureRow}>
+                      <View key={idx} className="flex-row items-start gap-1.5 mb-1">
                         <Ionicons name="checkmark-circle" size={14} color="#087C94" />
-                        <Text style={styles.featureText}>{feat}</Text>
+                        <Text className="flex-1 text-text-secondary-alt font-body text-disclaimer leading-4">{feat}</Text>
                       </View>
                     ))}
                   </View>
                 ) : (
-                  <View style={styles.expandRow}>
-                    <Text style={styles.expandText}>Tap to learn more</Text>
+                  <View className="flex-row items-center justify-between mt-2.5 pt-2 border-t border-[#ECEFF0]">
+                    <Text className="text-text-muted font-body text-caption">Tap to learn more</Text>
                     <Ionicons name="chevron-down" size={14} color="#728085" />
                   </View>
                 )}
@@ -277,9 +278,9 @@ export default function LearnScreen() {
         </View>
 
         {/* ABCDE Screening Reference Card */}
-        <View style={styles.abcdeSection}>
-          <Text style={styles.abcdeTitle}>The ABCDE Rule of Skin Screening</Text>
-          <Text style={styles.abcdeIntro}>
+        <View className="bg-[#F7FAF9] rounded-card-lg border border-border-subtle p-4.5 mt-5">
+          <Text className="text-text-primary font-body-semibold text-base mb-1">The ABCDE Rule of Skin Screening</Text>
+          <Text className="text-text-secondary font-body text-disclaimer leading-[17px] mb-3.5">
             Dermatologists recommend checking your moles regularly using the ABCDE guidelines:
           </Text>
 
@@ -324,15 +325,14 @@ function AbcdeRow({
   desc: string
 }) {
   return (
-    <View style={styles.abcdeRow}>
-      <View style={styles.letterBadge}>
-        <Text style={styles.letterText}>{letter}</Text>
+    <View className="flex-row items-start gap-3 mb-2.5">
+      <View className="w-7 h-7 rounded-full bg-text-link items-center justify-center">
+        <Text className="text-text-white font-body-semibold text-sublabel">{letter}</Text>
       </View>
-      <View style={styles.abcdeCopy}>
-        <Text style={styles.abcdeRowTitle}>{title}</Text>
-        <Text style={styles.abcdeRowDesc}>{desc}</Text>
+      <View className="flex-1">
+        <Text className="text-text-primary font-body-semibold text-sublabel">{title}</Text>
+        <Text className="text-text-secondary font-body text-caption leading-[15px]">{desc}</Text>
       </View>
     </View>
   )
 }
-

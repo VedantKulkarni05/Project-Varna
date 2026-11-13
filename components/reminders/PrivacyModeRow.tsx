@@ -1,7 +1,6 @@
 import React from 'react'
 import { Switch, Text, View } from 'react-native'
 import { COLORS } from '@/styles/theme'
-import { setReminderModalStyles as styles } from '@/styles/setReminderModal.styles'
 
 export interface PrivacyModeRowProps {
   enabled: boolean
@@ -10,10 +9,10 @@ export interface PrivacyModeRowProps {
 
 function PrivacyModeRowComponent({ enabled, onToggle }: PrivacyModeRowProps) {
   return (
-    <View style={styles.privacyRow}>
-      <View style={styles.privacyTextWrap}>
-        <Text style={styles.privacyTitle}>Privacy Mode</Text>
-        <Text style={styles.privacySubtitle}>
+    <View className="flex-row items-center justify-between py-3 border-t border-b border-border mb-4.5">
+      <View className="flex-1 pr-4">
+        <Text className="text-text-primary font-body-semibold text-sm">Privacy Mode</Text>
+        <Text className="text-text-muted font-body text-disclaimer mt-0.5">
           Conceals lesion site and class from lockscreen notifications.
         </Text>
       </View>
@@ -29,4 +28,3 @@ function PrivacyModeRowComponent({ enabled, onToggle }: PrivacyModeRowProps) {
 }
 
 export const PrivacyModeRow = React.memo(PrivacyModeRowComponent)
-

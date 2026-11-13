@@ -16,9 +16,15 @@ const {
   deleteScan,
   getDashboardStats,
   getScanById,
+  listScanIds,
   listScans,
   mergeGuestScans,
+  updateScanNotes,
 } = require('../../src/storage/repositories/scanRepository.ts');
+const {
+  getSettings,
+  updateSettings,
+} = require('../../src/storage/repositories/settingsRepository.ts');
 const { saveScanResultCore } = require('../../src/storage/saveScanResultCore.ts');
 
 class SqliteCliDatabase {
@@ -263,6 +269,72 @@ describe('scan save rollback', () => {
     assert.equal(savedInput.symptomNotes, 'Recent itching');
   });
 
+  test('listScanIds retrieves all non-deleted scan IDs across all owners', async () => {
+    await createScan(db, scanInput('scan-id-1', 'user-1'));
+    await createScan(db, scanInput('scan-id-2', 'user-2'));
+    await createScan(db, scanInput('scan-id-guest', ''));
+
+    const ids = await listScanIds(db);
+    assert.ok(ids.includes('scan-id-1'));
+    assert.ok(ids.includes('scan-id-2'));
+    assert.ok(ids.includes('scan-id-guest'));
+  });
+
+  test('excludes soft-deleted scans from all read and list operations', async () => {
+    await createScan(db, scanInput('scan-active', 'owner-soft'));
+    await createScan(db, scanInput('scan-deleted', 'owner-soft'));
+
+    // Soft-delete scan-deleted
+    await db.runAsync(
+      'UPDATE scans SET deletedAt = ? WHERE id = ?',
+      new Date().toISOString(),
+      'scan-deleted',
+    );
+
+    // getScanById must return null for soft-deleted scan
+    assert.equal(await getScanById(db, 'scan-deleted', 'owner-soft'), null);
+    const active = await getScanById(db, 'scan-active', 'owner-soft');
+    assert.ok(active);
+    assert.equal(active.id, 'scan-active');
+
+    // listScans must exclude soft-deleted scan
+    const list = await listScans(db, { ownerId: 'owner-soft' });
+    assert.equal(list.length, 1);
+    assert.equal(list[0].id, 'scan-active');
+
+    // listScanIds must exclude soft-deleted scan
+    const allIds = await listScanIds(db);
+    assert.ok(allIds.includes('scan-active'));
+    assert.equal(allIds.includes('scan-deleted'), false);
+
+    // updateScanNotes should not mutate soft-deleted scan
+    await updateScanNotes(db, 'scan-deleted', 'mutated note', 'owner-soft');
+    const directRow = await db.getFirstAsync('SELECT symptomNotes FROM scans WHERE id = ?', 'scan-deleted');
+    assert.equal(directRow.symptomNotes, null);
+  });
+
+  test('supports whitespace-trimmed and date-based search queries', async () => {
+    await createScan(db, {
+      ...scanInput('search-target', 'user-search'),
+      topClass: 'Melanoma',
+      createdAt: '2026-11-14T10:30:00.000Z',
+    });
+
+    // Trimmed search
+    const trimmedResults = await listScans(db, { ownerId: 'user-search', search: '   Melanoma   ' });
+    assert.equal(trimmedResults.length, 1);
+    assert.equal(trimmedResults[0].id, 'search-target');
+
+    // Search by partial timestamp
+    const dateResults = await listScans(db, { ownerId: 'user-search', search: '2026-11-14' });
+    assert.equal(dateResults.length, 1);
+    assert.equal(dateResults[0].id, 'search-target');
+
+    // Empty whitespace search returns all without filter
+    const blankResults = await listScans(db, { ownerId: 'user-search', search: '    ' });
+    assert.equal(blankResults.length, 1);
+  });
+
   test('removes permanent photos when the database insert fails', async () => {
     const calls = [];
     await assert.rejects(
@@ -282,5 +354,54 @@ describe('scan save rollback', () => {
       /database unavailable/,
     );
     assert.deepEqual(calls, ['process', 'insert', 'delete:scan-rollback']);
+  });
+});
+
+describe('settings repository integration', () => {
+  let tempDir;
+  let db;
+
+  beforeEach(async () => {
+    tempDir = mkdtempSync(join(tmpdir(), 'varna-settings-test-'));
+    db = new SqliteCliDatabase(join(tempDir, 'test.db'));
+    await db.execAsync(INITIAL_SCHEMA_SQL);
+  });
+
+  afterEach(() => {
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  test('retrieves default initial settings from seeded schema row', async () => {
+    const settings = await getSettings(db);
+    assert.deepEqual(settings, {
+      syncEnabled: false,
+      consentAt: null,
+      consentVersion: null,
+    });
+  });
+
+  test('updates settings and persists consent timestamps accurately', async () => {
+    const consentTime = '2026-11-14T01:00:00.000Z';
+    await updateSettings(db, {
+      syncEnabled: true,
+      consentAt: consentTime,
+      consentVersion: 'v2.1',
+    });
+
+    const updated = await getSettings(db);
+    assert.equal(updated.syncEnabled, true);
+    assert.equal(updated.consentAt, consentTime);
+    assert.equal(updated.consentVersion, 'v2.1');
+
+    // Toggle syncEnabled back to false
+    await updateSettings(db, {
+      syncEnabled: false,
+      consentAt: consentTime,
+      consentVersion: 'v2.1',
+    });
+
+    const toggled = await getSettings(db);
+    assert.equal(toggled.syncEnabled, false);
+    assert.equal(toggled.consentAt, consentTime);
   });
 });

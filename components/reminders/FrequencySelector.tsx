@@ -1,15 +1,17 @@
 import React from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import type { ReminderFrequency } from '@/src/storage/types'
-import { setReminderModalStyles as styles } from '@/styles/setReminderModal.styles'
+
+export type FrequencyOptionValue = ReminderFrequency | 'test_5s'
 
 export interface FrequencyOption {
   label: string
-  value: ReminderFrequency
+  value: FrequencyOptionValue
   hint: string
 }
 
 export const FREQUENCIES: readonly FrequencyOption[] = [
+  { label: '5s (Test)', value: 'test_5s', hint: 'Fires in 5 seconds for quick testing' },
   { label: 'Hourly', value: 'hourly', hint: 'Every 1 hour' },
   { label: 'Daily', value: 'daily', hint: 'Every 24 hours' },
   { label: 'Weekly', value: 'weekly', hint: 'Every 7 days' },
@@ -18,28 +20,38 @@ export const FREQUENCIES: readonly FrequencyOption[] = [
 ] as const
 
 export interface FrequencySelectorProps {
-  selected: ReminderFrequency
-  onSelect: (freq: ReminderFrequency) => void
+  selected: FrequencyOptionValue
+  onSelect: (freq: FrequencyOptionValue) => void
 }
 
 function FrequencySelectorComponent({ selected, onSelect }: FrequencySelectorProps) {
   return (
     <View>
-      <Text style={styles.sectionLabel}>REMINDER FREQUENCY</Text>
-      <View style={styles.frequencyRow}>
+      <Text className="text-text-muted font-body-semibold text-caption tracking-[0.8px] mb-2">REMINDER FREQUENCY</Text>
+      <View className="flex-row flex-wrap gap-2 mb-4">
         {FREQUENCIES.map((item) => {
           const isSelected = selected === item.value
           return (
             <TouchableOpacity
               key={item.value}
-              style={[styles.freqChip, isSelected && styles.freqChipSelected]}
+              className={`px-3.5 py-2.5 rounded-card-sm border ${
+                isSelected
+                  ? 'bg-primary-light border-cyan'
+                  : 'bg-surface-alt border-border'
+              }`}
               onPress={() => onSelect(item.value)}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`${item.label} frequency`}
             >
-              <Text style={[styles.freqChipText, isSelected && styles.freqChipTextSelected]}>
+              <Text
+                className={`text-sublabel ${
+                  isSelected
+                    ? 'text-primary font-body-semibold'
+                    : 'text-text-secondary font-heading-medium'
+                }`}
+              >
                 {item.label}
               </Text>
             </TouchableOpacity>

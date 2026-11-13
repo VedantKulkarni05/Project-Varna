@@ -2,7 +2,6 @@ import { mergeGuestScans } from '@/src/storage'
 import { useSession } from '@/src/context/SessionContext'
 import { useAuth, useClerk, useSignIn } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
-import * as Haptics from 'expo-haptics'
 import { Link, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useEffect, useState } from 'react'
@@ -19,14 +18,11 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AuthLogo from '@/assets/logo/InnerLogo-Main.png'
-
-function isSessionExistsError(error: { code?: string; message?: string } | null | undefined) {
-  if (!error) return false
-  return (
-    error.code === 'session_exists' ||
-    /already\s+signed\s+in/i.test(error.message ?? '')
-  )
-}
+import {
+  completeAuthAndNavigate,
+  getAuthErrorMessage,
+  isSessionExistsError,
+} from './_authHelpers'
 
 export default function LoginScreen() {
   const router = useRouter()
@@ -59,32 +55,19 @@ export default function LoginScreen() {
   }, [isLoaded, isSignedIn, userId, user, db, router, setSignedInSession])
 
   const goToHome = async (targetUserId?: string) => {
-    try {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-    } catch {}
-    const finalUserId =
-      targetUserId ||
-      userId ||
-      user?.id ||
-      session?.user?.id ||
-      client?.sessions?.find((s) => s.id === signIn?.createdSessionId)?.user?.id
-    if (finalUserId) {
-      try {
-        await setSignedInSession({
-          id: finalUserId,
-          email: emailAddress || user?.primaryEmailAddress?.emailAddress || null,
-          fullName:
-            user?.fullName ||
-            [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
-            null,
-          username: user?.username ?? null,
-        })
-        await mergeGuestScans(db, finalUserId)
-      } catch (err) {
-        console.warn('[Login] Guest scan merge / session save failed:', err)
-      }
-    }
-    router.replace('/(tabs)')
+    await completeAuthAndNavigate({
+      db,
+      router,
+      setSignedInSession,
+      mergeGuestScans,
+      targetUserId,
+      userId,
+      user,
+      session,
+      client,
+      createdSessionId: signIn?.createdSessionId,
+      emailAddress,
+    })
   }
 
   const handleSignIn = async () => {
@@ -151,12 +134,12 @@ export default function LoginScreen() {
         'Your sign-in requires additional verification. Please complete the required step.'
       )
       setIsSubmitting(false)
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isSessionExistsError(err)) {
         await goToHome()
         return
       }
-      setErrorMsg(err?.message ?? 'An unexpected error occurred. Please try again.')
+      setErrorMsg(getAuthErrorMessage(err))
       setIsSubmitting(false)
     }
   }

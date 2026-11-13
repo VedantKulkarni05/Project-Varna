@@ -2,7 +2,6 @@ import React from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { COLORS } from '@/styles/theme'
-import { setReminderModalStyles as styles } from '@/styles/setReminderModal.styles'
 
 export interface CustomOffsetOption {
   label: string
@@ -25,22 +24,32 @@ export interface CustomIntervalPickerProps {
 
 function CustomIntervalPickerComponent({ days, onChangeDays }: CustomIntervalPickerProps) {
   return (
-    <View style={styles.customSection}>
-      <Text style={styles.sectionLabel}>CUSTOM INTERVAL PRESETS</Text>
-      <View style={styles.customChipsRow}>
+    <View className="mb-4">
+      <Text className="text-text-muted font-body-semibold text-caption tracking-[0.8px] mb-2">CUSTOM INTERVAL PRESETS</Text>
+      <View className="flex-row flex-wrap gap-2">
         {CUSTOM_OFFSETS.map((item) => {
           const isSelected = days === item.days
           return (
             <TouchableOpacity
               key={item.days}
-              style={[styles.customChip, isSelected && styles.customChipSelected]}
+              className={`px-3 py-2 rounded-card-sm border ${
+                isSelected
+                  ? 'bg-primary-light border-cyan'
+                  : 'bg-surface-alt border-border'
+              }`}
               onPress={() => onChangeDays(item.days)}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`${item.label} preset`}
             >
-              <Text style={[styles.customChipText, isSelected && styles.customChipTextSelected]}>
+              <Text
+                className={`text-xs ${
+                  isSelected
+                    ? 'text-primary font-body-semibold'
+                    : 'text-text-secondary font-heading-medium'
+                }`}
+              >
                 {item.label}
               </Text>
             </TouchableOpacity>
@@ -48,22 +57,22 @@ function CustomIntervalPickerComponent({ days, onChangeDays }: CustomIntervalPic
         })}
       </View>
 
-      <View style={styles.stepperContainer}>
-        <Text style={styles.stepperLabel}>Fine-tune interval:</Text>
-        <View style={styles.stepperControls}>
+      <View className="flex-row items-center justify-between mt-2.5 bg-surface-alt px-3 py-2 rounded-card-sm border border-border">
+        <Text className="text-text-secondary font-body-semibold text-xs">Fine-tune interval:</Text>
+        <View className="flex-row items-center gap-2.5">
           <TouchableOpacity
-            style={styles.stepperBtn}
+            className="w-7 h-7 rounded-full bg-surface border border-border items-center justify-center"
             onPress={() => onChangeDays(Math.max(1, days - 1))}
             accessibilityLabel="Decrease days"
             accessibilityRole="button"
           >
             <Ionicons name="remove" size={16} color={COLORS.primary} />
           </TouchableOpacity>
-          <Text style={styles.stepperValue}>
+          <Text className="text-text-primary font-body-semibold text-sublabel min-w-[56px] text-center">
             {days} {days === 1 ? 'day' : 'days'}
           </Text>
           <TouchableOpacity
-            style={styles.stepperBtn}
+            className="w-7 h-7 rounded-full bg-surface border border-border items-center justify-center"
             onPress={() => onChangeDays(Math.min(365, days + 1))}
             accessibilityLabel="Increase days"
             accessibilityRole="button"
@@ -77,4 +86,3 @@ function CustomIntervalPickerComponent({ days, onChangeDays }: CustomIntervalPic
 }
 
 export const CustomIntervalPicker = React.memo(CustomIntervalPickerComponent)
-
