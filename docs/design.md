@@ -399,30 +399,19 @@ To properly match Figma node `6:118` in code:
 
 ### Find a Dermatologist
 
-**Layout Structure:**
-- Top bar: Back arrow, "Find a Dermatologist" title, profile avatar
-- Description: "Connect with certified specialists for a professional evaluation"
-- Search bar: Location/zip code search with location icon
-- Map view: Interactive map showing dermatologist locations with pins
-- "Use Current Location" button overlaid on map
-- Specialist list: Scrollable cards below map
-  - Each card: Doctor photo, name, specialty, distance, rating, light badge, "Book" button
+The current [finder screen](../app/find-dermatologist.tsx) opens external Maps searches and medical organisation websites.
 
-**Visual Elements:**
-- Map: Full-width embedded map with teal location pins
-- Search bar: White rounded input with icon
-- Location button: Small white pill button with location icon
-- Doctor cards: White background, horizontal layout, rounded corners
-- Badges: Light teal pills ("Available Soon", "Next Avail: Tomorrow")
-- Book buttons: Dark pill buttons, right-aligned
-- Rating stars: Small yellow stars with numeric rating
+**Layout:**
+- Back control and small Varna wordmark above a left-aligned serif heading.
+- A pale teal search area with a city/postcode field and dark Search in Maps button.
+- A separate Find clinics near me action and plain specialty-search rows.
+- Professional directory links separated by thin rules, followed by a numbered appointment checklist.
+- A scrollable white canvas, safe-area spacing, and a bounded content width on larger displays.
 
-**Typography:**
-- Title: Large sans-serif bold
-- Description: Medium sans-serif regular
-- Doctor names: Medium sans-serif semibold
-- Specialty/distance: Small gray sans-serif regular
-- Badge text: Small sans-serif regular
+**Typography and surfaces:**
+- Cormorant Garamond Medium for the main heading; Plus Jakarta Sans for labels and supporting copy.
+- Teal accents, neutral body text, and minimal borders without decorative shadows.
+- Content and touch targets can grow with text scaling; the form supports keyboard submission.
 
 ### Bottom Tab Navigation
 

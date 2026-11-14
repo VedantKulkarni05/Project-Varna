@@ -5,6 +5,7 @@
  * embedded camera card and actions above the floating tab bar.
  */
 
+import { getPreviewControls } from '@/src/camera/previewControls'
 import ScanViewfinder from '@/components/scan/ScanViewfinder'
 import type { SkinAssessmentResult } from '@/src/ml'
 import { runSkinAssessment } from '@/src/ml'
@@ -18,10 +19,11 @@ import * as Haptics from 'expo-haptics'
 import * as ImagePicker from 'expo-image-picker'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -55,6 +57,10 @@ export default function ScanScreen() {
   const [isSaving, setIsSaving] = useState(false)
   const [zoom, setZoom] = useState(1.0)
   const [isTorchOn, setIsTorchOn] = useState(false)
+  const [appState, setAppState] = useState(AppState.currentState)
+  const [readyDeviceId, setReadyDeviceId] = useState<string | null>(null)
+  const [isCapturing, setIsCapturing] = useState(false)
+  const captureInFlight = useRef(false)
   const [cameraPosition, setCameraPosition] = useState<'back' | 'front'>('back')
 
   const isSavingRef = useRef(false)
@@ -65,6 +71,17 @@ export default function ScanScreen() {
   const device = cameraPosition === 'back' ? backDevice : frontDevice
   const { hasPermission, requestPermission } = useCameraPermission()
   const photoOutput = usePhotoOutput()
+  const isCameraActive = hasPermission && isFocused && appState === 'active' && !isLoading && !result && !error
+  const isCameraReady = isCameraActive && !!device && readyDeviceId === device.id
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', setAppState)
+    return () => subscription.remove()
+  }, [])
+
+  useEffect(() => {
+    if (!isCameraActive || !hasPermission) setReadyDeviceId(null)
+  }, [isCameraActive, hasPermission])
 
   // ─── Assessment Logic ───────────────────────────────────────────────────────
 
@@ -85,10 +102,19 @@ export default function ScanScreen() {
   }
 
   const handleCapture = async () => {
-    if (!photoOutput) { setError('Camera not ready'); return }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    const photoFile = await photoOutput.capturePhotoToFile({}, {})
-    await performAssessment(photoFile.filePath)
+    if (!isCameraReady || captureInFlight.current) return
+    captureInFlight.current = true
+    setIsCapturing(true)
+    try {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+      const photoFile = await photoOutput.capturePhotoToFile({}, {})
+      await performAssessment(photoFile.filePath)
+    } catch {
+      Alert.alert('Could not take photo', 'Wait for the camera preview, then try again.')
+    } finally {
+      captureInFlight.current = false
+      setIsCapturing(false)
+    }
   }
 
   const handleGalleryUpload = async () => {
@@ -105,6 +131,7 @@ export default function ScanScreen() {
   }
 
   const handleZoomChange = (targetZoom: number) => {
+    if (!isCameraReady || isCapturing) return
     if (zoom !== targetZoom) {
       void Haptics.selectionAsync()
       setZoom(targetZoom)
@@ -112,11 +139,14 @@ export default function ScanScreen() {
   }
 
   const handleToggleTorch = () => {
+    if (!isCameraReady || isCapturing || !device?.hasTorch) return
     void Haptics.selectionAsync()
     setIsTorchOn(t => !t)
   }
 
   const handleSwitchCamera = () => {
+    if (!isCameraReady || isCapturing) return
+    setReadyDeviceId(null)
     void Haptics.selectionAsync()
     setIsTorchOn(false)
     setZoom(1.0)
@@ -228,23 +258,36 @@ export default function ScanScreen() {
 
         <ScanViewfinder
           isCameraAvailable={isCameraAvailable}
-          canUseTorch={!!device?.hasTorch}
+          canUseTorch={isCameraReady && !isCapturing && !!device?.hasTorch}
           isTorchOn={isTorchOn}
           onToggleTorch={handleToggleTorch}
-          canSwitchCamera={!!backDevice && !!frontDevice}
+          canSwitchCamera={isCameraReady && !isCapturing && !!backDevice && !!frontDevice}
           onSwitchCamera={handleSwitchCamera}
           zoom={zoom}
-          canZoom={!!device && device.maxZoom >= 2}
+          canZoom={isCameraReady && !isCapturing && !!device && device.maxZoom >= 2}
           onZoomChange={handleZoomChange}
         >
           {hasPermission && device ? (
             <Camera
+              key={device.id}
               style={StyleSheet.absoluteFill}
               device={device}
-              isActive={isFocused && !isLoading}
+              isActive={isCameraActive}
+              onPreviewStarted={() => { if (isCameraActive) setReadyDeviceId(device.id) }}
+              onPreviewStopped={() => setReadyDeviceId(current => current === device.id ? null : current)}
+              onStopped={() => setReadyDeviceId(current => current === device.id ? null : current)}
+              onInterruptionStarted={() => setReadyDeviceId(null)}
               outputs={[photoOutput]}
-              zoom={Math.min(device.maxZoom, Math.max(device.minZoom, zoom))}
-              torchMode={isFocused && !isLoading && isTorchOn && device.hasTorch ? 'on' : 'off'}
+              {...getPreviewControls({
+                active: isCameraActive,
+                deviceId: device.id,
+                readyDeviceId,
+                zoom,
+                minZoom: device.minZoom,
+                maxZoom: device.maxZoom,
+                hasTorch: device.hasTorch,
+                torchOn: isTorchOn,
+              })}
               // TextureView allows the preview to scroll and clip to the rounded card on Android.
               implementationMode="compatible"
               pointerEvents="none"
@@ -268,10 +311,10 @@ export default function ScanScreen() {
         <View className="gap-4 mt-8">
           <TouchableOpacity
             onPress={handleCapture}
-            disabled={!isCameraAvailable || isLoading}
+            disabled={!isCameraReady || isCapturing}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !isCameraAvailable || isLoading }}
-            className={`flex-row items-center justify-center gap-2 bg-cta-bg py-4 rounded-full shadow-card ${isCameraAvailable ? '' : 'opacity-40'}`}
+            accessibilityState={{ disabled: !isCameraReady || isCapturing }}
+            className={`flex-row items-center justify-center gap-2 bg-cta-bg py-4 rounded-full shadow-card ${isCameraReady && !isCapturing ? '' : 'opacity-40'}`}
             activeOpacity={0.85}
           >
             <Ionicons name="scan-outline" size={22} color={COLORS.textWhite} />
@@ -279,7 +322,7 @@ export default function ScanScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleGalleryUpload}
-            disabled={isLoading}
+            disabled={isLoading || isCapturing}
             accessibilityRole="button"
             className="flex-row items-center justify-center gap-2 bg-cyan py-4 rounded-full"
             activeOpacity={0.85}

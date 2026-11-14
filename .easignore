@@ -6,6 +6,11 @@
 .claude/
 .vscode/
 .github/
+.agents/
+.codex/
+.idea/
+.history/
+skills-lock.json
 
 # Documentation
 docs/
@@ -31,6 +36,21 @@ node_modules/
 dist/
 web-build/
 coverage/
+*.tsbuildinfo
+.eslintcache
+
+# OS metadata and editor leftovers
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Previously built app packages and local EAS archive inspections
+*.apk
+*.aab
+*.ipa
+/eas-archive/
 
 # Local ML training workspace
 ml-training/
@@ -40,6 +60,10 @@ temp/
 assets/SC/
 assets/Project-Varna-UI-Screenshots/
 assets/testImages/
+assets/architecture/
+
+# Temporary, isolated UI preview entry points (not app routes)
+/*-ui-preview.tsx
 
 # Generated native projects (let EAS run CNG prebuild from app.json)
 android/

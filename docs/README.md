@@ -16,11 +16,6 @@ App documentation is maintained here. The root [README](../README.md) covers the
 | [Gatekeeper specification](ml/gatekeeper-specification.md) | Existing mobile validation policy; app threshold remains `0.575` |
 | [Android memory procedure](testing/android-memory-test.md) | Manual repeated-inference checks on a device |
 
-## Proposed features
-
-- [Find a Dermatologist — feature and implementation roadmap](features/find-dermatologist/README.md) records the planned Supabase architecture and folder structure, shared 630-attempt monthly cap, eight implementation phases, and open access decisions. The integrated feature and its backend are not implemented.
-- [Supabase finder setup](features/find-dermatologist/supabase-setup.md) separates dashboard setup from coding work and explains credentials, protected tables, deployment, and the demonstration ON/OFF procedure.
-
 ## Design and reference material
 
 - [Design notes](design.md) describe visual intent, including some planned layouts. The [screen PDFs](../assets/SC/) and [UI screenshots](../assets/Project-Varna-UI-Screenshots/) remain assets.

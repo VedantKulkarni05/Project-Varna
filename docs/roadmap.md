@@ -25,19 +25,13 @@ Implementation and automated checks are recorded in [current status](current-sta
 - [ ] Review result terminology, loading/error/empty states, accessibility labels, contrast, and text scaling.
 - [ ] Verify a release APK install and the presentation flow on physical hardware.
 
-## Planned dermatologist finder
-
-The [feature roadmap](features/find-dermatologist/README.md) now targets a Supabase Edge Function and PostgreSQL operational tables for basic clinic listings, an administrator-controlled OFF-by-default switch, and a shared **630-attempt monthly cap**. Follow the [Supabase setup guide](features/find-dermatologist/supabase-setup.md) for account configuration, credentials, and deployment responsibilities.
-
-This is planning work only. The app still uses the existing external Maps/directory handoff; Supabase services, integrated listings, native maps/location, and the shared counter are not implemented. The signed-in/guest access rule remains open. This scoped finder plan does not include health-data synchronization or photo backup.
-
 ## Deferred to later stages
 
 - MongoDB/API and optional metadata synchronization.
 - Cloud photo backup.
 - Doctor Mode and PDF reports.
 - Model fine-tuning, fairness re-evaluation, gatekeeper improvement, and inference-pipeline changes, except a narrowly scoped fix for a proven app integration regression.
-- Booking integrations and additional cloud-dependent product features beyond the basic finder plan above.
+- Booking integrations and additional cloud-dependent product features.
 
 Preserve the mobile threshold `0.575`. Kaggle/training calibration values do not override the deployed app manifest.
 

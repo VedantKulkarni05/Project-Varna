@@ -59,11 +59,11 @@ export default function ScanViewfinder({
                 <TouchableOpacity
                   key={value}
                   onPress={() => onZoomChange(value)}
-                  disabled={value === 2 && !canZoom}
+                  disabled={!canZoom}
                   accessibilityRole="button"
                   accessibilityLabel={`${value} times zoom`}
-                  accessibilityState={{ selected: zoom === value, disabled: value === 2 && !canZoom }}
-                  className={`min-w-[40px] min-h-[40px] items-center justify-center rounded-full ${zoom === value ? 'bg-cyan' : ''} ${value === 2 && !canZoom ? 'opacity-40' : ''}`}
+                  accessibilityState={{ selected: zoom === value, disabled: !canZoom }}
+                  className={`min-w-[40px] min-h-[40px] items-center justify-center rounded-full ${zoom === value ? 'bg-cyan' : ''} ${!canZoom ? 'opacity-40' : ''}`}
                 >
                   <Text className="font-body-semibold text-xs text-text-primary">{value}x</Text>
                 </TouchableOpacity>

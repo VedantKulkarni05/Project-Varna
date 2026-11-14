@@ -7,7 +7,7 @@
 | Location | Responsibility |
 |---|---|
 | `app/` | Expo Router routes and layouts; screens coordinate navigation, application operations, and UI |
-| `components/<feature>/` | UI with feature-specific data or behavior: scan, auth, profile, reminders, symptom checker |
+| `components/<feature>/` | UI with feature-specific data or behavior: scan, auth, profile, reminders, symptom checker, dermatologist finder |
 | `components/ui/` | Reserved for general presentation primitives that do not depend on scan/model/storage types |
 | `components/CustomTabBar.tsx` | Navigation shared by the five main tabs |
 | `src/auth/` | Shared authentication helpers and post-authentication coordination |
