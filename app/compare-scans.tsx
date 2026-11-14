@@ -6,7 +6,7 @@
  * changes in size, shape, coloration, or clinical risk over time.
  */
 
-import RiskBadge from '@/components/ui/RiskBadge'
+import RiskBadge from '@/components/scan/RiskBadge'
 import { fmt } from '@/src/ml/resultHelpers'
 import { getScanById, listScans, resolveAbsoluteUri } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'

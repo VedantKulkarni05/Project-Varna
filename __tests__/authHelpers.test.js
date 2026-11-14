@@ -9,7 +9,7 @@ const {
   getAuthErrorMessage,
   generateFallbackUsername,
   completeAuthAndNavigate,
-} = require('../app/(auth)/_authHelpers.ts');
+} = require('../src/auth/authHelpers.ts');
 
 describe('Auth Helpers Module', () => {
   describe('isSessionExistsError', () => {

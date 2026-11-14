@@ -1,6 +1,8 @@
 # Project Varna
 
-**Status:** Stage I Mobile Completion Verified. Fully functional offline on-device screening, multi-layer gatekeeper, local SQLite persistence, multi-account data isolation, production Clerk authentication with guest-to-account scan merging, and all 9 target UI flows are implemented and verified.
+**Status (reviewed November 14, 2026):** The main mobile flows, local SQLite persistence, Clerk authentication, on-device inference, and supporting screens are implemented. Physical-device acceptance remains a separate verification task. Current-semester work is app polishing, debugging, and verification; model and gatekeeper improvement is deferred to the next stage/semester.
+
+Start with the [documentation index](docs/README.md) for [current status](docs/current-status.md), [architecture](docs/architecture/README.md), [development rules](docs/contributing.md), and the [roadmap](docs/roadmap.md). Earlier audits and plans are preserved in the [archive](docs/archive/README.md).
 
 <p align="center">
   <img src="./assets/logo/Banner.png" alt="Project Logo">
@@ -25,21 +27,21 @@ Project Varna is a privacy-focused mobile application for early-stage skin lesio
 ## Features
 
 - **Fully Offline Inference:** On-device machine learning inference using TensorFlow Lite (`react-native-fast-tflite`) with MobileNetV3 backbone (`projectVarnaNet_float32.tflite`).
-- **Multi-Layer Gatekeeper:** Real-time dual color-space skin detection (YCrCb / HSV), structural variance, edge-density filtering, and post-inference entropy validation to reject invalid or blurry inputs.
-- **Fairness-Aware Classification:** 8 skin lesion categories with aggregate risk scoring and calibrated clinical decision thresholding (`0.2550`).
+- **Multi-Layer Gatekeeper:** Capture-time dual color-space skin detection (YCrCb / HSV), structural variance, edge-density filtering, and post-inference entropy validation to reject invalid or blurry inputs.
+- **Eight-Class Classification:** Aggregate risk scoring uses the mobile app threshold `0.575`, read from `assets/models/model_manifest.json`. Training/Kaggle materials may describe a separate `0.2550` value; it is not the deployed mobile app threshold.
 - **Robust Local Persistence:** SQLite database (`expo-sqlite`) with app-private filesystem photo storage, transaction rollbacks, relative paths, and orphan photo cleanup on startup.
-- **Production-Ready Authentication & Guest Merge:** Clerk authentication with Full Name collection, optional & auto-generated unique Username support, 6-digit OTP email verification, secure session management, and automatic **Guest-to-Account Scan Merge** (`mergeGuestScans`) when creating an account or signing in.
+- **Authentication & Guest Merge:** Clerk authentication with Full Name collection, optional & auto-generated unique Username support, 6-digit OTP email verification, secure session management, and automatic **Guest-to-Account Scan Merge** (`mergeGuestScans`) when creating an account or signing in.
 - **Complete Screen Flows:** All 9 design-referenced flows implemented:
-  1. **Onboarding:** 3-step introductory flow with medical disclaimer and guest screening mode.
-  2. **Dashboard:** Active streak calculation (with 1-day grace period), 3 summary statistics cards, recent scan carousel, and background model preloading.
-  3. **Skin Scan:** Vision Camera with live torch toggle, 1x/2x Macro zoom toggle, 2D anatomical body map selector (Anterior & Posterior), and gallery fallback.
+  1. **Onboarding:** Introductory flow with medical disclaimer and guest screening mode.
+  2. **Dashboard:** Active streak calculation (with 1-day grace period), 3 summary statistics cards, recent scan list, and background model preloading.
+  3. **Skin Scan:** Scrollable PDF-based layout with a contained Vision Camera preview, torch, front/back switching, 1x/2x zoom, and gallery fallback.
   4. **Urgent Result & Assessment:** Risk breakdown, confidence scoring, actionable clinical next steps, and concurrency-locked saving.
-  5. **Scan History & Detail:** Multi-criteria filtering (risk level, body site, search query), editable symptom notes, full-resolution inspection, and single scan deletion.
-  6. **Compare Scans / Evolution:** Side-by-side comparison of baseline vs current lesion scans to track morphological changes over time.
+  5. **Scan History & Detail:** Risk filtering and text search, editable symptom notes, saved-image display, and single scan deletion.
+  6. **Compare Scans / Evolution:** Side-by-side saved images and model risk outputs for visual review.
   7. **Symptom Checker:** 3-step pre-scan clinical questionnaire (body zone, duration, recent changes) carried directly into image metadata.
-  8. **Find a Dermatologist:** One-tap GPS auto-detection via Google Maps (`geo:0,0?q=...`), custom City/Zip code search, specialty filter chips, accredited registries (AAD, Skin Cancer Foundation), and visit preparation checklist.
+  8. **Find a Dermatologist:** Google Maps near-me handoff (`geo:0,0?q=...`), custom City/Zip code search, specialty filter chips, registry links (AAD, Skin Cancer Foundation), and visit preparation checklist.
   9. **Profile & Data Privacy:** Signed-in vs Guest user cards, inline display name editing, `@username` badge, local data export to JSON, and permanent data erasure with photo purging.
-- **Privacy-First Data Isolation:** Zero cloud uploads. Multi-account ownership boundaries isolate data between different Clerk accounts and anonymous guest mode. Graceful offline fallback allows complete app exploration without cloud credentials.
+- **Local Health Data & Owner Isolation:** Scan records, reminders, and photos are scoped to accounts or guest mode. Assessment and health storage remain local; authentication uses Clerk and the root layout requires a configured publishable key. JSON export and text sharing are explicit user actions.
 
 ## Architecture
 
@@ -68,7 +70,7 @@ On-Device Inference (ProjectVarnaNet via TensorFlow Lite)
 Post-Inference Gatekeeper (Entropy & Confidence Checks)
                  │
                  ▼
-Risk Assessment Logic (Malignancy Threshold Evaluation: 0.2550)
+Risk Assessment Logic (Mobile App Threshold: 0.575)
                  │
                  ▼
 Results Display (Urgent Result / Detailed Card / Symptom Notes)
@@ -77,7 +79,7 @@ Results Display (Urgent Result / Detailed Card / Symptom Notes)
 Local Storage (SQLite Transaction + App-Private Filesystem Photo)
 ```
 
-For complete technical specifications, dual-color space formulas, edge density ranges, and clinical recalibration details, see the [Gatekeeper Technical Specification](./Docs/GATEKEEPER_SPECIFICATION.md).
+For complete technical specifications, dual-color space formulas, edge density ranges, and clinical recalibration details, see the [Gatekeeper Technical Specification](docs/ml/gatekeeper-specification.md).
 
 ## Tech Stack
 
@@ -103,25 +105,25 @@ For complete technical specifications, dual-color space formulas, edge density r
 - Format: TensorFlow Lite (`projectVarnaNet_float32.tflite`, 224x224x3 input)
 - Classification: 8 skin lesion categories with aggregate risk scoring
 
-### Verification & Test Suite (November 5, 2026)
+### Verification
 
-- `npm test`: **49 tests passed** (14 test suites, 0 failures, 100% passing)
-- `npm run typecheck`: **Passed cleanly** (0 errors)
-- `tsc --noEmit --noUnusedLocals --noUnusedParameters`: **Passed** (0 unused locals/parameters)
-- `npm run lint`: **Passed cleanly** (0 errors, 0 warnings across all directories)
-- `npx expo export -p android`: **Bundling verified** (1,746 modules and 50 assets bundled cleanly into 6.09 MB Hermes bytecode)
+See [current status](docs/current-status.md#verification-evidence) for dated test, TypeScript, lint, and Android bundling evidence. Earlier results remain in the [archived roadmap](docs/archive/mobile-completion-roadmap.md). Native device acceptance is still pending.
 
 ### Authentication & Cloud Boundary
 
 - Clerk for user authentication with local owner ID scoping.
-- Graceful missing-key fallback allows offline guest testing when `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` is not set.
+- `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` is required by the current root layout. If it is missing, the app displays a configuration screen before routes and guest mode are available.
 - All health scan data and images remain 100% on-device in local SQLite and app storage; cloud backup and server sync are explicitly deferred to Stage II.
+
+### Planned for Later Stages
+
+MongoDB/API and optional metadata sync, cloud photo backup, Doctor Mode, and PDF reports are planned for later stages. This semester is limited to improving, polishing, debugging, and verifying the existing app. Model fine-tuning, gatekeeper improvement, and inference changes are deferred to the next stage/semester except for proven app integration regressions.
 
 ## Setup Instructions
 
 ### Prerequisites
 
-- Node.js (v18 or higher)
+- Node.js 20.19.4 or higher (required by the installed React Native version)
 - npm or yarn
 - EAS CLI: `npm install -g eas-cli`
 - Android device or Android Studio emulator (for native development build)

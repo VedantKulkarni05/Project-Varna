@@ -26,7 +26,7 @@ import {
   generateFallbackUsername,
   getAuthErrorMessage,
   isSessionExistsError,
-} from './_authHelpers'
+} from '@/src/auth/authHelpers'
 
 export default function RegisterScreen() {
   const router = useRouter()

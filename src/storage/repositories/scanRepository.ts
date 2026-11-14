@@ -131,23 +131,26 @@ export async function deleteScan(
 /**
  * Deletes all scan rows for an owner and, optionally, all their photo files.
  *
- * The optional `onDeleteAllPhotos` callback is called *after* the rows are
- * removed, giving the caller a chance to wipe the scans folder entirely.
+ * The optional `onDeletePhotos` callback receives only this owner's scan IDs
+ * after their rows are removed. Photo cleanup must preserve other owners' files.
  *
  * @param db                 Open SQLite database handle.
  * @param ownerId            Owner guard — defaults to guest ('').
- * @param onDeleteAllPhotos  Optional async callback invoked after all rows are
- *                           deleted. Use it to remove the scans root folder.
+ * @param onDeletePhotos    Optional async callback invoked with the deleted IDs.
  */
 export async function deleteAllScans(
   db: SQLiteDatabase,
   ownerId = '',
-  onDeleteAllPhotos?: () => Promise<void>,
+  onDeletePhotos?: (scanIds: readonly string[]) => Promise<void>,
 ): Promise<void> {
+  // Include previously soft-deleted records so their photo folders are also removed.
+  const rows = onDeletePhotos
+    ? await db.getAllAsync<{ id: string }>('SELECT id FROM scans WHERE ownerId = ?', [ownerId])
+    : []
   await db.runAsync('DELETE FROM scans WHERE ownerId = ?', ownerId)
 
-  if (onDeleteAllPhotos) {
-    await onDeleteAllPhotos()
+  if (onDeletePhotos) {
+    await onDeletePhotos(rows.map(row => row.id))
   }
 }
 

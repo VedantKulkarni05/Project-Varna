@@ -9,7 +9,7 @@
  *   • "Recent Scans" label + scan rows (white card, thumbnail, badge)
  */
 
-import ScanThumbnailCard from '@/components/ui/ScanThumbnailCard'
+import ScanThumbnailCard from '@/components/scan/ScanThumbnailCard'
 import { preloadModel } from '@/src/ml'
 import { getDashboardStats, listScans, mergeGuestScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
@@ -155,7 +155,9 @@ export default function DashboardScreen() {
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 14,
-          paddingBottom: Math.max(insets.bottom + 100, 120),
+          // CustomTabBar is absolutely positioned, so reserve room for it and
+          // a little extra scroll space below the final dashboard item.
+          paddingBottom: Math.max(insets.bottom + 140, 160),
         }}
         refreshControl={
           <RefreshControl

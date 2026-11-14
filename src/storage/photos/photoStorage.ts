@@ -5,7 +5,7 @@
  *   - Copy the temporary capture into a permanent, app-private scan folder
  *   - Resize the saved image and generate a thumbnail
  *   - Delete a single scan's photo folder
- *   - Delete every scan folder (for "delete all my data")
+ *   - Delete every scan folder for an explicit device-wide reset
  *   - Sweep orphaned folders whose scan IDs are no longer in the database
  *
  * DESIGN NOTES
@@ -182,7 +182,8 @@ export async function deleteScanPhotos(scanId: string): Promise<void> {
 
 /**
  * Deletes the entire scans root folder.
- * Use for "Delete all my data" — wipes every photo at once.
+ * Device-wide operation: wipes photos belonging to every owner. Account privacy
+ * actions must use deleteUserData() and its per-scan photo cleanup instead.
  */
 export async function deleteAllPhotos(): Promise<void> {
   const rootUri = scansRootUri()

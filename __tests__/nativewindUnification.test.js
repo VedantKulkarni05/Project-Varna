@@ -223,7 +223,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       'app/(tabs)/learn.tsx',
       'app/(tabs)/profile.tsx',
       'app/(tabs)/scan/index.tsx',
-      'app/(tabs)/scan/UrgentResult.tsx',
+      'components/scan/UrgentResult.tsx',
       'app/compare-scans.tsx',
       'app/find-dermatologist.tsx',
       'app/reminders.tsx',

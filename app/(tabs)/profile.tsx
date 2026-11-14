@@ -12,31 +12,18 @@
  *   • Primary action: Sign Out (for registered users) or Sign In / Register (for guests)
  */
 
-import { deleteAllPhotos, deleteAllScans, listReminders, listScans, type ScanRecord } from '@/src/storage'
-import { cancelAllReminders } from '@/src/notifications/notificationService'
+import { deleteUserData, exportUserData, listReminders } from '@/src/storage'
 import { useSession } from '@/src/context/SessionContext'
 import { useAuth, useUser } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
-import { Directory, File, Paths } from 'expo-file-system'
 import * as Linking from 'expo-linking'
-import {
-  ANDROID_DOWNLOAD_INITIAL_URI,
-  buildExportFileName,
-  buildScanExportPayload,
-  formatExportFileName,
-  formatExportLocationLabel,
-  isPickerCancelledError,
-  isProtectedAndroidFolderError,
-} from '@/src/utils/dataExport'
 import { HelpModal, PersonalInfoModal, PrivacyModal } from '@/components/profile'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useState } from 'react'
 import {
   Alert,
-  Platform,
   ScrollView,
-  Share,
   Text,
   TouchableOpacity,
   View,
@@ -168,78 +155,22 @@ export default function ProfileScreen() {
     }
   }
 
-  const exportViaFileShare = async (jsonString: string, fileName: string) => {
-    const file = new File(Paths.cache, fileName)
-    try {
-      file.create({ overwrite: true })
-      file.write(jsonString)
-
-      await Share.share({
-        url: file.uri,
-        message: 'Project Varna Skin Health Export (JSON)',
-        title: 'Project Varna — Export Data',
-      })
-    } finally {
-      try {
-        if (file.exists) {
-          file.delete()
-        }
-      } catch {}
-    }
-  }
-
   const handleExportData = async () => {
     try {
       setIsExporting(true)
-      const scans: ScanRecord[] = await listScans(db, { ownerId })
-      const fileName = buildExportFileName()
-      const payload = buildScanExportPayload({
-        ownerId,
-        scans,
+      const result = await exportUserData(db, ownerId, {
+        onProtectedFolder: () => Alert.alert(
+          'Permission Restricted',
+          'Android restricts saving directly into system root folders. Falling back to the share menu.',
+        ),
       })
-      const jsonString = JSON.stringify(payload, null, 2)
-
-      if (Platform.OS === 'android') {
-        let directory: Directory | null = null
-        try {
-          const picked = await Directory.pickDirectoryAsync(ANDROID_DOWNLOAD_INITIAL_URI)
-          if (picked?.uri) {
-            directory = new Directory(picked.uri)
-          }
-        } catch (pickErr) {
-          if (isPickerCancelledError(pickErr)) {
-            return
-          }
-          console.warn('[Profile] Android directory picker fallback to Share Sheet:', pickErr)
-        }
-
-        if (directory) {
-          try {
-            const exportedFile = directory.createFile(fileName, 'application/json')
-            exportedFile.write(jsonString)
-
-            const destinationLabel = formatExportLocationLabel(directory.uri)
-            const savedFileName = formatExportFileName(exportedFile.uri, fileName)
-
-            Alert.alert(
-              'Export Saved',
-              `Your scan data was successfully saved to ${destinationLabel} as "${savedFileName}".`,
-              [{ text: 'OK' }],
-            )
-            return
-          } catch (writeErr) {
-            console.warn('[Profile] Failed to save in selected Android directory:', writeErr)
-            if (isProtectedAndroidFolderError(writeErr)) {
-              Alert.alert(
-                'Permission Restricted',
-                'Android restricts saving directly into system root folders. Falling back to the share menu.',
-              )
-            }
-          }
-        }
+      if (result.status === 'saved') {
+        Alert.alert(
+          'Export Saved',
+          `Your scan data was successfully saved to ${result.destinationLabel} as "${result.fileName}".`,
+          [{ text: 'OK' }],
+        )
       }
-
-      await exportViaFileShare(jsonString, fileName)
     } catch (err) {
       console.error('[Profile] Export data failed:', err)
       Alert.alert('Export Failed', 'Unable to export your data. Please try again.')
@@ -260,8 +191,8 @@ export default function ProfileScreen() {
           onPress: async () => {
             try {
               setIsDeleting(true)
-              await cancelAllReminders(db, ownerId)
-              await deleteAllScans(db, ownerId, () => deleteAllPhotos())
+              await deleteUserData(db, ownerId)
+              setActiveRemindersCount(0)
               setActiveModal('none')
               Alert.alert('Data Deleted', 'All scan history and photo records have been permanently wiped from this device.')
             } catch (err) {
@@ -297,7 +228,8 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingBottom: Math.max(insets.bottom + 100, 120),
+          // CustomTabBar is absolutely positioned and does not reserve layout space.
+          paddingBottom: Math.max(insets.bottom + 140, 160),
         }}
       >
         {/* Header */}

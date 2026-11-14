@@ -1,4 +1,4 @@
-import RiskBadge from '@/components/ui/RiskBadge'
+import RiskBadge from '@/components/scan/RiskBadge'
 import { CLASS_BAR_COLOR, CLASS_DISPLAY_ORDER, fmt, IS_MALIGNANT } from '@/src/ml/resultHelpers'
 import type { LesionClass } from '@/src/ml/types'
 import {

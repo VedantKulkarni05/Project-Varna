@@ -22,7 +22,7 @@ import {
   completeAuthAndNavigate,
   getAuthErrorMessage,
   isSessionExistsError,
-} from './_authHelpers'
+} from '@/src/auth/authHelpers'
 
 export default function LoginScreen() {
   const router = useRouter()

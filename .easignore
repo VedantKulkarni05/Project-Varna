@@ -8,10 +8,8 @@
 .github/
 
 # Documentation
-Docs/
+docs/
 README.md
-ROADMAP.md
-DESIGN.md
 CLAUDE.md
 AGENTS.md
 
@@ -40,6 +38,7 @@ ml-training/
 # Local development artifacts and test-only assets
 temp/
 assets/SC/
+assets/Project-Varna-UI-Screenshots/
 assets/testImages/
 
 # Generated native projects (let EAS run CNG prebuild from app.json)

@@ -26,6 +26,9 @@ const {
   updateSettings,
 } = require('../../src/storage/repositories/settingsRepository.ts');
 const { saveScanResultCore } = require('../../src/storage/saveScanResultCore.ts');
+const { deleteUserData } = require('../../src/storage/userData.ts');
+const { createReminder, listReminders } = require('../../src/storage/repositories/reminderRepository.ts');
+const { setNotificationDriver, resetNotificationDriver } = require('../../src/notifications/notificationDriver.ts');
 
 class SqliteCliDatabase {
   constructor(file) {
@@ -44,8 +47,9 @@ class SqliteCliDatabase {
     return this.query(bindParams(sql, params))[0] ?? null;
   }
 
-  async getAllAsync(sql, params = []) {
-    return this.query(bindParams(sql, params));
+  async getAllAsync(sql, ...params) {
+    const flat = Array.isArray(params[0]) ? params[0] : params;
+    return this.query(bindParams(sql, flat));
   }
 
   execute(sql) {
@@ -214,15 +218,64 @@ describe('scan repository integration', () => {
     assert.notEqual(await getScanById(db, 'guest-scan', ''), null);
   });
 
-  test('deleteAllScans invokes onDeleteAllPhotos callback after rows are removed', async () => {
+  test('deleteAllScans passes only the deleted owner IDs to photo cleanup after removing rows', async () => {
     let callbackCalled = false;
     await createScan(db, scanInput('to-delete'));
-    await deleteAllScans(db, '', async () => {
+    await createScan(db, scanInput('other-owner', 'user-1'));
+    await deleteAllScans(db, '', async (scanIds) => {
       callbackCalled = true;
+      assert.deepEqual(scanIds, ['to-delete']);
+      assert.equal((await listScans(db)).length, 0);
     });
     assert.equal(callbackCalled, true);
     assert.equal((await listScans(db)).length, 0);
+    assert.equal((await listScans(db, { ownerId: 'user-1' })).length, 1);
   });
+
+  for (const ownerToDelete of ['user-a', '']) {
+    test(`privacy deletion preserves other accounts' photos, records, and reminders (${ownerToDelete || 'guest'})`, async () => {
+      const owners = ['user-a', 'user-b', ''];
+      const photos = new Set();
+      const cancelledNotifications = [];
+      for (const [index, ownerId] of owners.entries()) {
+        const scanId = `privacy-scan-${index}`;
+        await createScan(db, scanInput(scanId, ownerId));
+        photos.add(scanId);
+        await createReminder(db, {
+          id: `privacy-reminder-${index}`,
+          ownerId,
+          scanId,
+          frequency: 'weekly',
+          scheduledAt: '2026-11-21T10:00:00.000Z',
+          notificationId: `privacy-notification-${index}`,
+          isPaused: ownerId === 'user-b',
+        });
+      }
+      await createScan(db, scanInput('soft-deleted', ownerToDelete));
+      await db.runAsync('UPDATE scans SET deletedAt = ? WHERE id = ?', '2026-11-13T10:00:00.000Z', 'soft-deleted');
+      photos.add('soft-deleted');
+      setNotificationDriver({
+        async cancelScheduledNotificationAsync(id) { cancelledNotifications.push(id); },
+      });
+      try {
+        await deleteUserData(db, ownerToDelete, async (scanId) => { photos.delete(scanId); });
+      } finally {
+        resetNotificationDriver();
+      }
+      assert.deepEqual(await db.getAllAsync('SELECT id FROM scans WHERE ownerId = ?', [ownerToDelete]), []);
+      assert.deepEqual(await listReminders(db, { ownerId: ownerToDelete }), []);
+      assert.ok(!photos.has('soft-deleted'));
+      const deletedIndex = owners.indexOf(ownerToDelete);
+      assert.deepEqual(cancelledNotifications, [`privacy-notification-${deletedIndex}`]);
+      assert.ok(!photos.has(`privacy-scan-${deletedIndex}`));
+      for (const [index, ownerId] of owners.entries()) {
+        if (ownerId === ownerToDelete) continue;
+        assert.equal((await listScans(db, { ownerId })).length, 1);
+        assert.equal((await listReminders(db, { ownerId })).length, 1);
+        assert.ok(photos.has(`privacy-scan-${index}`));
+      }
+    });
+  }
 
   test('mergeGuestScans transfers guest scans to the newly authenticated owner', async () => {
     await createScan(db, scanInput('guest-1', ''));

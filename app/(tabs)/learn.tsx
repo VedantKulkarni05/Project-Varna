@@ -191,7 +191,8 @@ export default function LearnScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingBottom: Math.max(insets.bottom + 100, 120),
+          // CustomTabBar is absolutely positioned and does not reserve layout space.
+          paddingBottom: Math.max(insets.bottom + 140, 160),
         }}
       >
         {/* Header */}

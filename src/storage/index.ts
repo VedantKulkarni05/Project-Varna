@@ -40,6 +40,8 @@ export {
 } from './auth/sessionStore'
 export type { LocalAuthSession } from './auth/sessionStore'
 export { saveScanResult } from './saveScanResult'
+export { deleteUserData, exportUserData } from './userData'
+export type { UserDataExportResult } from './userData'
 export type { SaveScanDependencies, SaveScanOptions } from './saveScanResultCore'
 export type {
     CreateReminderInput,
