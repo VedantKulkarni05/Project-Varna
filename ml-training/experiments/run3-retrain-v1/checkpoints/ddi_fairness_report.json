@@ -1,0 +1,80 @@
+{
+  "threshold": 0.535,
+  "threshold_selected_on": "validation",
+  "accuracy": 0.4009146341463415,
+  "balanced_accuracy": 0.5285886537649966,
+  "risk_positive_classes": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "score_note": "Risk-positive proxy includes AK; DDI reference endpoint is malignancy.",
+  "overall": {
+    "n": 656,
+    "positives": 171,
+    "negatives": 485,
+    "TP": 136,
+    "FN": 35,
+    "TN": 127,
+    "FP": 358,
+    "accuracy": 0.4009146341463415,
+    "auc": 0.5976125881714596,
+    "sensitivity": 0.7953216374269005,
+    "specificity": 0.2618556701030928,
+    "balanced_accuracy": 0.5285886537649966
+  },
+  "per_group": [
+    {
+      "group": "FST I\u2013II (Light)",
+      "tone_index": 0,
+      "n": 208,
+      "positives": 49,
+      "negatives": 159,
+      "TP": 39,
+      "FN": 10,
+      "TN": 33,
+      "FP": 126,
+      "accuracy": 0.34615384615384615,
+      "auc": 0.583878834552689,
+      "sensitivity": 0.7959183673469388,
+      "specificity": 0.20754716981132076,
+      "balanced_accuracy": 0.5017327685791297
+    },
+    {
+      "group": "FST III\u2013IV (Medium)",
+      "tone_index": 2,
+      "n": 241,
+      "positives": 74,
+      "negatives": 167,
+      "TP": 60,
+      "FN": 14,
+      "TN": 50,
+      "FP": 117,
+      "accuracy": 0.45643153526970953,
+      "auc": 0.6530992069914225,
+      "sensitivity": 0.8108108108108109,
+      "specificity": 0.2994011976047904,
+      "balanced_accuracy": 0.5551060042078007
+    },
+    {
+      "group": "FST V\u2013VI (Dark)",
+      "tone_index": 4,
+      "n": 207,
+      "positives": 48,
+      "negatives": 159,
+      "TP": 37,
+      "FN": 11,
+      "TN": 44,
+      "FP": 115,
+      "accuracy": 0.391304347826087,
+      "auc": 0.5621069182389937,
+      "sensitivity": 0.7708333333333334,
+      "specificity": 0.27672955974842767,
+      "balanced_accuracy": 0.5237814465408805
+    }
+  ],
+  "tpr_gap": 0.039977477477477485,
+  "fpr_gap": 0.09185402779346963,
+  "equalized_odds_gap": 0.09185402779346963
+}

@@ -1,0 +1,452 @@
+{
+  "package": "ProjectVarna ML handoff with GitHub guide",
+  "prepared_on": "2026-12-06",
+  "scope": "All archive entries except this manifest; copied source files are unchanged",
+  "files": [
+    {
+      "path": "ml-training/.gitignore",
+      "size_bytes": 419,
+      "sha256": "f8a172346a450b4540325982fb062d6dadf252385643fc060e720a8a4cb52c9b"
+    },
+    {
+      "path": "ml-training/AGENT_HANDOFF.md",
+      "size_bytes": 4138,
+      "sha256": "1f8028ea0a2abdcb5cdfaae0e3d3470469eaeeac6b1a34d707af1550b4b439de"
+    },
+    {
+      "path": "ml-training/HOW_TO_PUSH_TO_GITHUB.md",
+      "size_bytes": 9852,
+      "sha256": "59c7ec7fdce207f2354eb8fdad6522d92d2445f7a61576d2494d7e3a53de028a"
+    },
+    {
+      "path": "ml-training/README-original.md",
+      "size_bytes": 4396,
+      "sha256": "075aaa91b2ae358eb97c91def89e4b172362f119959e1e0c69cc046ff566b5fa"
+    },
+    {
+      "path": "ml-training/README.md",
+      "size_bytes": 9064,
+      "sha256": "d9a83438e81ecf261b1dc566dee5626e0dc099ff6f2b4e7a8bfbff5b83ffc356"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/best.pth",
+      "size_bytes": 62229189,
+      "sha256": "ac5f11fd97676cba236a83c8dc5cc86da0b9b29ce2d200a2139d57ac7fd9f146"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/ddi_fairness_report.json",
+      "size_bytes": 1967,
+      "sha256": "cf369387c84a74befc318a83d1db56a06887ddd1f67ceeb8a1c0254db349513a"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/ddi_locked_threshold_report.json",
+      "size_bytes": 253,
+      "sha256": "c3c9a90ae39b59f8120a910ea2d4f3c2ca96e574305bedfd4cdb76d904fc9a79"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/test_fairness_report.json",
+      "size_bytes": 4060,
+      "sha256": "4dce5e1ab82818a24c2b961cb95e83b2452fa6058123b0bebcd22dbc6e8054bc"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/test_fairness_report.txt",
+      "size_bytes": 4060,
+      "sha256": "4dce5e1ab82818a24c2b961cb95e83b2452fa6058123b0bebcd22dbc6e8054bc"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/threshold_config.json",
+      "size_bytes": 1744,
+      "sha256": "8500ee07b9dcedcec8e6950d625288a6f70830b2e5f70a1d010a49af2c496627"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/checkpoints/training_history.json",
+      "size_bytes": 12110,
+      "sha256": "292af0695c4bbc45e6ec3b154f8ef159eda2a275559577f51691aa8b160ab2f5"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/ddi_eval.csv",
+      "size_bytes": 43190,
+      "sha256": "a3afdbf6c9e2921bb0baf6e2e5c00d15e9aab8b4bc06ff24ab625adf400f2dd3"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/ddi_predictions.csv",
+      "size_bytes": 55338,
+      "sha256": "b9bf6294f6710b427bc6e801cc0d72141695d8d4cbe394252aa52bd51c9ca02d"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/deduplicated_dataset.csv",
+      "size_bytes": 7370591,
+      "sha256": "a42d7e8e76d5de88d8da2e618d297cbb42509cd3cdc2f15e48b621e5dfb40ddf"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/excluded_duplicate_copies.csv",
+      "size_bytes": 2477684,
+      "sha256": "bd35a199a253314e00946f1186a41bd4f361cbda2d28546db433c40c1c76e425"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/excluded_label_conflicts.csv",
+      "size_bytes": 102785,
+      "sha256": "1cbb073ef382a00b0a1e3a0e0ac19368c6d41b063debf947f8aa4b03e6c71a0b"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/master_dataset.csv",
+      "size_bytes": 5656011,
+      "sha256": "d46a6aa2cdbddf57ddea4415aca345145fd3e7401151f8cea8109b87328eb4a1"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/source_records_with_estimated_tones.csv",
+      "size_bytes": 7180558,
+      "sha256": "3f5523d2401b949af39f62824c3baa4659fd5fe94dbc901a53b0ff737e28f951"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/split_test.csv",
+      "size_bytes": 1124747,
+      "sha256": "3e4f8a32662d1583386679fafe504eacffe0e705c61acac32e9946db2d523c13"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/split_train.csv",
+      "size_bytes": 5137296,
+      "sha256": "deb5e3fb5b46c603311c88585149ecefa3c6edef7a8413f6c791d7d51c23413b"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/datasets/split_val.csv",
+      "size_bytes": 1108844,
+      "sha256": "0ba1c3484014e49923cda249c1979ba2b70e9b5e1566bfadf62ae4b8afd70bdc"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/environment.json",
+      "size_bytes": 92,
+      "sha256": "a4c412725ee261acc5855501351693d922b4fd8f173c84006d1f649c85f031ca"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/export/model_manifest.json",
+      "size_bytes": 567,
+      "sha256": "a3a91195b9904043892a4f885331ee9242f2b1feb2b4d78efa8a3b184a0594f8"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/export/onnx_export_validation.json",
+      "size_bytes": 885,
+      "sha256": "e6ad287689814c190c680ab854d0ea2bb2eea0760fc49e78067e3b4f52f5651f"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/export/project_varn_net.onnx",
+      "size_bytes": 20651148,
+      "sha256": "e110288c74660ada9319a527ab29feba26e0240d9f2539fac4230c1342a08a58"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/export/project_varn_net_float32.tflite",
+      "size_bytes": 20655064,
+      "sha256": "86fdaff5c9647f457fbbd9da08c19d9df5f893bde13de7460615e2243aaf5452"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/export/tflite_export_validation.json",
+      "size_bytes": 1381,
+      "sha256": "3e9418dbaf74cd93e22061da6b0d2a113e81b374db68374b247f6a0ba94092ba"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/confusion_matrix_8class.png",
+      "size_bytes": 89283,
+      "sha256": "2fc883cb60f4d0051e9bc824270ce3d7f7561c477ea0e3d227393fb072433218"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/ddi_fairness_evaluation.png",
+      "size_bytes": 76564,
+      "sha256": "3a8638744eafbb0d6e527100c9a369a17a4e00acae763d569ba6f584b94db85b"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/fairness_by_skin_type.png",
+      "size_bytes": 357084,
+      "sha256": "61d3078b36c70bf8ca6db60ccd806a1e3c2d4003a1a20066745a2832bb0f3ed6"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/fairness_by_skin_type.svg",
+      "size_bytes": 26825,
+      "sha256": "87ecfc21efb4f6eca1cff8218a1250b5fca3ede825a7fa2b40f08bb427a36a90"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/gradcam_examples.png",
+      "size_bytes": 1791571,
+      "sha256": "48484316b0a1a420ca95762133e5290a82f1094a1fca216cafdf6d0895a31492"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/per_class_accuracy.png",
+      "size_bytes": 83293,
+      "sha256": "1afefbb65cae6f196648bba447e4879fba4e242414550f5751c9c12557810e8b"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/threshold_analysis.png",
+      "size_bytes": 243047,
+      "sha256": "8f7fda5e3d772402ecf0918499741a7de6e70fdefb71250f689bded3bcd7055e"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/figures/training_curves.png",
+      "size_bytes": 174561,
+      "sha256": "b00c6253a09148b42c6ee56fb5b9621a19562fc2bd18fee3d8156762844a8174"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/projectvarna-run-3-retrain-v1.ipynb",
+      "size_bytes": 2310166,
+      "sha256": "3ca243f53cc60550cb0658d9ff5bacbefb7da1c6eb05397ef5595fc3db271055"
+    },
+    {
+      "path": "ml-training/experiments/run3-retrain-v1/requirements-environment.txt",
+      "size_bytes": 17880,
+      "sha256": "085c25a8a008e4804c98fb1c2c7bb95dce91df6c01708c39d1a0f9cf4278d125"
+    },
+    {
+      "path": "ml-training/future-work/MODEL_IMPROVEMENTS.md",
+      "size_bytes": 7020,
+      "sha256": "5ef4bde468033ef93be40dbf3f62beb11397d748cb5700fa03f87395836a3255"
+    },
+    {
+      "path": "ml-training/future-work/README.md",
+      "size_bytes": 1044,
+      "sha256": "8f39eba45fd0f01479e2d9ef9a4d6c94a73f49c8fe89c508559f258762d72da7"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/00_REQUIREMENTS_AND_OUTPUTS.md",
+      "size_bytes": 4486,
+      "sha256": "a4ab1196a40dcb5d1eee9062509d400972e28132b5a089838ae06f01fc2738ae"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/01_DATA_COLLECTION_PROTOCOL.md",
+      "size_bytes": 5916,
+      "sha256": "e863ea96e1f5feaa7361c0386e7d91fd8bc96278b615fdef3048e145ce3fae4e"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/02_LABELING_GUIDELINES.md",
+      "size_bytes": 3989,
+      "sha256": "94eeb42f9d8a505de57f26be58bd44f7d1a4663362b1e2496d18f7c342da023b"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/03_CSV_SCHEMAS.md",
+      "size_bytes": 5747,
+      "sha256": "275bd67320b22df3664e8718855fdd1f7373a6cc1831b6eef6b43c5cb49a418e"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/04_DATA_PREPARATION_AND_SPLITS.md",
+      "size_bytes": 4286,
+      "sha256": "159554a382d56217370df8c547ec24adee32ea3a280f7c1e987e4f9bc6727d1b"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/05_TRAINING_AND_MOBILE_INTEGRATION.md",
+      "size_bytes": 4290,
+      "sha256": "bde648ce80d20c10bd22f3e95390f067ffdb8e0b3c2bd8e13e8b8bb5c427e979"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/06_EVALUATION_AND_ACCEPTANCE_TESTS.md",
+      "size_bytes": 4068,
+      "sha256": "ee2ff800b1cf06352ca9804ea190f9902e3ebc334b55f7862610c0ab4a8f4fdd"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/07_AI_AGENT_IMPLEMENTATION_BRIEF.md",
+      "size_bytes": 3367,
+      "sha256": "989b9c1fc49fbb45b43ae64bdcba8ada6321a685a38685eecc16919f4751f645"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/DATA_COLLECTION_GUIDE.txt",
+      "size_bytes": 8137,
+      "sha256": "b7ad21a7b9caac88ff6b60997565d4fbcf05b8451b054106960c3e89a94052a7"
+    },
+    {
+      "path": "ml-training/gatekeeper-docs/README.md",
+      "size_bytes": 2718,
+      "sha256": "80e30be0cc4059bfa424534b912fa01b08b5d2a93dfbf9f61661d58826a63110"
+    },
+    {
+      "path": "ml-training/run3-artifacts/README.md",
+      "size_bytes": 2297,
+      "sha256": "8962d292a6a061010f0ff869e79c799d986368a8a4fed63e844600ef703b9be3"
+    },
+    {
+      "path": "ml-training/run3-artifacts/best.pth",
+      "size_bytes": 62189842,
+      "sha256": "ed8ec7a337280e3baf5ab35330ee32c53d3260a277a18c6fb3fc01825994d0a2"
+    },
+    {
+      "path": "ml-training/run3-artifacts/checkpoint-verification.json",
+      "size_bytes": 2339,
+      "sha256": "73a06f93e9f6f420a7730f6310b646e4a3b1a5b3dc4e8d131516345057015d17"
+    },
+    {
+      "path": "ml-training/run3/RESTORATION.json",
+      "size_bytes": 19078,
+      "sha256": "bb25c75e8409e928c009a59f43f9c17e29d06f76a9cdada96744ed590d88e742"
+    },
+    {
+      "path": "ml-training/run3/RUN3_SETUP.md",
+      "size_bytes": 12516,
+      "sha256": "4a7baca68d31affbd6877ffc8e6616a9db759bbbaf99b54998faca00a3674fda"
+    },
+    {
+      "path": "ml-training/run3/explainability/__init__.py",
+      "size_bytes": 70,
+      "sha256": "3e1d16ed90d5cef09359971b598816bbe18b67931ad6722d6aa2c1979f7c02c4"
+    },
+    {
+      "path": "ml-training/run3/explainability/gradcam_plus_plus.py",
+      "size_bytes": 2385,
+      "sha256": "ff5e5576b2defebd01828531f6a7044e712130e2cd84ce483f6a4ba257029fd7"
+    },
+    {
+      "path": "ml-training/run3/export/__init__.py",
+      "size_bytes": 214,
+      "sha256": "3d1c39e774cd2b0046a454f979f5c31968f2fe6a88d9d5bb090533d4e70d5fb7"
+    },
+    {
+      "path": "ml-training/run3/export/onnx_export.py",
+      "size_bytes": 2509,
+      "sha256": "468eff0153062ab85877c1422f8b282fc7fd14fc77736ad5bcf2227de9760681"
+    },
+    {
+      "path": "ml-training/run3/export/quantize_tflite.py",
+      "size_bytes": 7652,
+      "sha256": "676ecf9c4f2de3a57c50217b13639bf7ba7b0fcfeedca0782080baee681d382f"
+    },
+    {
+      "path": "ml-training/run3/figures/confusion_matrix_9class.png",
+      "size_bytes": 86849,
+      "sha256": "5ad061ca3c9fc5bb17cd28dd20b2fd2faf455e05143b711654adc5788c2019f6"
+    },
+    {
+      "path": "ml-training/run3/figures/fairness_by_skin_type.png",
+      "size_bytes": 114752,
+      "sha256": "0c8574892e51bd6613dc5586c289e1289446a8997a42edd305fbe255ea1e84ea"
+    },
+    {
+      "path": "ml-training/run3/figures/gradcam_examples.png",
+      "size_bytes": 1684394,
+      "sha256": "c7ec9cde9ed14a33f3026695bbf5a3283a6534e37890a2f186f8fa54661cdd31"
+    },
+    {
+      "path": "ml-training/run3/figures/per_class_accuracy.png",
+      "size_bytes": 83156,
+      "sha256": "d7912787728d1d35a7b11ea8f52e15ca3c5c616b18e45e35893fe513912ce08a"
+    },
+    {
+      "path": "ml-training/run3/figures/threshold_analysis.png",
+      "size_bytes": 255451,
+      "sha256": "34a7ecb7ab889a6921336355fd6069b4c23fc536e8091cfe859e1612fbc90e76"
+    },
+    {
+      "path": "ml-training/run3/figures/training_curves.png",
+      "size_bytes": 168615,
+      "sha256": "a258fc31e7cf2456ece929e5c7d07bc0757a7c2eb1b7b1120a5769c5edc3bb70"
+    },
+    {
+      "path": "ml-training/run3/model/__init__.py",
+      "size_bytes": 814,
+      "sha256": "0383b87685c3a786620a93a93d38a754155ca87aedb54281828e15668bd0672f"
+    },
+    {
+      "path": "ml-training/run3/model/class_taxonomy.py",
+      "size_bytes": 4877,
+      "sha256": "d9a1d6ffb0f92224f0e89fb96e6d65b6f767fa0dd1b0683f3b0e25b99726973c"
+    },
+    {
+      "path": "ml-training/run3/model/fairness_attention.py",
+      "size_bytes": 5196,
+      "sha256": "6e87508cbe74ba837436b8cdb8466a499f89354f42710d2949bc0837301d9bd6"
+    },
+    {
+      "path": "ml-training/run3/model/gem_pooling.py",
+      "size_bytes": 1520,
+      "sha256": "98c7d3c8cd00e1c10011072abf3d907b699234d0e7581f4be73498314ac9e3c2"
+    },
+    {
+      "path": "ml-training/run3/model/loss_functions.py",
+      "size_bytes": 9866,
+      "sha256": "7f6879a4c0b1131496de76e5d48ab6ae72114888de46cf612112aec881d96012"
+    },
+    {
+      "path": "ml-training/run3/model/project_varn_net.py",
+      "size_bytes": 9388,
+      "sha256": "53067d5435b2452a2aec9eabf1acf0ee4bf66d87f80efd6cd23a65e837def4d5"
+    },
+    {
+      "path": "ml-training/run3/preprocessing/__init__.py",
+      "size_bytes": 658,
+      "sha256": "0efcf29b4022f68dd4526a0250ec7db96b43b74ebab5e3770ed5f1c97405d092"
+    },
+    {
+      "path": "ml-training/run3/preprocessing/adaptive_normalization.py",
+      "size_bytes": 532,
+      "sha256": "cdd03f5825abeb1730eddf856f7e5981b7066b55ad916663d59ebc258490e0db"
+    },
+    {
+      "path": "ml-training/run3/preprocessing/augmentation_pipeline.py",
+      "size_bytes": 3550,
+      "sha256": "a41830366f350e55c5c401f0972885d9ee8cce400fd783b168dde1e9f6665a83"
+    },
+    {
+      "path": "ml-training/run3/preprocessing/hair_removal.py",
+      "size_bytes": 696,
+      "sha256": "763bc1f2dc41e7d5e48f89c9521cf95bfeea67367675550aa0fcea6979b19a06"
+    },
+    {
+      "path": "ml-training/run3/preprocessing/lesion_segmentation.py",
+      "size_bytes": 687,
+      "sha256": "20101303f9cfc9aef951b892c193aaefec7c46d6f1c156416e68ed3c80371322"
+    },
+    {
+      "path": "ml-training/run3/preprocessing/skin_tone_estimation.py",
+      "size_bytes": 4104,
+      "sha256": "716487eab86ae44ef86ae57e214a1ef61b2f413b084fd4ed790989bded58d7f5"
+    },
+    {
+      "path": "ml-training/run3/projectvarn-new.ipynb",
+      "size_bytes": 191889,
+      "sha256": "025be4652d619fe10ac1342e8a5e489f4f3b17e33f8d6f5a2f833ff8d3627e55"
+    },
+    {
+      "path": "ml-training/run3/requirements-ddi.txt",
+      "size_bytes": 206,
+      "sha256": "07404fb8a980c7d94c732234daed878092c47516b111e644f3ef58e958c66822"
+    },
+    {
+      "path": "ml-training/run3/requirements-export.txt",
+      "size_bytes": 294,
+      "sha256": "81f3f4b80bf6fe0a3e40d67418527d0e8df0136b1cd1c2d677299df303289a5f"
+    },
+    {
+      "path": "ml-training/run3/requirements-notebook.txt",
+      "size_bytes": 462,
+      "sha256": "2a49c8e801a3a70aa55750203dfd6e4b71f6d823507be1a57579fd9285dcfad0"
+    },
+    {
+      "path": "ml-training/run3/tests/test_kaggle_runtime.py",
+      "size_bytes": 9249,
+      "sha256": "83611619394bf7beaaeb9a14c94c92c518c2628b67be418cf83eb974283b0710"
+    },
+    {
+      "path": "ml-training/run3/tests/test_notebook_preparation.py",
+      "size_bytes": 13765,
+      "sha256": "a8059fc3904b595b5ef27a6930686d42724abc0547955aab64bc3117400dc3ad"
+    },
+    {
+      "path": "ml-training/run3/training/__init__.py",
+      "size_bytes": 299,
+      "sha256": "0cffec83c16291496f1d03155943575789dd0dbb3be91f9b9d4755d0ecca1bd3"
+    },
+    {
+      "path": "ml-training/run3/training/callbacks.py",
+      "size_bytes": 1763,
+      "sha256": "dc929c6fa00d31bef1469345371af519accd78c5c5e845ee9d6527efc9eef6b9"
+    },
+    {
+      "path": "ml-training/run3/training/fairness_metrics.py",
+      "size_bytes": 10344,
+      "sha256": "b0fcffebd58a3b4dad93dc7e3c99ef811a28f7d0f4bc09ee07a1d095d6aa6960"
+    },
+    {
+      "path": "ml-training/run3/training/split.py",
+      "size_bytes": 6561,
+      "sha256": "6d1b0965f64a0437786feca33edf5df46af2375bed932e8c1ffe58711a1f897c"
+    },
+    {
+      "path": "ml-training/run3/training/trainer.py",
+      "size_bytes": 3647,
+      "sha256": "dc73e58e338112aa21dd1959e74419c5eaf58561e43345d0a837f759cfb323b3"
+    }
+  ]
+}

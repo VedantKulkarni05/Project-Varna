@@ -1,0 +1,306 @@
+{
+  "restored_on": "2026-12-04",
+  "role": "Main Project Varna lesion-model training source (Run 3)",
+  "source_commit": "84b66ba32e8f9a3048f3ad62da88a84d06a16710",
+  "source_snapshot_date": "2026-10-30",
+  "source_notebook": "ml-training/projectvarn-new.ipynb",
+  "notebook_cells": 90,
+  "deviations": [
+    {
+      "reason": "Remove historical embedded credential; use Kaggle Secrets",
+      "changes": [
+        {
+          "cell_index": 17,
+          "assignments_removed": 1
+        }
+      ]
+    }
+  ],
+  "omitted": "Historical __pycache__ and .pyc files; no training source omitted",
+  "checkpoint_status": "Owner-supplied Run 3 checkpoint received as extracted directory and repackaged into ../run3-artifacts/best.pth; static checks pass; strict PyTorch loading and forward inference pending",
+  "existing_checkpoint_directory": "../best/ preserved unchanged and byte-identical to the owner-supplied extracted checkpoint",
+  "mobile_threshold_unchanged": 0.575,
+  "files": [
+    {
+      "source": "ml-training/explainability/__init__.py",
+      "restored": "run3/explainability/__init__.py",
+      "source_sha256": "3e1d16ed90d5cef09359971b598816bbe18b67931ad6722d6aa2c1979f7c02c4",
+      "restored_sha256": "3e1d16ed90d5cef09359971b598816bbe18b67931ad6722d6aa2c1979f7c02c4",
+      "initial_restoration_path": "run3/explainability/__init__.py",
+      "initial_restoration_sha256": "3e1d16ed90d5cef09359971b598816bbe18b67931ad6722d6aa2c1979f7c02c4"
+    },
+    {
+      "source": "ml-training/explainability/gradcam_plus_plus.py",
+      "restored": "run3/explainability/gradcam_plus_plus.py",
+      "source_sha256": "dcb803d10e96e5da9bd902f2821af880178885ffcc4aa675664203c41a6a8c25",
+      "restored_sha256": "ff5e5576b2defebd01828531f6a7044e712130e2cd84ce483f6a4ba257029fd7",
+      "initial_restoration_path": "run3/explainability/gradcam_plus_plus.py",
+      "initial_restoration_sha256": "dcb803d10e96e5da9bd902f2821af880178885ffcc4aa675664203c41a6a8c25"
+    },
+    {
+      "source": "ml-training/export/__init__.py",
+      "restored": "run3/export/__init__.py",
+      "source_sha256": "3d1c39e774cd2b0046a454f979f5c31968f2fe6a88d9d5bb090533d4e70d5fb7",
+      "restored_sha256": "3d1c39e774cd2b0046a454f979f5c31968f2fe6a88d9d5bb090533d4e70d5fb7",
+      "initial_restoration_path": "run3/export/__init__.py",
+      "initial_restoration_sha256": "3d1c39e774cd2b0046a454f979f5c31968f2fe6a88d9d5bb090533d4e70d5fb7"
+    },
+    {
+      "source": "ml-training/export/onnx_export.py",
+      "restored": "run3/export/onnx_export.py",
+      "source_sha256": "40d8a72ebafb189fc6f41dcaf3dd9dfec502f32caec9de41c77cfed7d17d9f1d",
+      "restored_sha256": "468eff0153062ab85877c1422f8b282fc7fd14fc77736ad5bcf2227de9760681",
+      "initial_restoration_path": "run3/export/onnx_export.py",
+      "initial_restoration_sha256": "40d8a72ebafb189fc6f41dcaf3dd9dfec502f32caec9de41c77cfed7d17d9f1d"
+    },
+    {
+      "source": "ml-training/export/quantize_tflite.py",
+      "restored": "run3/export/quantize_tflite.py",
+      "source_sha256": "50714baca5e24b252db92ba7c5adad92bfa804f6a5a6f15d70e3e709998fe7cf",
+      "restored_sha256": "676ecf9c4f2de3a57c50217b13639bf7ba7b0fcfeedca0782080baee681d382f",
+      "initial_restoration_path": "run3/export/quantize_tflite.py",
+      "initial_restoration_sha256": "50714baca5e24b252db92ba7c5adad92bfa804f6a5a6f15d70e3e709998fe7cf"
+    },
+    {
+      "source": "ml-training/figures/confusion_matrix_9class.png",
+      "restored": "run3/figures/confusion_matrix_9class.png",
+      "source_sha256": "5ad061ca3c9fc5bb17cd28dd20b2fd2faf455e05143b711654adc5788c2019f6",
+      "restored_sha256": "5ad061ca3c9fc5bb17cd28dd20b2fd2faf455e05143b711654adc5788c2019f6",
+      "initial_restoration_path": "run3/figures/confusion_matrix_9class.png",
+      "initial_restoration_sha256": "5ad061ca3c9fc5bb17cd28dd20b2fd2faf455e05143b711654adc5788c2019f6"
+    },
+    {
+      "source": "ml-training/figures/fairness_by_skin_type.png",
+      "restored": "run3/figures/fairness_by_skin_type.png",
+      "source_sha256": "0c8574892e51bd6613dc5586c289e1289446a8997a42edd305fbe255ea1e84ea",
+      "restored_sha256": "0c8574892e51bd6613dc5586c289e1289446a8997a42edd305fbe255ea1e84ea",
+      "initial_restoration_path": "run3/figures/fairness_by_skin_type.png",
+      "initial_restoration_sha256": "0c8574892e51bd6613dc5586c289e1289446a8997a42edd305fbe255ea1e84ea"
+    },
+    {
+      "source": "ml-training/figures/gradcam_examples.png",
+      "restored": "run3/figures/gradcam_examples.png",
+      "source_sha256": "c7ec9cde9ed14a33f3026695bbf5a3283a6534e37890a2f186f8fa54661cdd31",
+      "restored_sha256": "c7ec9cde9ed14a33f3026695bbf5a3283a6534e37890a2f186f8fa54661cdd31",
+      "initial_restoration_path": "run3/figures/gradcam_examples.png",
+      "initial_restoration_sha256": "c7ec9cde9ed14a33f3026695bbf5a3283a6534e37890a2f186f8fa54661cdd31"
+    },
+    {
+      "source": "ml-training/figures/per_class_accuracy.png",
+      "restored": "run3/figures/per_class_accuracy.png",
+      "source_sha256": "d7912787728d1d35a7b11ea8f52e15ca3c5c616b18e45e35893fe513912ce08a",
+      "restored_sha256": "d7912787728d1d35a7b11ea8f52e15ca3c5c616b18e45e35893fe513912ce08a",
+      "initial_restoration_path": "run3/figures/per_class_accuracy.png",
+      "initial_restoration_sha256": "d7912787728d1d35a7b11ea8f52e15ca3c5c616b18e45e35893fe513912ce08a"
+    },
+    {
+      "source": "ml-training/figures/threshold_analysis.png",
+      "restored": "run3/figures/threshold_analysis.png",
+      "source_sha256": "34a7ecb7ab889a6921336355fd6069b4c23fc536e8091cfe859e1612fbc90e76",
+      "restored_sha256": "34a7ecb7ab889a6921336355fd6069b4c23fc536e8091cfe859e1612fbc90e76",
+      "initial_restoration_path": "run3/figures/threshold_analysis.png",
+      "initial_restoration_sha256": "34a7ecb7ab889a6921336355fd6069b4c23fc536e8091cfe859e1612fbc90e76"
+    },
+    {
+      "source": "ml-training/figures/training_curves.png",
+      "restored": "run3/figures/training_curves.png",
+      "source_sha256": "a258fc31e7cf2456ece929e5c7d07bc0757a7c2eb1b7b1120a5769c5edc3bb70",
+      "restored_sha256": "a258fc31e7cf2456ece929e5c7d07bc0757a7c2eb1b7b1120a5769c5edc3bb70",
+      "initial_restoration_path": "run3/figures/training_curves.png",
+      "initial_restoration_sha256": "a258fc31e7cf2456ece929e5c7d07bc0757a7c2eb1b7b1120a5769c5edc3bb70"
+    },
+    {
+      "source": "ml-training/model/__init__.py",
+      "restored": "run3/model/__init__.py",
+      "source_sha256": "8e6f0679650eb8d33d8c7ef10aa17339b555bd5033514685f0d32cf3bfeb96e3",
+      "restored_sha256": "0383b87685c3a786620a93a93d38a754155ca87aedb54281828e15668bd0672f",
+      "initial_restoration_path": "run3/model/__init__.py",
+      "initial_restoration_sha256": "8e6f0679650eb8d33d8c7ef10aa17339b555bd5033514685f0d32cf3bfeb96e3"
+    },
+    {
+      "source": "ml-training/model/class_taxonomy.py",
+      "restored": "run3/model/class_taxonomy.py",
+      "source_sha256": "eb62aa5d66b65367719ae1a43cd975590ad2d057cf3488aea50a6f1e042b0084",
+      "restored_sha256": "d9a1d6ffb0f92224f0e89fb96e6d65b6f767fa0dd1b0683f3b0e25b99726973c",
+      "initial_restoration_path": "run3/model/class_taxonomy.py",
+      "initial_restoration_sha256": "eb62aa5d66b65367719ae1a43cd975590ad2d057cf3488aea50a6f1e042b0084"
+    },
+    {
+      "source": "ml-training/model/fairdermet.py",
+      "restored": "run3/model/project_varn_net.py",
+      "source_sha256": "374cee939b46a78808d8827bb4a74403b96a85d1b41ec27749d1e265c4d24c97",
+      "restored_sha256": "53067d5435b2452a2aec9eabf1acf0ee4bf66d87f80efd6cd23a65e837def4d5",
+      "initial_restoration_path": "run3/model/fairdermet.py",
+      "initial_restoration_sha256": "374cee939b46a78808d8827bb4a74403b96a85d1b41ec27749d1e265c4d24c97"
+    },
+    {
+      "source": "ml-training/model/fairness_attention.py",
+      "restored": "run3/model/fairness_attention.py",
+      "source_sha256": "7f2985bb38e73a3730486e3b24cca71e633778306fccee17d843812f868fa6dc",
+      "restored_sha256": "6e87508cbe74ba837436b8cdb8466a499f89354f42710d2949bc0837301d9bd6",
+      "initial_restoration_path": "run3/model/fairness_attention.py",
+      "initial_restoration_sha256": "7f2985bb38e73a3730486e3b24cca71e633778306fccee17d843812f868fa6dc"
+    },
+    {
+      "source": "ml-training/model/gem_pooling.py",
+      "restored": "run3/model/gem_pooling.py",
+      "source_sha256": "c2a1696dca6523975fcda1f8941f4838e6838424efbcda412ee7e293987481f7",
+      "restored_sha256": "98c7d3c8cd00e1c10011072abf3d907b699234d0e7581f4be73498314ac9e3c2",
+      "initial_restoration_path": "run3/model/gem_pooling.py",
+      "initial_restoration_sha256": "c2a1696dca6523975fcda1f8941f4838e6838424efbcda412ee7e293987481f7"
+    },
+    {
+      "source": "ml-training/model/loss_functions.py",
+      "restored": "run3/model/loss_functions.py",
+      "source_sha256": "6bb9fb64ece8d950e8d8800f5f5252e62e6402e48cb838bed0b7b748ac7fb1a6",
+      "restored_sha256": "7f6879a4c0b1131496de76e5d48ab6ae72114888de46cf612112aec881d96012",
+      "initial_restoration_path": "run3/model/loss_functions.py",
+      "initial_restoration_sha256": "6bb9fb64ece8d950e8d8800f5f5252e62e6402e48cb838bed0b7b748ac7fb1a6"
+    },
+    {
+      "source": "ml-training/preprocessing/__init__.py",
+      "restored": "run3/preprocessing/__init__.py",
+      "source_sha256": "0efcf29b4022f68dd4526a0250ec7db96b43b74ebab5e3770ed5f1c97405d092",
+      "restored_sha256": "0efcf29b4022f68dd4526a0250ec7db96b43b74ebab5e3770ed5f1c97405d092",
+      "initial_restoration_path": "run3/preprocessing/__init__.py",
+      "initial_restoration_sha256": "0efcf29b4022f68dd4526a0250ec7db96b43b74ebab5e3770ed5f1c97405d092"
+    },
+    {
+      "source": "ml-training/preprocessing/adaptive_normalization.py",
+      "restored": "run3/preprocessing/adaptive_normalization.py",
+      "source_sha256": "cdd03f5825abeb1730eddf856f7e5981b7066b55ad916663d59ebc258490e0db",
+      "restored_sha256": "cdd03f5825abeb1730eddf856f7e5981b7066b55ad916663d59ebc258490e0db",
+      "initial_restoration_path": "run3/preprocessing/adaptive_normalization.py",
+      "initial_restoration_sha256": "cdd03f5825abeb1730eddf856f7e5981b7066b55ad916663d59ebc258490e0db"
+    },
+    {
+      "source": "ml-training/preprocessing/augmentation_pipeline.py",
+      "restored": "run3/preprocessing/augmentation_pipeline.py",
+      "source_sha256": "a41830366f350e55c5c401f0972885d9ee8cce400fd783b168dde1e9f6665a83",
+      "restored_sha256": "a41830366f350e55c5c401f0972885d9ee8cce400fd783b168dde1e9f6665a83",
+      "initial_restoration_path": "run3/preprocessing/augmentation_pipeline.py",
+      "initial_restoration_sha256": "a41830366f350e55c5c401f0972885d9ee8cce400fd783b168dde1e9f6665a83"
+    },
+    {
+      "source": "ml-training/preprocessing/hair_removal.py",
+      "restored": "run3/preprocessing/hair_removal.py",
+      "source_sha256": "763bc1f2dc41e7d5e48f89c9521cf95bfeea67367675550aa0fcea6979b19a06",
+      "restored_sha256": "763bc1f2dc41e7d5e48f89c9521cf95bfeea67367675550aa0fcea6979b19a06",
+      "initial_restoration_path": "run3/preprocessing/hair_removal.py",
+      "initial_restoration_sha256": "763bc1f2dc41e7d5e48f89c9521cf95bfeea67367675550aa0fcea6979b19a06"
+    },
+    {
+      "source": "ml-training/preprocessing/lesion_segmentation.py",
+      "restored": "run3/preprocessing/lesion_segmentation.py",
+      "source_sha256": "20101303f9cfc9aef951b892c193aaefec7c46d6f1c156416e68ed3c80371322",
+      "restored_sha256": "20101303f9cfc9aef951b892c193aaefec7c46d6f1c156416e68ed3c80371322",
+      "initial_restoration_path": "run3/preprocessing/lesion_segmentation.py",
+      "initial_restoration_sha256": "20101303f9cfc9aef951b892c193aaefec7c46d6f1c156416e68ed3c80371322"
+    },
+    {
+      "source": "ml-training/preprocessing/skin_tone_estimation.py",
+      "restored": "run3/preprocessing/skin_tone_estimation.py",
+      "source_sha256": "716487eab86ae44ef86ae57e214a1ef61b2f413b084fd4ed790989bded58d7f5",
+      "restored_sha256": "716487eab86ae44ef86ae57e214a1ef61b2f413b084fd4ed790989bded58d7f5",
+      "initial_restoration_path": "run3/preprocessing/skin_tone_estimation.py",
+      "initial_restoration_sha256": "716487eab86ae44ef86ae57e214a1ef61b2f413b084fd4ed790989bded58d7f5"
+    },
+    {
+      "source": "ml-training/projectvarn-new.ipynb",
+      "restored": "run3/projectvarn-new.ipynb",
+      "source_sha256": "e5a62a03bb9cfe4577fc95155040bc6c322cd461cd8221b5a481b873d462efdf",
+      "restored_sha256": "025be4652d619fe10ac1342e8a5e489f4f3b17e33f8d6f5a2f833ff8d3627e55",
+      "initial_restoration_path": "run3/projectvarn-new.ipynb",
+      "initial_restoration_sha256": "15cfcb27efd9c1d4291e5f9f5d92adb08ee2d7e1d79ea1675155b013b2007242"
+    },
+    {
+      "source": "ml-training/training/__init__.py",
+      "restored": "run3/training/__init__.py",
+      "source_sha256": "0cffec83c16291496f1d03155943575789dd0dbb3be91f9b9d4755d0ecca1bd3",
+      "restored_sha256": "0cffec83c16291496f1d03155943575789dd0dbb3be91f9b9d4755d0ecca1bd3",
+      "initial_restoration_path": "run3/training/__init__.py",
+      "initial_restoration_sha256": "0cffec83c16291496f1d03155943575789dd0dbb3be91f9b9d4755d0ecca1bd3"
+    },
+    {
+      "source": "ml-training/training/callbacks.py",
+      "restored": "run3/training/callbacks.py",
+      "source_sha256": "dc929c6fa00d31bef1469345371af519accd78c5c5e845ee9d6527efc9eef6b9",
+      "restored_sha256": "dc929c6fa00d31bef1469345371af519accd78c5c5e845ee9d6527efc9eef6b9",
+      "initial_restoration_path": "run3/training/callbacks.py",
+      "initial_restoration_sha256": "dc929c6fa00d31bef1469345371af519accd78c5c5e845ee9d6527efc9eef6b9"
+    },
+    {
+      "source": "ml-training/training/fairness_metrics.py",
+      "restored": "run3/training/fairness_metrics.py",
+      "source_sha256": "b0fcffebd58a3b4dad93dc7e3c99ef811a28f7d0f4bc09ee07a1d095d6aa6960",
+      "restored_sha256": "b0fcffebd58a3b4dad93dc7e3c99ef811a28f7d0f4bc09ee07a1d095d6aa6960",
+      "initial_restoration_path": "run3/training/fairness_metrics.py",
+      "initial_restoration_sha256": "b0fcffebd58a3b4dad93dc7e3c99ef811a28f7d0f4bc09ee07a1d095d6aa6960"
+    },
+    {
+      "source": "ml-training/training/split.py",
+      "restored": "run3/training/split.py",
+      "source_sha256": "a1c71aec5353c9c51a8ea8d061edf8ce5386e7e19c7779e940d8f7585878df24",
+      "restored_sha256": "6d1b0965f64a0437786feca33edf5df46af2375bed932e8c1ffe58711a1f897c",
+      "initial_restoration_path": "run3/training/split.py",
+      "initial_restoration_sha256": "a1c71aec5353c9c51a8ea8d061edf8ce5386e7e19c7779e940d8f7585878df24"
+    },
+    {
+      "source": "ml-training/training/trainer.py",
+      "restored": "run3/training/trainer.py",
+      "source_sha256": "dc73e58e338112aa21dd1959e74419c5eaf58561e43345d0a837f759cfb323b3",
+      "restored_sha256": "dc73e58e338112aa21dd1959e74419c5eaf58561e43345d0a837f759cfb323b3",
+      "initial_restoration_path": "run3/training/trainer.py",
+      "initial_restoration_sha256": "dc73e58e338112aa21dd1959e74419c5eaf58561e43345d0a837f759cfb323b3"
+    }
+  ],
+  "checkpoint_verification": "../run3-artifacts/checkpoint-verification.json",
+  "checkpoint_sha256": "ed8ec7a337280e3baf5ab35330ee32c53d3260a277a18c6fb3fc01825994d0a2",
+  "initial_restoration_verification": {
+    "python_modules_parsed": 22,
+    "snapshot_files_byte_identical": 28,
+    "notebook_comparison": "All 93 cells and all notebook metadata match the snapshot except one credential-assignment removal",
+    "local_documentation_links_checked": 57,
+    "protected_application_files_unchanged": 14,
+    "mobile_model_sha256": "60a283abcc794c890590b2e53253803f81c30eb471a5967ba858a8077e7ada7d",
+    "existing_extracted_checkpoint_files_unchanged": 910,
+    "existing_extracted_checkpoint_inventory_sha256": "ad5f8228762bfd87a336e29004e7424494c308254a23f1875eb45866f85509bb",
+    "execution": "Static restoration checks only; no training, inference or export"
+  },
+  "maintenance": {
+    "updated_on": "2026-12-04",
+    "tasks": [
+      "T1: model class ProjectVarnNet; project name ProjectVarna; module/import/generated artifact naming",
+      "T2: source identities, ISIC metadata join, nonblank grouping, loader/DDI execution order and optional DDI inputs",
+      "T3: configurable paths, bounded dependency setup guide, removed mid-run installers and version capture"
+    ],
+    "historical_attachment_slug": "ProjectVarnaNet_RUN3",
+    "network_parameter_names_and_architecture": "Unchanged; AST-equivalent after class/project naming substitutions",
+    "checkpoint_and_mobile_contract": "Unchanged; protected hashes verified; mobile threshold 0.575",
+    "historical_split": "Not recovered; corrected split preparation must not be presented as the old checkpoint holdout",
+    "verification": "33 focused CSV/ordering/runtime-policy tests, rejected worker-option and blank-ID mutations, syntax, preserved training/validation batch-loop ASTs and recipe, and protected-file SHA-256 checks; no actual CUDA execution or throughput benchmark",
+    "execution_limit": "No full Kaggle GPU run, strict PyTorch load, model inference or export executed",
+    "original_hash_fields": "source_sha256 is Git snapshot; initial_restoration_sha256 is first restored copy; restored_sha256 is current maintained copy",
+    "identity_policy": "Connected source-scoped patient/lesion/image metadata groups, preserving raw identifiers and partial patient coverage; no cross-source duplicate discovery"
+  },
+  "maintained_extra_files": {
+    "RUN3_SETUP.md": "4a7baca68d31affbd6877ffc8e6616a9db759bbbaf99b54998faca00a3674fda",
+    "requirements-notebook.txt": "2a49c8e801a3a70aa55750203dfd6e4b71f6d823507be1a57579fd9285dcfad0",
+    "requirements-ddi.txt": "07404fb8a980c7d94c732234daed878092c47516b111e644f3ef58e958c66822",
+    "requirements-export.txt": "81f3f4b80bf6fe0a3e40d67418527d0e8df0136b1cd1c2d677299df303289a5f",
+    "tests/test_kaggle_runtime.py": "83611619394bf7beaaeb9a14c94c92c518c2628b67be418cf83eb974283b0710",
+    "tests/test_notebook_preparation.py": "a8059fc3904b595b5ef27a6930686d42724abc0547955aab64bc3117400dc3ad"
+  },
+  "initial_restoration_notebook_cells": 93,
+  "kaggle_runtime_maintenance": {
+    "updated_on": "2026-12-04",
+    "baseline_cells": 91,
+    "maintained_cells": 90,
+    "hardware": "CUDA-required preflight; actual GPU/memory reporting; cuda:0 only; capability-gated TF32",
+    "loaders": "Shared worker/pinning/prefetch/persistence options; fork-compatible worker defaults; worker-private augmentation reseeding",
+    "memory_timing": "Synchronized smoke timing, released temporary tensors, actual VRAM/peak/epoch seconds; fixed-memory stop and per-epoch cache flush removed",
+    "cleanup": "Stale laptop/framework/class-count labels and inactive personal-PC cell removed; import-time GPU metadata corrected; execution timestamps cleared",
+    "preserved": "Model/runtime Python modules, trained artifacts, original figures, input-transform definitions, batch16/accum4, losses, sampler and inner training/validation computations; mobile threshold0.575",
+    "verification": "33 checks with CSV fixtures and GPU/loader test doubles; no Kaggle training/inference or performance measurement"
+  }
+}

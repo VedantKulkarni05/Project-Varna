@@ -1,0 +1,14 @@
+# Helper dependency ranges for the maintained notebook, NOT the original Run 3 lockfile.
+# Keep Kaggle's supplied torch/torchvision/CUDA and scientific packages constrained.
+# Follow RUN3_SETUP.md before installing; capture exact installed versions afterward.
+timm>=1.0,<2
+albumentations>=2.0,<3
+grad-cam>=1.5,<2
+numpy>=1.26,<3
+pandas>=2.2,<4
+opencv-python-headless>=4.10,<5
+scikit-learn>=1.5,<2
+matplotlib>=3.8,<4
+seaborn>=0.13,<0.14
+tqdm>=4.66,<5
+PyYAML>=6,<7

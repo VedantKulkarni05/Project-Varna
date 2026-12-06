@@ -1,0 +1,20 @@
+{
+  "model_name": "ProjectVarnNet",
+  "input_size": 224,
+  "clinical_threshold": 0.535,
+  "uncertainty_threshold": null,
+  "max_entropy": null,
+  "models": {
+    "float32": {
+      "path": "/kaggle/working/varna/export/project_varn_net_float32.tflite",
+      "size_bytes": 20655064,
+      "sha256": "86fdaff5c9647f457fbbd9da08c19d9df5f893bde13de7460615e2243aaf5452"
+    }
+  },
+  "export": {
+    "format": "TFLite",
+    "source_format": "ONNX",
+    "onnx_path": "/kaggle/working/varna/export/project_varn_net.onnx"
+  },
+  "sensitivity_at_clinical": 0.850546780072904
+}
