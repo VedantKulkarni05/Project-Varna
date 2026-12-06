@@ -1,0 +1,12 @@
+{
+  "threshold": 0.535,
+  "threshold_selected_on": "validation",
+  "auc": 0.5976125881714596,
+  "accuracy": 0.4009146341463415,
+  "sensitivity": 0.7953216374269005,
+  "specificity": 0.2618556701030928,
+  "TP": 136,
+  "FN": 35,
+  "TN": 127,
+  "FP": 358
+}

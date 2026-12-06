@@ -1,0 +1,70 @@
+{
+  "checked_on": "2026-12-04",
+  "user_identification": "Owner supplied this as the original Run 3 checkpoint",
+  "supplied_format": "Extracted PyTorch ZIP checkpoint directory",
+  "supplied_directory": "best/",
+  "checkpoint": "best.pth",
+  "checkpoint_sha256": "ed8ec7a337280e3baf5ab35330ee32c53d3260a277a18c6fb3fc01825994d0a2",
+  "checkpoint_bytes": 62189842,
+  "packaging": "Reconstructed ZIP container; all 910 supplied payload files preserved byte for byte; original .pth container checksum unavailable",
+  "saved_epoch_field": 28,
+  "saved_metric_metadata": {
+    "numpy_dtype": "f8",
+    "raw_hex": "1f0d8d2917fde73f"
+  },
+  "metadata_keys": [
+    "epoch",
+    "model_state_dict",
+    "optimizer_state_dict",
+    "metric",
+    "history"
+  ],
+  "model_state_entries": 334,
+  "storage_files_verified": 904,
+  "floating_model_storage_files_checked_finite": 286,
+  "selected_architecture_shapes": {
+    "backbone_conv_head.weight": [
+      1280,
+      960,
+      1,
+      1
+    ],
+    "neck.1.weight": [
+      128,
+      1280
+    ],
+    "risk_head.0.weight": [
+      64,
+      128
+    ],
+    "risk_head.3.weight": [
+      8,
+      64
+    ],
+    "risk_head.3.bias": [
+      8
+    ],
+    "fairness_attention.fitz_branch.classifier.5.weight": [
+      6,
+      128
+    ],
+    "fairness_attention.tone_modulator.0.weight": [
+      320,
+      6
+    ],
+    "fairness_attention.tone_modulator.2.weight": [
+      1280,
+      320
+    ]
+  },
+  "matches_existing_preserved_extracted_checkpoint": true,
+  "inventory_sha256": "e51b25014f4a10637bf9f1bb37cc55d104a2c17e0ff38dae60dffff83472ab7d",
+  "verification_method": "Restricted metadata-only pickle decoder; storage length, tensor bounds, selected model shapes, finite model storage, ZIP CRC and member SHA-256 checks; no torch import or arbitrary checkpoint globals executed",
+  "limitations": [
+    "Strict PyTorch load_state_dict and forward inference not run: PyTorch unavailable locally",
+    "Exact original Kaggle environment and notebook version not independently authenticated",
+    "Saved epoch is reported as stored; its indexing convention not inferred",
+    "Original source contains NumPy scalar metadata; loader compatibility depends on PyTorch/NumPy versions and load policy"
+  ],
+  "mobile_deployment": "No changes to bundled app model, manifest, inference code or threshold"
+}

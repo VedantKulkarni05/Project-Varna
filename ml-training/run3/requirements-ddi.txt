@@ -1,0 +1,4 @@
+# Optional authorized Redivis download only; attached DDI images need neither package.
+# qh3 is the known transport pin from the historical notebook, not a full environment lock.
+redivis>=0.8,<1
+qh3==1.5.4

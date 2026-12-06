@@ -1,0 +1,292 @@
+PROJECT VARNA – SIMPLE GATEKEEPER PHOTO COLLECTION GUIDE
+=========================================================
+
+THIS GUIDE IS FOR COLLECT PHOTOS.
+
+The goal is to train a small model that decides:
+
+  1. Is this a clear photo of one skin lesion?
+  2. Is this normal skin but no visible lesion?
+  3. Is this a random non-skin object?
+  4. Is this skin/lesion but the photo quality is too poor?
+
+IMPORTANT:
+
+- This task is NOT asking anyone to diagnose cancer.
+- A photo with a visible spot/lesion can be labelled as a “valid lesion photo”
+  even if nobody knows what the lesion is.
+- Only take skin photos if the person clearly agrees to participate.
+- Do not take faces, names, addresses, documents, or private body areas.
+- Do not use filters, beauty mode, CLAHE, hair removal, or image editing.
+- Take normal camera photos. We need realistic phone photos.
+
+
+THE SIMPLE JOB FOR EACH PHOTO
+-----------------------------
+
+For every photo:
+
+STEP 1 – TAKE THE PHOTO
+
+Use a phone camera. Try different normal real-life conditions: daylight,
+indoor light, shadows, different angles, close/far distance, and different
+backgrounds.
+
+STEP 2 – SAVE THE PHOTO
+
+Put the photo in this folder:
+
+  raw/
+
+Name it with the next number. For example:
+
+  raw/img_000001.jpg
+  raw/img_000002.jpg
+  raw/img_000003.jpg
+
+Every photo must have a different name.
+
+STEP 3 – ADD ONE LINE IN THE SPREADSHEET
+
+Use Excel or Google Sheets. One photo = one line/row in the spreadsheet.
+
+The simple spreadsheet should be called:
+
+  friend_collection.csv
+
+Use these columns:
+
+  image_id
+  file_name
+  label
+  what_is_in_photo
+  notes
+
+Example rows:
+
+  image_id,file_name,label,what_is_in_photo,notes
+  img_000001,img_000001.jpg,non_skin,beige wall,indoor light
+  img_000002,img_000002.jpg,non_skin,black watch,close photo
+  img_000003,img_000003.jpg,skin_no_visible_lesion,hairy wrist,no clear spot
+  img_000004,img_000004.jpg,poor_quality,blurred skin spot,motion blur
+  img_000005,img_000005.jpg,valid_lesion_photo,clear mole on arm,good daylight
+
+Do NOT worry about technical columns such as model input, image hash, train,
+validation, test, or preprocessing. The project owner/AI agent will add those
+later when converting this simple sheet into gatekeeper_master.csv.
+
+
+CHOOSE ONE LABEL ONLY
+---------------------
+
+1. valid_lesion_photo
+
+Use this only when the photo has ONE clear visible spot/lesion/mole and the
+photo is usable.
+
+Good examples:
+
+- A clear mole/spot on an arm.
+- A clear skin lesion in the centre of the photo.
+- A visible spot with enough normal skin around it.
+
+Do NOT use this label if the photo is blurry, extremely dark, too far away,
+has many lesions, or no lesion is visible.
+
+
+2. skin_no_visible_lesion
+
+Use this when the photo contains real skin but there is NO clear spot/lesion
+to assess.
+
+Examples:
+
+- Normal clean hand.
+- Hairy male wrist or forearm with no clear lesion.
+- Clean-shaven/waxed hand or arm with no lesion.
+- Normal skin close-up.
+- Skin with veins, hair, freckles, dry skin, or a scar, but no selected
+  clear focal lesion.
+
+
+3. non_skin
+
+Use this for random objects or scenes that are NOT a skin lesion photo.
+
+Examples:
+
+- Beige wall.
+- Watch, watch strap, bracelet, ring.
+- Earbud, headphone, mobile phone, keyboard, cable, remote control.
+- Toy car or other toy.
+- Clothing, fabric, carpet, leather, paper, wood, tile, furniture.
+- Food, plant, pet, outdoor scene.
+
+If a watch/object is the main thing in the photo, use non_skin even if a hand
+or small amount of skin is visible.
+
+
+4. poor_quality
+
+Use this when the photo is meant to show skin/a lesion, but it is not usable.
+
+Examples:
+
+- Very blurry photo.
+- Too dark or too bright.
+- Strong flash glare/reflection.
+- Lesion is too far away or too close.
+- Lesion is outside the middle/guide.
+- Hair, finger, clothes, or an object covers the lesion.
+- Multiple lesions when it is unclear which one is being photographed.
+- Very tilted/sideways photo of skin/lesion.
+
+IMPORTANT:
+
+A clear photo of normal healthy skin is NOT poor_quality.
+It is skin_no_visible_lesion.
+
+A clear photo of a beige wall is NOT poor_quality.
+It is non_skin.
+
+
+HOW MANY PHOTOS TO COLLECT
+--------------------------
+
+FIRST TARGET: 1,200 PHOTOS TOTAL
+
+Try to collect at least 300 photos for EACH label:
+
+  valid_lesion_photo        300 photos
+  skin_no_visible_lesion    300 photos
+  non_skin                  300 photos
+  poor_quality              300 photos
+
+More photos are better. A good later target is 500 photos per label
+(2,000 total). But 1,200 is a practical first goal for a student project.
+
+VERY IMPORTANT:
+
+Do not take 300 almost identical photos of one wall, one watch, or one wrist.
+We need DIFFERENT photos: different people, objects, rooms, lights, angles,
+phones, and distances.
+
+
+DETAILS FOR THE 300 NON-SKIN PHOTOS
+-----------------------------------
+
+Try to include at least:
+
+  50  watches/jewellery/straps
+  50  earbuds/headphones/electronics
+  50  toy cars/toys
+  75  walls, tiles, wood, leather, beige/brown materials
+  40  clothes/fabric/carpet/paper/furniture
+  35  other objects/scenes (food, plants, pets, etc.)
+
+Total = 300
+
+Beige walls and skin-coloured objects are especially useful because the
+current colour-based gatekeeper can confuse them with skin.
+
+
+DETAILS FOR THE 300 NORMAL-SKIN PHOTOS
+--------------------------------------
+
+Try to include:
+
+  75  hairy wrists/forearms/hands with no clear lesion
+  75  clean-shaven or waxed hands/arms with no clear lesion
+  50  palms/fingers/backs of hands
+  50  normal arms/legs/other consented skin areas
+  50  skin under difficult but realistic light (shadow, warm indoor light,
+      cool indoor light, daylight)
+
+Total = 300
+
+Try to include different people and voluntary different skin tones.
+
+
+DETAILS FOR THE 300 POOR-QUALITY PHOTOS
+----------------------------------------
+
+Take examples of:
+
+  60  blurry/moving photos
+  50  dark/underexposed photos
+  50  glare/flash/overexposed photos
+  50  lesion/spot off-centre or partly cut off
+  50  lesion/spot too far away or too close
+  40  lesion/spot blocked by hair, finger, clothing, object, or multiple spots
+
+Total = 300
+
+These should mostly be photos where skin or a lesion is intended, not random
+black images or random objects.
+
+
+DETAILS FOR THE 300 VALID-LESION PHOTOS
+----------------------------------------
+
+Collect clear photographs of one visible spot/lesion/mole, with consent.
+
+Try to vary:
+
+- daylight and indoor lighting;
+- straight-on and slightly tilted angles;
+- close and normal guided distance;
+- hairy and non-hairy skin;
+- different body locations where appropriate and consented;
+- different phones/cameras;
+- different backgrounds.
+
+Take only usable images for this label. The spot should be visible and mostly
+inside the middle of the photo.
+
+You do NOT need to know whether it is benign or malignant.
+
+
+EXTRA SIMPLE RULES
+------------------
+
+1. One picture = one row in the spreadsheet.
+
+2. The image ID in the file name and spreadsheet must match.
+
+   File: raw/img_000025.jpg
+   Spreadsheet image_id: img_000025
+
+3. If you take many nearly identical photos in one moment, choose only one or
+   two good examples. Do not add all 20 burst photos.
+
+4. Write a short note when useful, for example:
+
+   “beige wall, indoor warm light”
+   “hairy wrist, no lesion”
+   “toy car, close-up”
+   “spot on arm, daylight”
+   “blurred spot because phone moved”
+
+5. If you are not sure which label to choose, write “UNCERTAIN” in notes and
+   ask the project owner. Do not guess.
+
+6. Do not put personal names in the spreadsheet.
+
+
+WHAT HAPPENS AFTER FRIENDS FINISH
+---------------------------------
+
+The project owner/AI agent will:
+
+  1. Check all file names and spreadsheet rows.
+  2. Remove duplicate or broken images.
+  3. Add technical information automatically.
+  4. Put images into train, validation, and test groups.
+  5. Train the gatekeeper model.
+  6. Test whether watches, toy cars, beige walls, normal hands, and bad photos
+     are rejected before the skin-lesion model runs.
+
+FRIENDS ONLY NEED TO DO THIS:
+
+  TAKE PHOTO → SAVE IN raw/ → ADD ONE SPREADSHEET ROW → CHOOSE ONE LABEL
+
