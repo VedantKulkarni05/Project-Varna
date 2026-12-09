@@ -1,160 +1,91 @@
 # Project Varna
 
-**Status (reviewed November 14, 2026):** The main mobile flows, local SQLite persistence, Clerk authentication, on-device inference, and supporting screens are implemented. Physical-device acceptance remains a separate verification task. Current-semester work is app polishing, debugging, and verification; model and gatekeeper improvement is deferred to the next stage/semester.
+![Project Varna banner](assets/logo/Banner.png)
 
-Start with the [documentation index](docs/README.md) for [current status](docs/current-status.md), [architecture](docs/architecture/README.md), [development rules](docs/contributing.md), and the [roadmap](docs/roadmap.md). Earlier audits and plans are preserved in the [archive](docs/archive/README.md).
+Project Varna is an Android app for skin lesion screening. It assesses photos on the device and stores scans and photos in the app's private storage. Screening works offline in guest mode. Use the results as a screening aid. [Evaluation limits](docs/current-status.md#known-limitations-and-pending-verification)
 
-<p align="center">
-  <img src="./assets/logo/Banner.png" alt="Project Logo">
-</p>
-
-## Project Overview
-
-Project Varna is a privacy-focused mobile application for early-stage skin lesion assessment. It performs on-device machine learning inference without transmitting images to external servers, providing an accessible screening tool designed to perform reliably across diverse skin tones.
-
-<p align="center">
-  <a href="https://youtu.be/t7wtb_ttn4Y" target="_blank" rel="noopener noreferrer">
-    <img src="https://img.youtube.com/vi/t7wtb_ttn4Y/maxresdefault.jpg" alt="Watch Project Varna App Demo" width="720" style="max-width: 100%; border-radius: 12px;" />
-  </a>
-</p>
-<p align="center">
-  <a href="https://youtu.be/t7wtb_ttn4Y" target="_blank" rel="noopener noreferrer">
-    <img src="https://img.shields.io/badge/YouTube-Watch%20Demo-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch Demo on YouTube" />
-  </a>
-</p>
-
+[Watch the app demo](https://youtu.be/t7wtb_ttn4Y)
 
 ## Features
 
-- **Fully Offline Inference:** On-device machine learning inference using TensorFlow Lite (`react-native-fast-tflite`) with MobileNetV3 backbone (`projectVarnaNet_float32.tflite`).
-- **Multi-Layer Gatekeeper:** Capture-time dual color-space skin detection (YCrCb / HSV), structural variance, edge-density filtering, and post-inference entropy validation to reject invalid or blurry inputs.
-- **Eight-Class Classification:** Aggregate risk scoring uses the mobile app threshold `0.575`, read from `assets/models/model_manifest.json`. Training/Kaggle materials may describe a separate `0.2550` value; it is not the deployed mobile app threshold.
-- **Robust Local Persistence:** SQLite database (`expo-sqlite`) with app-private filesystem photo storage, transaction rollbacks, relative paths, and orphan photo cleanup on startup.
-- **Authentication & Guest Merge:** Clerk authentication with Full Name collection, optional & auto-generated unique Username support, 6-digit OTP email verification, secure session management, and automatic **Guest-to-Account Scan Merge** (`mergeGuestScans`) when creating an account or signing in.
-- **Complete Screen Flows:** All 9 design-referenced flows implemented:
-  1. **Onboarding:** Introductory flow with medical disclaimer and guest screening mode.
-  2. **Dashboard:** Active streak calculation (with 1-day grace period), 3 summary statistics cards, recent scan list, and background model preloading.
-  3. **Skin Scan:** Scrollable PDF-based layout with a contained Vision Camera preview, torch, front/back switching, 1x/2x zoom, and gallery fallback.
-  4. **Urgent Result & Assessment:** Risk breakdown, confidence scoring, actionable clinical next steps, and concurrency-locked saving.
-  5. **Scan History & Detail:** Risk filtering and text search, editable symptom notes, saved-image display, and single scan deletion.
-  6. **Compare Scans / Evolution:** Side-by-side saved images and model risk outputs for visual review.
-  7. **Symptom Checker:** 3-step pre-scan clinical questionnaire (body zone, duration, recent changes) carried directly into image metadata.
-  8. **Find a Dermatologist:** Google Maps near-me handoff (`geo:0,0?q=...`), custom City/Zip code search, specialty filter chips, registry links (AAD, Skin Cancer Foundation), and visit preparation checklist.
-  9. **Profile & Data Privacy:** Signed-in vs Guest user cards, inline display name editing, `@username` badge, local data export to JSON, and permanent data erasure with photo purging.
-- **Local Health Data & Owner Isolation:** Scan records, reminders, and photos are scoped to accounts or guest mode. Assessment and health storage remain local; authentication uses Clerk and the root layout requires a configured publishable key. JSON export and text sharing are explicit user actions.
+- **Offline screening** — Capture a photo or select one from the gallery. The app checks the image before running the on-device model and showing a screening result.
+- **Scan history** — Filter saved scans, edit symptom notes, and compare two scans side by side.
+- **Follow-up tools** — Set recurring reminders, answer a short symptom questionnaire, or open a nearby dermatologist search in Maps.
+- **Account and guest access** — Use guest mode or sign in with email and password. Reset your password by email and choose whether to move guest scans and reminders into your account.
+- **Privacy controls** — Scans and photos stay in app-private storage. Export a copy of your scan data or delete your local records from Profile.
 
-## Architecture
+## Tech stack
 
-The screening pipeline processes user images through a multi-stage validation and inference sequence:
+- **App** — React Native, TypeScript, Expo SDK 54, Expo Router, and NativeWind
+- **Camera and screening** — VisionCamera, OpenCV, and TensorFlow Lite
+- **Accounts and storage** — Clerk, Expo SecureStore, SQLite, and Expo FileSystem
+- **Reminders and builds** — Expo Notifications and EAS Build
+
+## Folder structure
 
 ```text
-User Image Capture (Vision Camera / Gallery Fallback)
-         │
-         ▼
-Input Validity Gatekeeper (OpenCV & Color Analysis)
-   ├── Dual Color-Space Skin Detection (YCrCb / HSV)
-   ├── Structural Complexity Check (Edge Density & Variance)
-   └── Structural Quality Check (Variance and Edge Density)
-         │
-         ├── [Rejected] ──> Prompt user to retake with actionable guidance
-         │
-         └── [Passed]
-                 │
-                 ▼
-Image Preprocessing (224x224 RGB, Float32, ImageNet Normalization)
-                 │
-                 ▼
-On-Device Inference (ProjectVarnaNet via TensorFlow Lite)
-                 │
-                 ▼
-Post-Inference Gatekeeper (Entropy & Confidence Checks)
-                 │
-                 ▼
-Risk Assessment Logic (Mobile App Threshold: 0.575)
-                 │
-                 ▼
-Results Display (Urgent Result / Detailed Card / Symptom Notes)
-                 │
-                 ▼
-Local Storage (SQLite Transaction + App-Private Filesystem Photo)
+app/                      Expo Router screens and layouts
+├── (auth)/               Login, registration, and password reset
+├── (tabs)/               Dashboard, Scan, History, Learn, and Profile
+└── scan/                 Saved scan detail
+components/               Reusable screens and UI grouped by feature
+├── auth/                 Email code entry and pending sign-in
+├── scan/                 Camera controls, results, and saved scan images
+├── reminders/            Follow-up reminder forms and scheduling controls
+└── profile/              Account and privacy controls
+src/                      Shared app logic
+├── auth/                 Sign-in, password recovery, and startup routing rules
+├── camera/               Camera helpers
+├── context/              Session state and active scan owner
+├── ml/                   Image checks, preprocessing, inference, and risk scoring
+├── notifications/        Local reminder scheduling and delivery
+└── storage/              Local persistence and data privacy operations
+    ├── auth/             SecureStore session profile and sign-out state
+    ├── db/               SQLite schema and migrations
+    ├── photos/           App-private photo storage and cleanup
+    └── repositories/     Owner-scoped scan and reminder queries
+assets/
+├── models/               Bundled TensorFlow Lite model and manifest
+├── fonts/                App typefaces
+├── images/               App graphics and splash artwork
+└── logo/                 Branding assets
+__tests__/                Auth, storage, notifications, and other regression tests
+docs/
+├── architecture/         App design, data storage, and notifications
+├── ml/                   Mobile image validation and screening specifications
+└── testing/              Android device test procedures
+ml-training/
+├── run3/                 Run 3 training code and notebooks
+└── run3-artifacts/       Checkpoint records and verification metadata
+vendor/
+└── query-string-decoder/ Local npm compatibility adapter for URL decoding
 ```
 
-For complete technical specifications, dual-color space formulas, edge density ranges, and clinical recalibration details, see the [Gatekeeper Technical Specification](docs/ml/gatekeeper-specification.md).
+## Stage I Android APK
 
-## Tech Stack
+Stage I device smoke test passed. The project owner installed and ran the preview APK on Android. For testing, download the signed APK from the project's Expo EAS build page. The preview APK runs without a development server.
 
-### Frontend & Mobile Core
-
-- React Native (0.81.5) with Expo (SDK 54) and Expo Router (v6)
-- NativeWind (Tailwind CSS for React Native)
-- React Native Reanimated and Gesture Handler
-- Expo SQLite (`expo-sqlite`) for local persistence
-- Expo FileSystem (`expo-file-system`) for private photo storage
-- Expo Haptics (`expo-haptics`) for tactile feedback
-
-### Native Modules & Computer Vision
-
-- `react-native-fast-tflite`: On-device TensorFlow Lite runtime via C++ JSI bindings
-- `react-native-fast-opencv`: Computer vision utilities for image gatekeeping
-- `react-native-vision-camera`: Camera interface and photo capture
-- `expo-dev-client`: Custom development builds supporting native modules
-
-### Machine Learning
-
-- Model: ProjectVarnaNet (MobileNetV3 backbone with fairness-aware training)
-- Format: TensorFlow Lite (`projectVarnaNet_float32.tflite`, 224x224x3 input)
-- Classification: 8 skin lesion categories with aggregate risk scoring
-
-### Verification
-
-See [current status](docs/current-status.md#verification-evidence) for dated test, TypeScript, lint, and Android bundling evidence. Earlier results remain in the [archived roadmap](docs/archive/mobile-completion-roadmap.md). Native device acceptance is still pending.
-
-### Authentication & Cloud Boundary
-
-- Clerk for user authentication with local owner ID scoping.
-- `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` is required by the current root layout. If it is missing, the app displays a configuration screen before routes and guest mode are available.
-- All health scan data and images remain 100% on-device in local SQLite and app storage; cloud backup and server sync are explicitly deferred to Stage II.
-
-### Planned for Later Stages
-
-MongoDB/API and optional metadata sync, cloud photo backup, Doctor Mode, and PDF reports are planned for later stages. This semester is limited to improving, polishing, debugging, and verifying the existing app. Model fine-tuning, gatekeeper improvement, and inference changes are deferred to the next stage/semester except for proven app integration regressions.
-
-## Setup Instructions
-
-### Prerequisites
-
-- Node.js 20.19.4 or higher (required by the installed React Native version)
-- npm or yarn
-- EAS CLI: `npm install -g eas-cli`
-- Android device or Android Studio emulator (for native development build)
-
-### 1. Install Dependencies
+To create an internal preview APK, sign in with the EAS CLI and configure `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in the EAS `preview` environment. With Android signing already set up, run:
 
 ```bash
-npm install
+eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait
 ```
 
-### 2. Build the Custom Development Client
+## Setup for local development
 
-Because the project relies on native C++ libraries (TensorFlow Lite, OpenCV, Vision Camera), a custom development client is required rather than standard Expo Go.
+Install Node.js 20.19.4 or newer, npm, and the Android Studio toolchain. Start an Android emulator or connect an Android phone with USB debugging enabled. Varna uses native camera and screening modules, so it runs in a custom Expo development client. [Expo SDK 54 local development guide](https://github.com/expo/expo/blob/sdk-54/docs/pages/guides/local-app-development.mdx)
 
-```bash
-# Login to Expo Application Services
-eas login
+1. Install dependencies with `npm ci`.
+2. Create a local `.env` file in the project root with the line below. Replace the placeholder with your Clerk **publishable** key. The app needs this key at startup, including in guest mode.
 
-# Build the development client for Android
-eas build --profile development --platform android
-```
+   ```dotenv
+   EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=your_publishable_key
+   ```
 
-Once the build finishes:
+3. Run `npm run android` to build and launch the development client. For later JavaScript changes, run `npm start` and open the installed client to connect to Metro.
 
-1. Download and install the generated APK on your Android device.
-2. Open the installed application.
+Run `npm run typecheck`, `npm run lint`, and `npm test` to check changes.
 
-### 3. Start the Development Server
+## Documentation
 
-```bash
-npx expo start
-```
-
-Scan the QR code displayed in the terminal using the custom development client installed on your device to begin development with live reload.
+See the [documentation index](docs/README.md) for [current status and verification](docs/current-status.md), [architecture](docs/architecture/README.md), and the [development guide](docs/contributing.md). The [model manifest](assets/models/model_manifest.json) records the mobile risk threshold of `0.575`.
