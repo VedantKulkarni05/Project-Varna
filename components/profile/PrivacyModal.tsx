@@ -13,6 +13,8 @@ export interface PrivacyModalProps {
   onClose: () => void
   isExporting: boolean
   isDeleting: boolean
+  pendingCleanup: number
+  onRetryCleanup: () => void
   onExportData: () => void
   onDeleteAllData: () => void
 }
@@ -22,6 +24,8 @@ export function PrivacyModal({
   onClose,
   isExporting,
   isDeleting,
+  pendingCleanup,
+  onRetryCleanup,
   onExportData,
   onDeleteAllData,
 }: PrivacyModalProps) {
@@ -89,6 +93,18 @@ export function PrivacyModal({
               </>
             )}
           </TouchableOpacity>
+
+          {pendingCleanup > 0 && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={onRetryCleanup}
+              disabled={isDeleting}
+              className="mb-3 rounded-card-md bg-surface-tint p-3"
+            >
+              <Text className="font-body-semibold text-primary">Cleanup pending · Retry</Text>
+              <Text className="font-body text-text-secondary">Some local files or alerts still need to be removed.</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity className="bg-text-primary rounded-full items-center py-3.5 mt-4" onPress={onClose}>
             <Text className="text-text-white font-body-semibold text-sm">Close</Text>

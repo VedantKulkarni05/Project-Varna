@@ -76,13 +76,12 @@ To prevent memory exhaustion and UI stutter when processing high-resolution came
 
 ### Portability via Relative Paths
 - Only relative paths (e.g. `scans/<id>/image.jpg`) are saved in the SQLite database.
-- Absolute URIs are reconstructed at runtime via `resolveAbsoluteUri(relativePath)` to ensure data persists cleanly across app updates and container migrations.
+- The scan image component resolves stored paths inside the scan folder in the current app container. The list prefers the thumbnail and tries the saved full image if loading fails.
 
 ## 4. Profile privacy actions
 
 `exportUserData(db, ownerId)` owns scan lookup, JSON payload creation, Android directory selection, and share-sheet fallback. It returns a saved location, a share-sheet outcome, or picker cancellation. The Profile screen owns progress state and user-facing alerts, including the protected-folder notice supplied through `onProtectedFolder`.
 
-`dataExportDriver.ts` loads Expo FileSystem and React Native only when an export runs. Tests inject a `DataExportDriver` into `exportUserData`; native picker, write, and share behavior still requires device verification. Temporary share files are removed in a `finally` block.
+`dataExportDriver.ts` loads Expo FileSystem and Expo Sharing when an export runs. A dismissed picker stops the export. If a destination cannot be written, Expo Sharing opens the native file share sheet with a private copy. Foreground maintenance expires staged files after 24 hours. Tests inject a `DataExportDriver`; recipients and picker behaviour require a device check.
 
-`deleteUserData(db, ownerId)` cancels that owner's reminders and removes their scan records and photo folders. The `deleteAllScans` repository callback receives the deleted owner's scan IDs, including previously soft-deleted records. Never call the device-wide `deleteAllPhotos()` helper for an account-scoped deletion: all owners share the scans root directory.
-
+`deleteOwnerScans(db, ownerId, scanId?)` removes only matching database rows and queues corresponding photos and alarms in SQLite v3. An unsuccessful owner check queues nothing. Failed native deletion remains in the queue; the app retries jobs on launch, foreground, or at the user's request. Bulk deletion includes any prior soft-deleted records for the owner and removes their staged exports.

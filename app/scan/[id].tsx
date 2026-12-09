@@ -2,17 +2,15 @@ import RiskBadge from '@/components/scan/RiskBadge'
 import { CLASS_BAR_COLOR, CLASS_DISPLAY_ORDER, fmt, IS_MALIGNANT } from '@/src/ml/resultHelpers'
 import type { LesionClass } from '@/src/ml/types'
 import {
-  deleteScan,
-  deleteScanPhotos,
+  deleteOwnerScans,
   getReminderByScanId,
   getScanById,
-  resolveAbsoluteUri,
   updateScanNotes,
 } from '@/src/storage'
 import type { ReminderRecord, ScanRecord } from '@/src/storage/types'
-import { useSession } from '@/src/context/SessionContext'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
-import { Image } from 'expo-image'
+import SavedScanImage from '@/components/scan/SavedScanImage'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
@@ -20,8 +18,8 @@ import { COLORS } from '@/styles/theme'
 import { formatClinicalSummary, formatReportDate } from '@/src/utils/reportFormatter'
 import {
   cancelReminder,
-  cancelRemindersByScanId,
-  formatReminderFrequencyLabel,
+  formatReminderLabel,
+  nextReminderDisplayDate,
   isFiveSecondTestInterval,
   pauseReminder,
   resumeReminder,
@@ -39,12 +37,12 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-export default function ScanDetailScreen() {
+function ScanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const db = useSQLiteContext()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { activeOwnerId: ownerId, session, isGuest } = useSession()
+  const { activeOwnerId: ownerId, session, isGuest, isCurrentOwner } = useSession()
 
   const [scan, setScan] = useState<ScanRecord | null>(null)
   const [reminder, setReminder] = useState<ReminderRecord | null>(null)
@@ -60,6 +58,7 @@ export default function ScanDetailScreen() {
         getScanById(db, id, ownerId),
         getReminderByScanId(db, id, ownerId),
       ])
+      if (!isCurrentOwner()) return
       setScan(record)
       setNotes(record?.symptomNotes ?? '')
       setReminder(rem)
@@ -68,14 +67,14 @@ export default function ScanDetailScreen() {
     } finally {
       setLoading(false)
     }
-  }, [db, id, ownerId])
+  }, [db, id, ownerId, isCurrentOwner])
 
   useEffect(() => {
     void loadScan()
   }, [loadScan])
 
   const probabilities = useMemo(() => {
-    if (!scan) return null
+    if (!scan || !isCurrentOwner()) return null
     try {
       const values = JSON.parse(scan.allProbabilities) as number[]
       return CLASS_DISPLAY_ORDER.map((label, index) => ({
@@ -85,10 +84,10 @@ export default function ScanDetailScreen() {
     } catch {
       return null
     }
-  }, [scan])
+  }, [scan, isCurrentOwner])
 
   const saveNotes = async () => {
-    if (!scan) return
+    if (!scan || !isCurrentOwner()) return
     try {
       setSavingNotes(true)
       await updateScanNotes(db, scan.id, notes, ownerId)
@@ -102,7 +101,7 @@ export default function ScanDetailScreen() {
   }
 
   const handleShare = async () => {
-    if (!scan) return
+    if (!scan || !isCurrentOwner()) return
     try {
       const message = formatClinicalSummary(scan, {
         patientName: session?.fullName || (isGuest ? 'Self-Screening (Guest)' : null),
@@ -122,12 +121,12 @@ export default function ScanDetailScreen() {
   }
 
   const handleTogglePauseReminder = async () => {
-    if (!reminder) return
+    if (!reminder || !isCurrentOwner()) return
     try {
       if (reminder.isPaused) {
-        await resumeReminder(db, reminder.id, ownerId, { fullName: session?.fullName })
+        await resumeReminder(db, reminder.id, ownerId, { fullName: session?.fullName, isCurrent: isCurrentOwner })
       } else {
-        await pauseReminder(db, reminder.id, ownerId)
+        await pauseReminder(db, reminder.id, ownerId, isCurrentOwner)
       }
       const updated = await getReminderByScanId(db, id, ownerId)
       setReminder(updated)
@@ -138,7 +137,7 @@ export default function ScanDetailScreen() {
   }
 
   const handleCancelReminder = () => {
-    if (!reminder) return
+    if (!reminder || !isCurrentOwner()) return
     Alert.alert(
       'Cancel Follow-Up Reminder?',
       'This will remove this scheduled reminder.',
@@ -149,7 +148,7 @@ export default function ScanDetailScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await cancelReminder(db, reminder.id, ownerId)
+              await cancelReminder(db, reminder.id, ownerId, isCurrentOwner)
               setReminder(null)
             } catch (err) {
               console.error('[ScanDetail] Failed to cancel reminder:', err)
@@ -162,7 +161,7 @@ export default function ScanDetailScreen() {
   }
 
   const confirmDelete = () => {
-    if (!scan) return
+    if (!scan || !isCurrentOwner()) return
     Alert.alert('Delete scan?', 'This removes the result and its saved photos from this device.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -170,10 +169,10 @@ export default function ScanDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await cancelRemindersByScanId(db, scan.id, ownerId).catch((err) => {
-              console.warn('[ScanDetail] Failed to cancel reminder before scan delete:', err)
-            })
-            await deleteScan(db, scan.id, ownerId, deleteScanPhotos)
+            if (!isCurrentOwner()) return
+            const result = await deleteOwnerScans(db, ownerId, scan.id, isCurrentOwner)
+            if (!isCurrentOwner()) return
+            if (result.pending) Alert.alert('Cleanup pending', 'Remaining photo or reminder cleanup will be retried.')
             if (router.canGoBack()) {
               router.back()
             } else {
@@ -228,7 +227,7 @@ export default function ScanDetailScreen() {
       </View>
 
       <ScrollView contentContainerClassName="p-5" contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
-        <Image source={{ uri: resolveAbsoluteUri(scan.imagePath) }} className="w-full aspect-square rounded-[18px] bg-surface-alt" contentFit="cover" />
+        <SavedScanImage scan={scan} className="w-full aspect-square rounded-[18px] overflow-hidden bg-surface-alt" />
         <View className="flex-row items-center justify-between my-4.5">
           <View>
             <Text className="text-text-muted text-xs mb-1">{new Date(scan.createdAt).toLocaleString()}</Text>
@@ -286,11 +285,11 @@ export default function ScanDetailScreen() {
                 color={COLORS.primary}
               />
               <Text className="text-text-secondary font-body text-xs flex-1">
-                {formatReminderFrequencyLabel(reminder.frequency, reminder.customIntervalHours)} • Next:{' '}
+                {formatReminderLabel(reminder)} • Next:{' '}
                 <Text className="text-primary font-body-semibold">
                   {reminder.isPaused
                     ? 'Paused'
-                    : formatReportDate(reminder.scheduledAt, {
+                    : formatReportDate(nextReminderDisplayDate(reminder).toISOString(), {
                         includeSeconds: isFiveSecondTestInterval(reminder.customIntervalHours),
                       })}
                 </Text>
@@ -413,3 +412,5 @@ function Metric({ label, value }: { label: string; value: string }) {
   )
 }
 
+
+export default ownerScreen(ScanDetailScreen)

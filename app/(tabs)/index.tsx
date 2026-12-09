@@ -11,9 +11,9 @@
 
 import ScanThumbnailCard from '@/components/scan/ScanThumbnailCard'
 import { preloadModel } from '@/src/ml'
-import { getDashboardStats, listScans, mergeGuestScans } from '@/src/storage'
+import { getDashboardStats, listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
-import { useSession } from '@/src/context/SessionContext'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { useFocusEffect, useRouter, type RelativePathString } from 'expo-router'
@@ -79,11 +79,11 @@ function StatBox({ value, label }: { value: string; label: string }) {
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
-export default function DashboardScreen() {
+function DashboardScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { activeOwnerId: ownerId } = useSession()
+  const { activeOwnerId: ownerId, isCurrentOwner } = useSession()
 
   const [totalScans, setTotalScans] = useState(0)
   const [lastScanAt, setLastScanAt] = useState<string | null>(null)
@@ -100,6 +100,7 @@ export default function DashboardScreen() {
         getDashboardStats(db, ownerId),
         listScans(db, { ownerId }),
       ])
+      if (!isCurrentOwner()) return
       setTotalScans(stats.totalScans)
       setLastScanAt(stats.lastScanAt)
       setStreak(stats.streak)
@@ -111,28 +112,13 @@ export default function DashboardScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [db, ownerId])
+  }, [db, ownerId, isCurrentOwner])
 
   useFocusEffect(
     useCallback(() => {
       void loadData()
     }, [loadData]),
   )
-
-  useEffect(() => {
-    // Automatically merge any guest scans taken before logging in
-    if (ownerId) {
-      mergeGuestScans(db, ownerId)
-        .then((mergedCount) => {
-          if (mergedCount > 0) {
-            void loadData()
-          }
-        })
-        .catch((err) => {
-          console.warn('[Dashboard] Guest scan auto-merge failed:', err)
-        })
-    }
-  }, [db, ownerId, loadData])
 
   useEffect(() => {
     // Preload ML model in the background to eliminate initial scan latency
@@ -274,3 +260,5 @@ export default function DashboardScreen() {
     </View>
   )
 }
+
+export default ownerScreen(DashboardScreen)

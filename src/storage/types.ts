@@ -69,6 +69,7 @@ export interface ReminderRecord {
   customIntervalHours: number | null
   notificationId: string | null
   isPaused: boolean
+  repeats: boolean
   privacyMode: boolean
   bodySite: string | null
   lesionClass: string | null
@@ -85,6 +86,7 @@ export interface CreateReminderInput {
   customIntervalHours?: number | null
   notificationId?: string | null
   isPaused?: boolean
+  repeats?: boolean
   privacyMode?: boolean
   bodySite?: string | null
   lesionClass?: string | null
@@ -98,6 +100,7 @@ export interface UpdateReminderInput {
   customIntervalHours?: number | null
   notificationId?: string | null
   isPaused?: boolean
+  repeats?: boolean
   privacyMode?: boolean
   bodySite?: string | null
   lesionClass?: string | null

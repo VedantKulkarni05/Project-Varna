@@ -84,5 +84,5 @@ Camera, OpenCV, TFLite, filesystem, and notification behavior also require a cus
 - `docs/ml/gatekeeper-specification.md` — mobile gatekeeper behavior and policy.
 - `docs/archive/phase-1-audit.md` — historical implementation audit and verification boundaries.
 - `docs/architecture/storage.md` and `docs/architecture/notifications.md` — subsystem conventions.
-- `ml-training/docs/` — training and evaluation methodology; distinguish these materials from mobile runtime behavior.
+- `ml-training/README.md` — restored Run 3 source, checkpoint provenance and retained future research plans; distinguish these materials from mobile runtime behavior.
 - `docs/testing/android-memory-test.md` — manual Android repeat-inference procedure.

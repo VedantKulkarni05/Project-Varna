@@ -87,11 +87,20 @@ describe('User data export workflow', () => {
     assert.equal(calls.filter(call => call[0] === 'share').length, 1);
   });
 
-  test('falls back to sharing when no directory is returned', async () => {
+  test('treats an empty directory selection as cancellation', async () => {
     const { db, driver, calls } = setup();
     driver.pickDirectory = async () => null;
-    assert.equal((await exportUserData(db, 'user-a', { driver })).status, 'share-sheet');
-    assert.equal(calls.filter(call => call[0] === 'share').length, 1);
+    assert.deepEqual(await exportUserData(db, 'user-a', { driver }), { status: 'cancelled' });
+    assert.equal(calls.some(call => call[0] === 'share'), false);
+  });
+
+  test('does not export if the owner changes while selecting a directory', async () => {
+    const { db, driver, calls } = setup();
+    let current = true;
+    const original = driver.pickDirectory;
+    driver.pickDirectory = async (uri) => { current = false; return original(uri); };
+    assert.deepEqual(await exportUserData(db, 'user-a', { driver, isCurrent: () => current }), { status: 'cancelled' });
+    assert.equal(calls.some(call => ['write', 'share'].includes(call[0])), false);
   });
 
   test('reports a protected folder before opening the share sheet', async () => {

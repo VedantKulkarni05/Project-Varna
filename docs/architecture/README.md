@@ -48,7 +48,9 @@ The scan route coordinates capture, assessment state, and save actions. Viewfind
 
 ## Identity, persistence, and privacy
 
-Clerk owns authentication; the local session context exposes the active owner ID. Guest records use an empty owner ID; account records use the Clerk ID. Repository queries must preserve that boundary. SecureStore protects the session mirror; SQLite and lesion photos use local app storage.
+Clerk owns authentication. The session context exposes an account owner only when Clerk supplies a matching active session, including through Clerk's resource cache for offline startup. The SecureStore profile mirror supplies display fields for the confirmed owner. Guest entry stays available while Clerk loads and remains selected until the user opens account sign-in. A pending Clerk session can be resumed from startup or from the auth routes without opening account records.
+
+Guest records use an empty owner ID and account records use the Clerk user ID. Repository queries must preserve that boundary. SQLite and lesion photos use local app storage.
 
 Photos are stored as files with relative paths in SQLite. Saving coordinates file creation and record creation, with rollback on failure. Profile calls `exportUserData` and `deleteUserData` rather than implementing native file operations in the screen. Deletion cancels the owner's reminders and removes only that owner's records and photo folders. See [storage](storage.md) and [notifications](notifications.md).
 

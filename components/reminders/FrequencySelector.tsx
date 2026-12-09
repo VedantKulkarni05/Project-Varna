@@ -2,7 +2,7 @@ import React from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import type { ReminderFrequency } from '@/src/storage/types'
 
-export type FrequencyOptionValue = ReminderFrequency | 'test_5s'
+export type FrequencyOptionValue = ReminderFrequency
 
 export interface FrequencyOption {
   label: string
@@ -11,11 +11,10 @@ export interface FrequencyOption {
 }
 
 export const FREQUENCIES: readonly FrequencyOption[] = [
-  { label: '5s (Test)', value: 'test_5s', hint: 'Fires in 5 seconds for quick testing' },
   { label: 'Hourly', value: 'hourly', hint: 'Every 1 hour' },
   { label: 'Daily', value: 'daily', hint: 'Every 24 hours' },
   { label: 'Weekly', value: 'weekly', hint: 'Every 7 days' },
-  { label: 'Monthly', value: 'monthly', hint: 'Every 30 days' },
+  { label: 'Every 30 days', value: 'monthly', hint: 'Every 30 days' },
   { label: 'Custom', value: 'custom', hint: 'Custom interval' },
 ] as const
 

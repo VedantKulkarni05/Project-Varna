@@ -13,7 +13,6 @@ import { useSQLiteContext } from 'expo-sqlite'
 import { useSession } from '@/src/context/SessionContext'
 import type { ReminderFrequency, ReminderRecord } from '@/src/storage/types'
 import {
-  TEST_5S_INTERVAL_HOURS,
   calculateNextTriggerDate,
   ensureNotificationPermissions,
   isFiveSecondTestInterval,
@@ -47,12 +46,12 @@ export default function SetReminderModal({
   onSaved,
 }: SetReminderModalProps) {
   const db = useSQLiteContext()
-  const { activeOwnerId: ownerId, session } = useSession()
+  const { activeOwnerId: ownerId, session, isCurrentOwner } = useSession()
 
   // Form State
   const [frequency, setFrequency] = useState<FrequencyOptionValue>('monthly')
   const [customDays, setCustomDays] = useState<number>(14)
-  const [privacyMode, setPrivacyMode] = useState<boolean>(false)
+  const [privacyMode, setPrivacyMode] = useState<boolean>(true)
   const [previewBaseMs, setPreviewBaseMs] = useState<number>(() => Date.now())
 
   // Status State
@@ -67,7 +66,7 @@ export default function SetReminderModal({
         existingReminder?.frequency === 'custom' &&
         isFiveSecondTestInterval(existingReminder.customIntervalHours)
       ) {
-        setFrequency('test_5s')
+        setFrequency('monthly')
         setCustomDays(14)
       } else {
         setFrequency(existingReminder?.frequency ?? 'monthly')
@@ -77,22 +76,15 @@ export default function SetReminderModal({
             : 14,
         )
       }
-      setPrivacyMode(existingReminder?.privacyMode ?? false)
+      setPrivacyMode(existingReminder?.privacyMode ?? true)
       setPreviewBaseMs(Date.now())
       setErrorMessage(null)
       setIsSaving(false)
     }
   }, [visible, existingReminder])
 
-  const resolvedFrequency: ReminderFrequency =
-    frequency === 'test_5s' ? 'custom' : frequency
-
-  const resolvedCustomIntervalHours: number | null =
-    frequency === 'test_5s'
-      ? TEST_5S_INTERVAL_HOURS
-      : frequency === 'custom'
-        ? customDays * 24
-        : null
+  const resolvedFrequency: ReminderFrequency = frequency
+  const resolvedCustomIntervalHours = frequency === 'custom' ? customDays * 24 : null
 
   const handleSelectFrequency = useCallback((next: FrequencyOptionValue) => {
     setFrequency(next)
@@ -115,6 +107,7 @@ export default function SetReminderModal({
 
       const reminder = await scheduleLesionReminder(db, {
         ownerId,
+        isCurrent: isCurrentOwner,
         scanId,
         frequency: resolvedFrequency,
         bodySite,
@@ -124,16 +117,10 @@ export default function SetReminderModal({
         customIntervalHours: resolvedCustomIntervalHours,
       })
 
+      if (!isCurrentOwner()) return
       onSaved(reminder)
       onClose()
 
-      if (frequency === 'test_5s') {
-        Alert.alert(
-          '5s Test Reminder Set',
-          'Your scheduled follow-up reminder notification will fire in 5 seconds. You can minimize or lock your screen now to test background alerts too.',
-          [{ text: 'Got it' }],
-        )
-      }
     } catch (err) {
       console.error('[SetReminderModal] Failed to schedule reminder:', err)
       setErrorMessage('Unable to schedule reminder. Please try again.')
@@ -142,9 +129,9 @@ export default function SetReminderModal({
     }
   }, [
     db,
+    isCurrentOwner,
     ownerId,
     scanId,
-    frequency,
     resolvedFrequency,
     resolvedCustomIntervalHours,
     bodySite,
@@ -197,11 +184,8 @@ export default function SetReminderModal({
         return
       }
 
-      await scheduleTestNotification({
-        secondsFromNow: 5,
-        fullName: session?.fullName,
-        scanId,
-      })
+      if (!isCurrentOwner()) return
+      await scheduleTestNotification()
 
       Alert.alert(
         'Test Alert Scheduled',
@@ -214,7 +198,7 @@ export default function SetReminderModal({
     } finally {
       setIsTestingNotif(false)
     }
-  }, [session?.fullName, scanId])
+  }, [isCurrentOwner])
 
   return (
     <Modal
@@ -263,7 +247,7 @@ export default function SetReminderModal({
             {/* Live Schedule Preview */}
             <TriggerPreviewCard
               date={nextTriggerDate}
-              isTestInterval={frequency === 'test_5s'}
+              isTestInterval={false}
             />
 
             {/* Lockscreen Privacy Toggle */}

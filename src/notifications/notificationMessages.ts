@@ -24,7 +24,7 @@ export const NOTIFICATION_MESSAGES = [
  */
 export const PRIVACY_SAFE_MESSAGES = [
   'Project Varna: Your scheduled reminder is ready.',
-  'Hey {name}! 💙 Your scheduled Project Varna check-in is here.',
+  'Your scheduled Project Varna check-in is ready.',
 ] as const
 
 export interface NotificationCopyOptions {

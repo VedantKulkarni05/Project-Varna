@@ -8,7 +8,6 @@ const {
   isSessionExistsError,
   getAuthErrorMessage,
   generateFallbackUsername,
-  completeAuthAndNavigate,
 } = require('../src/auth/authHelpers.ts');
 
 describe('Auth Helpers Module', () => {
@@ -36,6 +35,10 @@ describe('Auth Helpers Module', () => {
   });
 
   describe('getAuthErrorMessage', () => {
+    test('can explain an existing sign-in without claiming the user is authenticated', () => {
+      assert.match(getAuthErrorMessage({ code: 'session_exists' }), /already in progress/);
+    });
+
     test('extracts message from Error instances', () => {
       assert.equal(getAuthErrorMessage(new Error('Password is too short')), 'Password is too short');
     });
@@ -83,82 +86,4 @@ describe('Auth Helpers Module', () => {
     });
   });
 
-  describe('completeAuthAndNavigate', () => {
-    test('prioritizes targetUserId and persists session with profile metadata', async () => {
-      let savedSession = null;
-      let mergedUser = null;
-      let replacedRoute = null;
-
-      const mockDb = {};
-      const mockRouter = {
-        replace: (route) => {
-          replacedRoute = route;
-        },
-      };
-
-      await completeAuthAndNavigate({
-        db: mockDb,
-        router: mockRouter,
-        setSignedInSession: async (session) => {
-          savedSession = session;
-        },
-        mergeGuestScans: async (_db, ownerId) => {
-          mergedUser = ownerId;
-        },
-        targetUserId: 'user_target_explicit',
-        userId: 'user_fallback',
-        emailAddress: 'test@varna.org',
-        fullName: 'Test User',
-        username: 'testuser',
-      });
-
-      assert.ok(savedSession);
-      assert.equal(savedSession.id, 'user_target_explicit');
-      assert.equal(savedSession.email, 'test@varna.org');
-      assert.equal(savedSession.fullName, 'Test User');
-      assert.equal(savedSession.username, 'testuser');
-      assert.equal(mergedUser, 'user_target_explicit');
-      assert.equal(replacedRoute, '/(tabs)');
-    });
-
-    test('falls back through userId, user.id, and session.user.id', async () => {
-      let savedId = null;
-      const mockRouter = { replace: () => {} };
-
-      await completeAuthAndNavigate({
-        db: {},
-        router: mockRouter,
-        setSignedInSession: async (session) => {
-          savedId = session.id;
-        },
-        mergeGuestScans: async () => {},
-        user: { id: 'clerk_user_id_456', fullName: 'Clerk Name' },
-      });
-
-      assert.equal(savedId, 'clerk_user_id_456');
-    });
-
-    test('resilient against guest scan merge exceptions', async () => {
-      let replacedRoute = null;
-      const mockRouter = {
-        replace: (route) => {
-          replacedRoute = route;
-        },
-      };
-
-      // mergeGuestScans throws an error — navigation must still complete cleanly
-      await completeAuthAndNavigate({
-        db: {},
-        router: mockRouter,
-        setSignedInSession: async () => {},
-        mergeGuestScans: async () => {
-          throw new Error('Database locked during merge');
-        },
-        targetUserId: 'user_123',
-      });
-
-      assert.equal(replacedRoute, '/(tabs)');
-    });
-  });
 });
-

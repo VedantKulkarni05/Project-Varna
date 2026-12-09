@@ -1,14 +1,18 @@
-import { DATABASE_NAME, cleanupOrphanPhotos, initializeDatabase, listScanIds } from '@/src/storage';
+import { DATABASE_NAME, cleanupOrphanPhotos, initializeDatabase, listScanIds, retryPrivacyCleanup, getScanById, listScans, mergeGuestScans } from '@/src/storage';
 import { tokenCache } from '@/src/utils/cache';
-import { ClerkProvider, useAuth, useUser } from '@clerk/expo';
+import { ClerkProvider } from '@clerk/expo';
 import { resourceCache } from '@clerk/expo/resource-cache';
 import { SessionProvider, useSession } from '@/src/context/SessionContext';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useSQLiteContext, SQLiteProvider } from 'expo-sqlite';
-import { useEffect } from 'react';
-import { Platform, StatusBar, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { sweepScanCache } from '@/src/storage/photos/scanFiles';
+import { withScanFiles } from '@/src/storage/photos/scanFileOperations';
+import { reconcileFollowupAlarms } from '@/src/notifications/notificationService';
+import { sweepExportFiles } from '@/src/storage/dataExportDriver';
+import { Alert, AppState, ActivityIndicator, Platform, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
@@ -44,131 +48,112 @@ try {
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || ''
 
-/**
- * Runs once per app launch after the database is ready.
- * Lists every scan ID currently in the database and removes any photo
- * folder whose ID is not among them (orphans from crashed saves).
- */
-function OrphanPhotoCleanup() {
-  const db = useSQLiteContext();
+function OwnerNavigation() {
+  const db = useSQLiteContext()
+  const router = useRouter()
+  const { ownerKey, activeOwnerId, isSignedIn, isInitializing, isCurrentOwner, signOutPending, signOutSession } = useSession()
+  const [retrying, setRetrying] = useState(false)
+  const [filesReady, setFilesReady] = useState(false)
+  const offeredTo = useRef<string | null>(null)
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function run() {
-      try {
-        const knownIds = await listScanIds(db);
-        if (cancelled) return;
-        await cleanupOrphanPhotos(knownIds);
-      } catch (err) {
-        // Cleanup is best-effort; never crash the app over it.
-        console.warn('[Layout] Orphan photo cleanup failed:', err);
-      }
+    let mounted = true
+    void withScanFiles(async () => {
+      await sweepScanCache()
+      await cleanupOrphanPhotos(await listScanIds(db))
+    }).catch(() => {}).finally(() => {
+      if (mounted) setFilesReady(true)
+    })
+    const retry = () => {
+      void retryPrivacyCleanup(db).catch(() => {})
+      void reconcileFollowupAlarms(db).catch(() => {})
+      void sweepExportFiles().catch(() => {})
     }
-
-    run();
-    return () => { cancelled = true; };
-  }, [db]);
-
-  return null;
-}
-
-/**
- * Silently synchronizes Clerk's cloud session with our encrypted LocalAuthSession.
- * Runs non-blocking in the background. Never interrupts or freezes the UI.
- */
-function AuthSyncBridge() {
-  const { isLoaded, isSignedIn, userId } = useAuth();
-  const { user } = useUser();
-  const { session, setSignedInSession, signOutSession } = useSession();
+    retry()
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') retry()
+    })
+    return () => { mounted = false; listener.remove() }
+  }, [db])
 
   useEffect(() => {
-    if (!isLoaded) return;
-
-    if (isSignedIn && userId && user) {
-      const email = user.primaryEmailAddress?.emailAddress ?? null;
-      const fullName =
-        user.fullName ||
-        [user.firstName, user.lastName].filter(Boolean).join(' ') ||
-        null;
-      const username = user.username ?? null;
-
-      if (
-        session?.role !== 'signed_in' ||
-        session.userId !== userId ||
-        session.email !== email ||
-        session.fullName !== fullName ||
-        session.username !== username
-      ) {
-        void setSignedInSession({
-          id: userId,
-          email,
-          fullName,
-          username,
-        });
-      }
-    } else if (isLoaded && !isSignedIn && session?.role === 'signed_in') {
-      // Remote revocation detected while online: clear local session badge
-      void signOutSession();
+    if (!isSignedIn || !ownerKey) {
+      offeredTo.current = null
+      return
     }
-  }, [isLoaded, isSignedIn, userId, user, session, setSignedInSession, signOutSession]);
-
-  return null;
-}
-
-function handleNotificationResponse(
-  response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } } | null | undefined,
-  router: ReturnType<typeof useRouter>,
-) {
-  const data = response?.notification?.request?.content?.data;
-  if (data?.scanId && typeof data.scanId === 'string') {
-    router.push({ pathname: '/scan/[id]', params: { id: data.scanId } });
-  } else if (data?.type === 'lesion_followup') {
-    router.push('/reminders');
-  }
-}
-
-/**
- * Listens for notification interaction responses (tap) and deep-links
- * the user directly into the relevant scan detail screen.
- */
-function NotificationResponseBridge() {
-  const router = useRouter();
+    if (offeredTo.current === ownerKey) return
+    let cancelled = false
+    void listScans(db, { ownerId: '' }).then((scans) => {
+      if (cancelled || !isCurrentOwner() || !scans.length) return
+      offeredTo.current = ownerKey
+      Alert.alert('Move guest data?', 'Move guest scans and linked reminders on this phone to your signed-in account?', [
+        { text: 'Keep separate', style: 'cancel' },
+        { text: 'Move guest data', onPress: () => {
+          if (!isCurrentOwner()) return
+          void mergeGuestScans(db, activeOwnerId, isCurrentOwner).then((moved) => {
+            if (moved > 0 && isCurrentOwner()) router.replace('/(tabs)/history')
+          }).catch(() => Alert.alert('Could not move guest data', 'Guest records are still available in guest mode.'))
+        } },
+      ])
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [db, activeOwnerId, ownerKey, isSignedIn, isCurrentOwner, router])
 
   useEffect(() => {
-    let subscription: { remove: () => void } | null = null;
-    let isMounted = true;
-
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const Notifications = require('expo-notifications');
-
-      // 1. Cold start launch from notification tap
-      Notifications.getLastNotificationResponseAsync()
-        .then((response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } } | null) => {
-          if (!isMounted || !response) return;
-          handleNotificationResponse(response, router);
-          Notifications.clearLastNotificationResponseAsync().catch(() => {});
-        })
-        .catch(() => {});
-
-      // 2. Foreground / background notification tap
-      subscription = Notifications.addNotificationResponseReceivedListener(
-        (response: { notification?: { request?: { content?: { data?: Record<string, unknown> } } } }) => {
-          handleNotificationResponse(response, router);
-        },
-      );
-    } catch {
-      // Gracefully ignore in non-native or testing environments
+    if (!filesReady || !ownerKey) return
+    let mounted = true
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const notifications = require('expo-notifications') as typeof import('expo-notifications')
+    const open = async (response: import('expo-notifications').NotificationResponse) => {
+      const { scanId, type } = response.notification.request.content.data
+      if (type !== 'lesion_followup' || typeof scanId !== 'string') return
+      const record = await getScanById(db, scanId, activeOwnerId)
+      if (mounted && isCurrentOwner() && record) router.push({ pathname: '/scan/[id]', params: { id: record.id } })
     }
+    const handle = (response: import('expo-notifications').NotificationResponse) => {
+      void open(response).catch(() => {}).finally(() => notifications.clearLastNotificationResponseAsync().catch(() => {}))
+    }
+    const pending = notifications.getLastNotificationResponse()
+    if (pending) handle(pending)
+    const subscription = notifications.addNotificationResponseReceivedListener(handle)
+    return () => { mounted = false; subscription.remove() }
+  }, [db, filesReady, ownerKey, activeOwnerId, isCurrentOwner, router])
 
-    return () => {
-      isMounted = false;
-      subscription?.remove();
-    };
-  }, [router]);
-
-  return null;
+  if (isInitializing || !filesReady) return (
+    <View className="flex-1 items-center justify-center bg-white"><ActivityIndicator /></View>
+  )
+  if (signOutPending) return (
+    <View className="flex-1 items-center justify-center bg-white p-6">
+      <Text className="font-body-semibold text-text-primary mb-4">Finish signing out to unlock Varna.</Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={retrying}
+        className="rounded-full bg-primary px-5 py-3"
+        onPress={() => {
+          setRetrying(true)
+          void signOutSession().catch(() => {
+            Alert.alert('Sign-out incomplete', 'Try again when the device is online.')
+          }).finally(() => setRetrying(false))
+        }}
+      >
+        <Text className="font-body-semibold text-white">{retrying ? 'Signing out…' : 'Retry sign-out'}</Text>
+      </Pressable>
+    </View>
+  )
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="onboarding" />
+      <Stack.Screen name="(auth)" />
+      <Stack.Protected guard={ownerKey !== null}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="scan/[id]" />
+        <Stack.Screen name="compare-scans" />
+        <Stack.Screen name="symptom-checker" />
+        <Stack.Screen name="reminders" />
+      </Stack.Protected>
+    </Stack>
+  )
 }
 
 export default function RootLayout() {
@@ -207,22 +192,19 @@ export default function RootLayout() {
 
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={initializeDatabase}>
-      <OrphanPhotoCleanup />
       <ClerkProvider
         publishableKey={publishableKey}
         tokenCache={tokenCache}
         __experimental_resourceCache={resourceCache}
       >
         <SessionProvider>
-          <AuthSyncBridge />
-          <NotificationResponseBridge />
           <SafeAreaProvider>
             <StatusBar
               barStyle='dark-content'
               backgroundColor='transparent'
               translucent={true}
             />
-            <Stack screenOptions={{ headerShown: false }} />
+            <OwnerNavigation />
           </SafeAreaProvider>
         </SessionProvider>
       </ClerkProvider>

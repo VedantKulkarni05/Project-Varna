@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 
-export const DATABASE_VERSION = 2
+export const DATABASE_VERSION = 3
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scans (
@@ -81,6 +81,17 @@ CREATE INDEX IF NOT EXISTS reminders_scan_id_idx ON reminders (scanId);
 CREATE INDEX IF NOT EXISTS reminders_scheduled_at_idx ON reminders (scheduledAt);
 `
 
+export const MIGRATION_V3_SQL = `
+ALTER TABLE reminders ADD COLUMN repeats INTEGER NOT NULL DEFAULT 0 CHECK (repeats IN (0, 1));
+
+CREATE TABLE IF NOT EXISTS privacy_cleanup (
+  ownerId TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('scan-photos', 'notification', 'exports')),
+  target TEXT NOT NULL,
+  PRIMARY KEY (ownerId, kind, target)
+);
+`
+
 export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
   const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')
   const currentVersion = versionRow?.user_version ?? 0
@@ -104,6 +115,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
       await db.execAsync(MIGRATION_V2_SQL)
     }
 
+    await db.execAsync(MIGRATION_V3_SQL)
     await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`)
   })
 }

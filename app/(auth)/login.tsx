@@ -1,13 +1,8 @@
-import { mergeGuestScans } from '@/src/storage'
-import { useSession } from '@/src/context/SessionContext'
-import { useAuth, useClerk, useSignIn } from '@clerk/expo'
+import { useSignIn } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
 import { Link, useRouter } from 'expo-router'
-import { useSQLiteContext } from 'expo-sqlite'
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -18,66 +13,25 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AuthLogo from '@/assets/logo/InnerLogo-Main.png'
-import {
-  completeAuthAndNavigate,
-  getAuthErrorMessage,
-  isSessionExistsError,
-} from '@/src/auth/authHelpers'
+import { getAuthErrorMessage } from '@/src/auth/authHelpers'
+import { finalizePasswordAttempt, needsSignInEmailCode, requireClerkSuccess } from '@/src/auth/passwordFlow'
+import { useAuthSubmission } from '@/src/auth/useAuthSubmission'
+import { EmailVerificationStep } from '@/components/auth/EmailVerificationStep'
 
 export default function LoginScreen() {
   const router = useRouter()
-  const db = useSQLiteContext()
-  const { isLoaded, isSignedIn, userId } = useAuth()
   const { signIn, fetchStatus } = useSignIn()
-  const { setActive, user, client, session } = useClerk()
+  const { authDisabled, isSubmitting, submit } = useAuthSubmission(fetchStatus)
   const [emailAddress, setEmailAddress] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null)
+  const [finalizingSessionId, setFinalizingSessionId] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const otpInputRef = useRef<TextInput>(null)
 
-  const { setSignedInSession } = useSession()
-
-  useEffect(() => {
-    if (isLoaded && isSignedIn && userId) {
-      void setSignedInSession({
-        id: userId,
-        email: user?.primaryEmailAddress?.emailAddress ?? null,
-        fullName:
-          user?.fullName ||
-          [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
-          null,
-        username: user?.username ?? null,
-      })
-      mergeGuestScans(db, userId).catch(() => {})
-      router.replace('/(tabs)')
-    }
-  }, [isLoaded, isSignedIn, userId, user, db, router, setSignedInSession])
-
-  const goToHome = async (targetUserId?: string) => {
-    await completeAuthAndNavigate({
-      db,
-      router,
-      setSignedInSession,
-      mergeGuestScans,
-      targetUserId,
-      userId,
-      user,
-      session,
-      client,
-      createdSessionId: signIn?.createdSessionId,
-      emailAddress,
-    })
-  }
-
-  const handleSignIn = async () => {
-    if (isSignedIn) return
-
-    if (!signIn) {
-      setErrorMsg('Authentication is still loading. Please try again.')
-      return
-    }
-
+  const handleSignIn = () => submit(async () => {
     setErrorMsg('')
 
     // — Validate inputs before hitting Clerk —
@@ -91,72 +45,78 @@ export default function LoginScreen() {
       setErrorMsg('Please enter a valid email address.')
       return
     }
-    if (!password) {
+    const retryFinalization = signIn.status === 'complete' && finalizingSessionId !== null &&
+      signIn.createdSessionId === finalizingSessionId && signIn.identifier?.toLowerCase() === trimmedEmail
+    if (!password && !retryFinalization) {
       setErrorMsg('Please enter your password.')
       return
     }
 
-    setIsSubmitting(true)
     try {
-      const { error } = await signIn.password({
-        emailAddress: trimmedEmail,
-        password,
-      })
+      if (!retryFinalization) {
+        requireClerkSuccess(await signIn.password({ emailAddress: trimmedEmail, password }))
+      }
+      if (needsSignInEmailCode(signIn)) {
+        requireClerkSuccess(await signIn.mfa.sendEmailCode())
+        setCode('')
+        setPassword('')
+        setVerificationEmail(trimmedEmail)
+      } else if (signIn.status === 'complete') {
+        setFinalizingSessionId(signIn.createdSessionId)
+        setPassword('')
+        await finalizePasswordAttempt(signIn)
+      } else if (signIn.status === 'needs_new_password') {
+        setPassword('')
+        router.replace('/(auth)/reset-password')
+      } else {
+        setErrorMsg('Your account requires a verification method this screen does not support.')
+      }
+    } catch (error) {
+      setErrorMsg(getAuthErrorMessage(error, 'Could not sign in. Please try again.'))
+    }
+  })
 
-      if (error) {
-        if (isSessionExistsError(error)) {
-          await goToHome()
+  const handleEmailCode = (resend: boolean) => submit(async () => {
+    if (resend && signIn.status === 'complete') return
+    if (!resend && signIn.status !== 'complete' && !/^\d{6}$/.test(code)) {
+      setErrorMsg('Please enter the full 6-digit code.')
+      return
+    }
+
+    setErrorMsg('')
+    try {
+      if (resend) {
+        requireClerkSuccess(await signIn.mfa.sendEmailCode())
+        setCode('')
+      } else {
+        if (signIn.status !== 'complete') {
+          requireClerkSuccess(await signIn.mfa.verifyEmailCode({ code }))
+        }
+        if (signIn.status === 'needs_new_password') {
+          setCode('')
+          router.replace('/(auth)/reset-password')
           return
         }
-        setErrorMsg(error.message ?? 'Something went wrong.')
-        setIsSubmitting(false)
-        return
+        await finalizePasswordAttempt(signIn)
       }
-
-      if (signIn.status === 'complete') {
-        const sessionId = signIn.createdSessionId || client?.sessions?.[0]?.id || null
-        if (sessionId && setActive) {
-          await setActive({ session: sessionId })
-        }
-
-        const targetUserId =
-          client?.sessions?.find((s) => s.id === sessionId)?.user?.id ||
-          user?.id ||
-          session?.user?.id ||
-          userId
-
-        await goToHome(targetUserId || undefined)
-        return
-      }
-
-      // Handle non-complete states
-      setErrorMsg(
-        'Your sign-in requires additional verification. Please complete the required step.'
-      )
-      setIsSubmitting(false)
-    } catch (err: unknown) {
-      if (isSessionExistsError(err)) {
-        await goToHome()
-        return
-      }
-      setErrorMsg(getAuthErrorMessage(err))
-      setIsSubmitting(false)
+    } catch (error) {
+      setErrorMsg(getAuthErrorMessage(error, 'Could not verify the code. Please try again.'))
     }
-  }
+  })
 
-  if (isLoaded && isSignedIn) {
+  if (verificationEmail) {
     return (
-      <SafeAreaView className="flex-1 bg-bg-primary items-center justify-center">
-        <ActivityIndicator size="large" />
-      </SafeAreaView>
-    )
-  }
-
-  const handleGoogleSignIn = async () => {
-    Alert.alert(
-      'Coming Soon',
-      'Google sign-in is coming soon. Stay tuned!',
-      [{ text: 'OK' }]
+      <EmailVerificationStep
+        emailAddress={verificationEmail}
+        code={code}
+        setCode={setCode}
+        isSubmitting={authDisabled}
+        errorMsg={errorMsg}
+        onVerify={() => { void handleEmailCode(false) }}
+        onResend={() => { void handleEmailCode(true) }}
+        onBack={() => { setCode(''); setErrorMsg(''); setVerificationEmail(null) }}
+        otpInputRef={otpInputRef}
+      />
     )
   }
 
@@ -170,7 +130,8 @@ export default function LoginScreen() {
           {/* Header with Back Navigation */}
           <View className="flex-row items-center">
             <Pressable
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
+              disabled={authDisabled}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               className="h-10 w-10 items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white mr-sm active:opacity-70"
               accessibilityLabel="Go back"
             >
@@ -189,31 +150,6 @@ export default function LoginScreen() {
             <Text className="mt-sm max-w-[320px] font-body text-body text-text-secondary">
               Continue your private skin health journey.
             </Text>
-          </View>
-
-          {/* Google Sign In */}
-          <Pressable
-            onPress={handleGoogleSignIn}
-            disabled={isSubmitting}
-            className="flex-row items-center justify-center rounded-2xl border border-[#D8E2DF] bg-white px-lg py-md mb-xl"
-            style={{ opacity: isSubmitting ? 0.5 : 1 }}
-          >
-            <Ionicons name="logo-google" size={18} color="#191C1D" />
-
-            <Text className="ml-3 font-body text-body text-text-primary">
-              Continue with Google <Text className="text-xs text-text-secondary">(Coming Soon)</Text>
-            </Text>
-          </Pressable>
-
-          {/* Divider */}
-          <View className="flex-row items-center mb-xl">
-            <View className="flex-1 h-px bg-[#D8E2DF]" />
-
-            <Text className="mx-md font-body text-text-secondary">
-              or
-            </Text>
-
-            <View className="flex-1 h-px bg-[#D8E2DF]" />
           </View>
 
           {/* Email */}
@@ -261,6 +197,19 @@ export default function LoginScreen() {
             </Pressable>
           </View>
 
+          <Pressable
+            accessibilityRole="button"
+            disabled={authDisabled}
+            onPress={() => {
+              setFinalizingSessionId(null)
+              setPassword('')
+              router.push('/(auth)/reset-password')
+            }}
+            className="mb-sm self-end p-xs disabled:opacity-50"
+          >
+            <Text className="font-body-semibold text-link text-text-link">Forgot password?</Text>
+          </Pressable>
+
           {/* Error */}
           {errorMsg ? (
             <Text className="font-body text-sm text-red-500 mb-md">
@@ -271,9 +220,9 @@ export default function LoginScreen() {
           {/* Login Button */}
           <Pressable
             onPress={handleSignIn}
-            disabled={isSubmitting || fetchStatus === 'fetching' || !signIn}
+            disabled={authDisabled}
             className="rounded-2xl bg-cta-bg py-md items-center shadow-soft mt-sm active:opacity-80"
-            style={{ opacity: isSubmitting || fetchStatus === 'fetching' || !signIn ? 0.6 : 1 }}
+            style={{ opacity: authDisabled ? 0.6 : 1 }}
           >
             <Text className="font-heading text-cta-label text-text-cta">
               {isSubmitting ? 'Logging in…' : 'Log in'}
@@ -286,7 +235,7 @@ export default function LoginScreen() {
               Don&apos;t have an account?{' '}
             </Text>
 
-            <Link href="/(auth)/register">
+            <Link href="/(auth)/register" onPress={(event) => { if (authDisabled) event.preventDefault() }}>
               <Text className="font-body-semibold text-link text-text-link">
                 Sign up
               </Text>

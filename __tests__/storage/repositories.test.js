@@ -8,7 +8,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { INITIAL_SCHEMA_SQL } = require('../../src/storage/db/migrations.ts');
+const { INITIAL_SCHEMA_SQL, MIGRATION_V3_SQL } = require('../../src/storage/db/migrations.ts');
 const {
   createScan,
   calculateScanStreak,
@@ -26,21 +26,22 @@ const {
   updateSettings,
 } = require('../../src/storage/repositories/settingsRepository.ts');
 const { saveScanResultCore } = require('../../src/storage/saveScanResultCore.ts');
-const { deleteUserData } = require('../../src/storage/userData.ts');
+const { deleteOwnerScans, retryPrivacyCleanup } = require('../../src/storage/privacyCleanup.ts');
 const { createReminder, listReminders } = require('../../src/storage/repositories/reminderRepository.ts');
-const { setNotificationDriver, resetNotificationDriver } = require('../../src/notifications/notificationDriver.ts');
 
 class SqliteCliDatabase {
   constructor(file) {
     this.file = file;
   }
 
+  async withExclusiveTransactionAsync(work) { await work(this); }
+
   async execAsync(sql) {
     this.execute(sql);
   }
 
   async runAsync(sql, ...params) {
-    this.execute(bindParams(sql, params));
+    return this.query(bindParams(sql, params) + ' ; SELECT changes() AS changes')[0];
   }
 
   async getFirstAsync(sql, ...params) {
@@ -115,7 +116,7 @@ let db;
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'project-varna-'));
   db = new SqliteCliDatabase(join(directory, 'test.db'));
-  db.execAsync(INITIAL_SCHEMA_SQL);
+  db.execAsync(INITIAL_SCHEMA_SQL + MIGRATION_V3_SQL);
 });
 
 afterEach(() => {
@@ -254,14 +255,11 @@ describe('scan repository integration', () => {
       await createScan(db, scanInput('soft-deleted', ownerToDelete));
       await db.runAsync('UPDATE scans SET deletedAt = ? WHERE id = ?', '2026-11-13T10:00:00.000Z', 'soft-deleted');
       photos.add('soft-deleted');
-      setNotificationDriver({
-        async cancelScheduledNotificationAsync(id) { cancelledNotifications.push(id); },
+      await deleteOwnerScans(db, ownerToDelete, undefined, () => true, {
+        'scan-photos': async (scanId) => { photos.delete(scanId); },
+        notification: async (id) => { cancelledNotifications.push(id); },
+        exports: async () => {},
       });
-      try {
-        await deleteUserData(db, ownerToDelete, async (scanId) => { photos.delete(scanId); });
-      } finally {
-        resetNotificationDriver();
-      }
       assert.deepEqual(await db.getAllAsync('SELECT id FROM scans WHERE ownerId = ?', [ownerToDelete]), []);
       assert.deepEqual(await listReminders(db, { ownerId: ownerToDelete }), []);
       assert.ok(!photos.has('soft-deleted'));
@@ -276,6 +274,30 @@ describe('scan repository integration', () => {
       }
     });
   }
+
+  test('owner-scoped deletion skips unrelated files and retries incomplete cleanup', async () => {
+    await createScan(db, scanInput('own-scan', 'user-a'));
+    const calls = [];
+    let diskAvailable = false;
+    const handlers = {
+      'scan-photos': async (id) => {
+        calls.push(id);
+        if (!diskAvailable) throw new Error('Storage temporarily unavailable');
+      },
+      notification: async () => {},
+      exports: async () => {},
+    };
+    assert.deepEqual(await deleteOwnerScans(db, 'user-b', 'own-scan', () => true, handlers), { deleted: 0, pending: 0 });
+    assert.ok(await getScanById(db, 'own-scan', 'user-a'));
+    assert.deepEqual(calls, []);
+    assert.deepEqual(await deleteOwnerScans(db, 'user-a', 'own-scan', () => true, handlers), { deleted: 1, pending: 1 });
+    assert.equal(await getScanById(db, 'own-scan', 'user-a'), null);
+    diskAvailable = true;
+    const reopenedDb = new SqliteCliDatabase(db.file);
+    await retryPrivacyCleanup(reopenedDb, 'user-a', handlers);
+    assert.deepEqual(calls, ['own-scan', 'own-scan']);
+    assert.deepEqual(await reopenedDb.getAllAsync('SELECT * FROM privacy_cleanup'), []);
+  });
 
   test('mergeGuestScans transfers guest scans to the newly authenticated owner', async () => {
     await createScan(db, scanInput('guest-1', ''));

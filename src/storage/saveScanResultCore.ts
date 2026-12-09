@@ -13,6 +13,7 @@ export interface SaveScanDependencies {
 }
 
 export interface SaveScanOptions {
+  isCurrent?: () => boolean
   ownerId?: string
   bodySite?: string | null
   symptomNotes?: string | null

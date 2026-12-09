@@ -8,13 +8,13 @@
 
 import RiskBadge from '@/components/scan/RiskBadge'
 import { fmt } from '@/src/ml/resultHelpers'
-import { getScanById, listScans, resolveAbsoluteUri } from '@/src/storage'
+import { getScanById, listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import { COLORS } from '@/styles/theme'
 import { formatEvolutionSummary } from '@/src/utils/reportFormatter'
-import { useSession } from '@/src/context/SessionContext'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
-import { Image } from 'expo-image'
+import SavedScanImage from '@/components/scan/SavedScanImage'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
@@ -28,11 +28,11 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-export default function CompareScansScreen() {
+function CompareScansScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const db = useSQLiteContext()
-  const { activeOwnerId: ownerId, session, isGuest } = useSession()
+  const { activeOwnerId: ownerId, session, isGuest, isCurrentOwner } = useSession()
 
   const { id: initialId, compareId: initialCompareId } = useLocalSearchParams<{
     id?: string
@@ -48,7 +48,10 @@ export default function CompareScansScreen() {
     try {
       setLoading(true)
       const scans = await listScans(db, { ownerId })
+      if (!isCurrentOwner()) return
       setAllScans(scans)
+      setBaselineScan(null)
+      setFollowupScan(null)
 
       if (scans.length >= 2) {
         // Set initial scans based on route params or smart defaults
@@ -69,7 +72,7 @@ export default function CompareScansScreen() {
         }
 
         // Sort chronologically: older is baseline, newer is follow-up
-        if (primary && secondary) {
+        if (isCurrentOwner() && primary && secondary) {
           const d1 = new Date(primary.createdAt).getTime()
           const d2 = new Date(secondary.createdAt).getTime()
           if (d1 <= d2) {
@@ -90,7 +93,7 @@ export default function CompareScansScreen() {
     } finally {
       setLoading(false)
     }
-  }, [db, initialId, initialCompareId, ownerId])
+  }, [db, initialId, initialCompareId, ownerId, isCurrentOwner])
 
   useEffect(() => {
     void loadData()
@@ -150,7 +153,7 @@ export default function CompareScansScreen() {
   }, [baselineScan, followupScan])
 
   const handleShareEvolution = async () => {
-    if (!baselineScan || !followupScan) return
+    if (!baselineScan || !followupScan || !isCurrentOwner()) return
     try {
       const message = formatEvolutionSummary(baselineScan, followupScan, {
         patientName: session?.fullName || (isGuest ? 'Self-Screening (Guest)' : null),
@@ -276,11 +279,7 @@ export default function CompareScansScreen() {
 
             {baselineScan && (
               <>
-                <Image
-                  source={{ uri: resolveAbsoluteUri(baselineScan.imagePath) }}
-                  className="w-full aspect-square rounded-xl bg-[#E3EAEC] mb-2"
-                  contentFit="cover"
-                />
+                <SavedScanImage scan={baselineScan} className="w-full aspect-square rounded-xl overflow-hidden bg-[#E3EAEC] mb-2" />
                 <View className="mb-1.5">
                   <RiskBadge level={baselineScan.riskLevel} />
                 </View>
@@ -308,11 +307,7 @@ export default function CompareScansScreen() {
 
             {followupScan && (
               <>
-                <Image
-                  source={{ uri: resolveAbsoluteUri(followupScan.imagePath) }}
-                  className="w-full aspect-square rounded-xl bg-[#E3EAEC] mb-2"
-                  contentFit="cover"
-                />
+                <SavedScanImage scan={followupScan} className="w-full aspect-square rounded-xl overflow-hidden bg-[#E3EAEC] mb-2" />
                 <View className="mb-1.5">
                   <RiskBadge level={followupScan.riskLevel} />
                 </View>
@@ -381,7 +376,7 @@ export default function CompareScansScreen() {
                   }}
                   activeOpacity={0.8}
                 >
-                  <Image source={{ uri: resolveAbsoluteUri(s.imagePath) }} className="w-[70px] h-[70px] rounded-lg bg-[#E3EAEC] mb-1.5" />
+                  <SavedScanImage scan={s} size="thumbnail" className="w-[70px] h-[70px] rounded-lg overflow-hidden bg-[#E3EAEC] mb-1.5" />
                   <Text className="text-[#3D494D] text-[11px] font-body-semibold">
                     {new Date(s.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                   </Text>
@@ -453,3 +448,5 @@ export default function CompareScansScreen() {
   )
 }
 
+
+export default ownerScreen(CompareScansScreen)

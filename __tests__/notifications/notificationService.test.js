@@ -8,7 +8,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { INITIAL_SCHEMA_SQL } = require('../../src/storage/db/migrations.ts');
+const { INITIAL_SCHEMA_SQL, MIGRATION_V3_SQL } = require('../../src/storage/db/migrations.ts');
 const {
   setNotificationDriver,
   resetNotificationDriver,
@@ -20,8 +20,6 @@ const {
   isFiveSecondTestInterval,
   scheduleLesionReminder,
   cancelReminder,
-  cancelRemindersByScanId,
-  cancelAllReminders,
   pauseReminder,
   resumeReminder,
   scheduleTestNotification,
@@ -97,7 +95,7 @@ class MockNotificationDriver {
       );
     }
     this.counter++;
-    const id = 'mock_notif_' + this.counter;
+    const id = request.identifier ?? 'mock_notif_' + this.counter;
     this.scheduled.push({ id, request });
     return id;
   }
@@ -124,8 +122,13 @@ describe('Notification Service integration', () => {
   beforeEach(async () => {
     tempDir = mkdtempSync(join(tmpdir(), 'varna-notif-service-test-'));
     db = new SqliteCliDatabase(join(tempDir, 'test.db'));
-    await db.execAsync(INITIAL_SCHEMA_SQL);
+    await db.execAsync(INITIAL_SCHEMA_SQL + MIGRATION_V3_SQL);
 
+    await db.execAsync(`
+      INSERT INTO scans (id, createdAt, updatedAt, ownerId, modelVersion, imagePath, thumbnailPath, riskLevel, topClass, malignantProbability, allProbabilities)
+      VALUES ${['scan_789','scan_repeat','scan_pause','scan_cancel','scan_5s'].map(id =>
+        `('${id}', '2026-01-01', '2026-01-01', 'user_456', 'fixture', 'photo', 'thumb', 'low', 'fixture', 0.0, '[]')`).join(',')};
+    `);
     mockDriver = new MockNotificationDriver();
     setNotificationDriver(mockDriver);
   });
@@ -180,7 +183,10 @@ describe('Notification Service integration', () => {
       // Verify driver received the alarm request
       assert.equal(mockDriver.scheduled.length, 1);
       assert.equal(mockDriver.scheduled[0].request.content.data.scanId, 'scan_789');
-      assert.ok(mockDriver.scheduled[0].request.content.body.includes('Vedant'));
+      assert.equal(reminder.repeats, true);
+      assert.equal(mockDriver.scheduled[0].request.trigger.repeats, true);
+      assert.equal(mockDriver.scheduled[0].request.trigger.seconds, 7 * 24 * 3600);
+      assert.doesNotMatch(mockDriver.scheduled[0].request.content.body, /Vedant|Left Cheek/);
     });
 
     test('replaces and cancels previous alarm if scheduling again for same scan', async () => {
@@ -198,7 +204,8 @@ describe('Notification Service integration', () => {
       });
 
       assert.ok(mockDriver.cancelled.includes(firstNotifId));
-      assert.notEqual(r2.notificationId, firstNotifId);
+      assert.equal(r2.notificationId, firstNotifId);
+      assert.equal(mockDriver.scheduled.length, 1);
     });
   });
 
@@ -222,7 +229,7 @@ describe('Notification Service integration', () => {
       const resumed = await resumeReminder(db, rem.id, 'user_456', { fullName: 'Aditi Gite' });
       assert.equal(resumed.isPaused, false);
       assert.ok(resumed.notificationId);
-      assert.notEqual(resumed.notificationId, initialNotifId);
+      assert.equal(resumed.notificationId, initialNotifId);
     });
   });
 
@@ -238,48 +245,33 @@ describe('Notification Service integration', () => {
       assert.ok(mockDriver.cancelled.includes(rem.notificationId));
     });
 
-    test('cancelRemindersByScanId cancels native alarm and deletes reminder by scanId', async () => {
-      const rem = await scheduleLesionReminder(db, {
-        ownerId: 'user_456',
-        scanId: 'scan_cascade_target',
-        frequency: 'weekly',
-      });
+  });
 
-      await cancelRemindersByScanId(db, 'scan_cascade_target', 'user_456');
-      assert.ok(mockDriver.cancelled.includes(rem.notificationId));
-    });
+  test('preserves the old reminder when permission is denied on edit', async () => {
+    const previous = await scheduleLesionReminder(db, { ownerId: 'user_456', scanId: 'scan_789', frequency: 'weekly' });
+    mockDriver.getPermissionsAsync = async () => ({ status: 'denied', canAskAgain: false, granted: false });
+    await assert.rejects(scheduleLesionReminder(db, { ownerId: 'user_456', scanId: 'scan_789', frequency: 'monthly' }), /permission/);
+    assert.equal(mockDriver.scheduled[0].id, previous.notificationId);
+  });
 
-    test('cancelAllReminders cancels all native alarms and purges rows for owner', async () => {
-      const rem1 = await scheduleLesionReminder(db, {
-        ownerId: 'user_bulk',
-        scanId: 'scan_b1',
-        frequency: 'hourly',
-      });
-      const rem2 = await scheduleLesionReminder(db, {
-        ownerId: 'user_bulk',
-        scanId: 'scan_b2',
-        frequency: 'daily',
-      });
-
-      await cancelAllReminders(db, 'user_bulk');
-      assert.ok(mockDriver.cancelled.includes(rem1.notificationId));
-      assert.ok(mockDriver.cancelled.includes(rem2.notificationId));
-
-      const rows = await db.getAllAsync('SELECT * FROM reminders WHERE ownerId = ?', ['user_bulk']);
-      assert.equal(rows.length, 0);
-    });
+  test('keeps a reminder paused when native scheduling fails', async () => {
+    mockDriver.scheduleNotificationAsync = async () => { throw new Error('Alarm unavailable'); };
+    await assert.rejects(scheduleLesionReminder(db, { ownerId: 'user_456', scanId: 'scan_789', frequency: 'weekly' }), /Alarm unavailable/);
+    const row = await db.getFirstAsync('SELECT isPaused, notificationId FROM reminders WHERE scanId = ?', 'scan_789');
+    assert.deepEqual(row, { isPaused: 1, notificationId: null });
   });
 
   describe('scheduleTestNotification', () => {
-    test('schedules test notification with valid Expo 54 date trigger and default channel', async () => {
-      const id = await scheduleTestNotification({ secondsFromNow: 5, scanId: 'test_scan' });
+    test('schedules test notification with a generic one-time alert without saving or changing a reminder', async () => {
+      const id = await scheduleTestNotification({ secondsFromNow: 5 });
       assert.ok(id);
       assert.equal(mockDriver.scheduled.length, 1);
       const req = mockDriver.scheduled[0].request;
       assert.equal(req.trigger.type, 'date');
-      assert.equal(req.trigger.channelId, 'default');
+      assert.equal(req.trigger.channelId, 'varna-followups');
       assert.ok(req.trigger.date instanceof Date);
-      assert.equal(req.content.data.scanId, 'test_scan');
+      assert.deepEqual(req.content.data, { type: 'test_notification' });
+      assert.deepEqual(await db.getAllAsync('SELECT * FROM reminders'), []);
     });
   });
 
@@ -299,30 +291,12 @@ describe('Notification Service integration', () => {
       assert.equal(formatReminderFrequencyLabel('hourly', null), 'Hourly');
     });
 
-    test('persists 5s test reminder in SQLite and resumes with 5s trigger offset', async () => {
-      const base = new Date(2026, 10, 6, 12, 0, 0);
-      const rem = await scheduleLesionReminder(db, {
-        ownerId: 'user_456',
-        scanId: 'scan_5s',
-        frequency: 'custom',
+    test('rejects the legacy five-second configured frequency for follow-ups', async () => {
+      await assert.rejects(scheduleLesionReminder(db, {
+        ownerId: 'user_456', scanId: 'scan_5s', frequency: 'custom',
         customIntervalHours: TEST_5S_INTERVAL_HOURS,
-        bodySite: 'Upper Back',
-        fullName: 'Vedant Kulkarni',
-        now: base,
-      });
-
-      assert.equal(rem.frequency, 'custom');
-      assert.equal(isFiveSecondTestInterval(rem.customIntervalHours), true);
-      assert.equal(new Date(rem.scheduledAt).getTime() - base.getTime(), 5000);
-      assert.ok(rem.notificationId);
-
-      // Pause and resume must preserve the 5-second test interval
-      await pauseReminder(db, rem.id, 'user_456');
-      const resumeBefore = Date.now();
-      const resumed = await resumeReminder(db, rem.id, 'user_456', { fullName: 'Vedant Kulkarni' });
-      const resumedDeltaMs = new Date(resumed.scheduledAt).getTime() - resumeBefore;
-      assert.equal(resumed.isPaused, false);
-      assert.ok(resumedDeltaMs >= 4000 && resumedDeltaMs <= 7000);
+      }), /Send Test Notification/);
+      assert.equal(mockDriver.scheduled.length, 0);
     });
   });
 });

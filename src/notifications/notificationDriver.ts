@@ -36,6 +36,7 @@ export type SchedulableNotificationTrigger =
   | null
 
 export interface SchedulableNotificationRequest {
+  identifier?: string
   content: SchedulableNotificationContent
   trigger: SchedulableNotificationTrigger
 }
@@ -43,6 +44,8 @@ export interface SchedulableNotificationRequest {
 export interface NotificationDriver {
   scheduleNotificationAsync: (request: SchedulableNotificationRequest) => Promise<string>
   cancelScheduledNotificationAsync: (identifier: string) => Promise<void>
+  dismissNotificationAsync?: (identifier: string) => Promise<void>
+  getScheduledIds?: () => Promise<string[]>
   getPermissionsAsync: () => Promise<NotificationPermissionsStatus>
   requestPermissionsAsync: () => Promise<NotificationPermissionsStatus>
 }
@@ -84,18 +87,12 @@ function getDefaultDriver(): NotificationDriver {
       defaultDriver = {
         scheduleNotificationAsync: async (request) => {
           if (Platform.OS === 'android') {
-            try {
-              await NotificationsModule.setNotificationChannelAsync('default', {
-                name: 'Skin Check Reminders',
-                description: 'Follow-up reminders for skin lesion monitoring',
-                importance: NotificationsModule.AndroidImportance.HIGH,
-                vibrationPattern: [0, 250, 250, 250],
-                lightColor: '#087C94',
-                sound: 'default',
-              })
-            } catch (e) {
-              console.warn('[NotificationDriver] Failed to set notification channel:', e)
-            }
+            await NotificationsModule.setNotificationChannelAsync('varna-followups', {
+              name: 'Follow-up reminders',
+              importance: NotificationsModule.AndroidImportance.DEFAULT,
+              lockscreenVisibility: NotificationsModule.AndroidNotificationVisibility.PRIVATE,
+              sound: 'default',
+            })
           }
 
           // Normalize trigger for Expo SDK 54 runtime validation
@@ -123,10 +120,11 @@ function getDefaultDriver(): NotificationDriver {
 
           const content = {
             ...request.content,
-            ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
+            ...(Platform.OS === 'android' ? { channelId: 'varna-followups' } : {}),
           }
 
           const identifier: string = await NotificationsModule.scheduleNotificationAsync({
+            identifier: request.identifier,
             content,
             trigger,
           })
@@ -153,7 +151,7 @@ function getDefaultDriver(): NotificationDriver {
                       pending.some((item: any) => item?.identifier === identifier)
                     if (!stillPending) return
 
-                    await NotificationsModule.cancelScheduledNotificationAsync(identifier).catch(() => {})
+                    await NotificationsModule.cancelScheduledNotificationAsync(identifier)
                     await NotificationsModule.scheduleNotificationAsync({
                       content,
                       trigger: null,
@@ -173,6 +171,8 @@ function getDefaultDriver(): NotificationDriver {
           clearShortTriggerTimer(identifier)
           return NotificationsModule.cancelScheduledNotificationAsync(identifier)
         },
+        dismissNotificationAsync: (id) => NotificationsModule.dismissNotificationAsync(id),
+        getScheduledIds: async () => (await NotificationsModule.getAllScheduledNotificationsAsync()).map((item: { identifier: string }) => item.identifier),
         getPermissionsAsync: async () => {
           if (Platform.OS === 'android') {
             try {
@@ -226,7 +226,7 @@ function getDefaultDriver(): NotificationDriver {
       }
     } catch {
       defaultDriver = {
-        scheduleNotificationAsync: async () => 'mock_stub_notif',
+        scheduleNotificationAsync: async () => { throw new Error('Notifications unavailable') },
         cancelScheduledNotificationAsync: async () => {},
         getPermissionsAsync: async () => ({ status: 'granted', canAskAgain: true, granted: true }),
         requestPermissionsAsync: async () => ({ status: 'granted', canAskAgain: true, granted: true }),

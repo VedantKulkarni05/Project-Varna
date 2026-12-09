@@ -15,6 +15,7 @@ interface ReminderRow {
   customIntervalHours: number | null
   notificationId: string | null
   isPaused: number
+  repeats: number
   privacyMode: number
   bodySite: string | null
   lesionClass: string | null
@@ -32,6 +33,7 @@ function rowToRecord(row: ReminderRow): ReminderRecord {
     customIntervalHours: row.customIntervalHours,
     notificationId: row.notificationId,
     isPaused: row.isPaused === 1,
+    repeats: row.repeats === 1,
     privacyMode: row.privacyMode === 1,
     bodySite: row.bodySite,
     lesionClass: row.lesionClass,
@@ -53,8 +55,8 @@ export async function createReminder(
     `INSERT OR REPLACE INTO reminders (
       id, ownerId, scanId, frequency, scheduledAt,
       customIntervalHours, notificationId, isPaused, privacyMode,
-      bodySite, lesionClass, createdAt, updatedAt
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      bodySite, lesionClass, createdAt, updatedAt, repeats
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     ownerId,
     input.scanId,
@@ -68,6 +70,7 @@ export async function createReminder(
     input.lesionClass ?? null,
     now,
     now,
+    input.repeats ? 1 : 0,
   )
 
   const created = await getReminderById(db, id, ownerId)
@@ -151,6 +154,10 @@ export async function updateReminder(
   if (updates.isPaused !== undefined) {
     clauses.push('isPaused = ?')
     values.push(updates.isPaused ? 1 : 0)
+  }
+  if (updates.repeats !== undefined) {
+    clauses.push('repeats = ?')
+    values.push(updates.repeats ? 1 : 0)
   }
   if (updates.privacyMode !== undefined) {
     clauses.push('privacyMode = ?')

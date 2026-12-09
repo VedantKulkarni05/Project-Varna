@@ -165,7 +165,7 @@ describe('LocalAuthSession Store', () => {
     const session = await getLocalSession();
     assert.equal(session, null);
 
-    // clearLocalSession should catch error gracefully without throwing
-    await clearLocalSession();
+    // The app needs to know when sign-out cleanup failed.
+    await assert.rejects(clearLocalSession());
   });
 });

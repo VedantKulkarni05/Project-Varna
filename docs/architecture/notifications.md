@@ -57,15 +57,8 @@ flowchart TD
 
 ## 3. Expo SDK 54 Notification Trigger Contract
 
-Under Expo SDK 54, `expo-notifications` requires a strict trigger contract:
-- **Date Triggers**: Must include `type: 'date'`, a valid `Date` object, and a valid Android `channelId: 'default'`.
-- **Type Safety**: `NotificationDateTrigger` and `SchedulableNotificationTrigger` are defined in `notificationDriver.ts`, eliminating the need for `as any` casts.
+New follow-up reminders use Expo SDK 54 repeating interval triggers. Date triggers are reserved for existing one-time reminders and the five-second presentation test. The presentation test is available in reminder setup and the reminders list. It uses generic copy, carries no scan ID, and creates no database row.
 
----
+## 4. Privacy and delivery
 
-## 4. Privacy & Clinical Safety
-
-`notificationMessages.ts` enforces clinical privacy rules:
-- **Standard Mode**: Displays the lesion body site (e.g. *"Time to revisit your Left Forearm scan"*).
-- **Privacy Mode (`privacyMode = true`)**: Restricts notifications strictly to non-identifying generic reminders from `PRIVACY_SAFE_MESSAGES`. Never discloses anatomical site or clinical terms on the lock screen.
-
+New follow-ups use generic copy by default. A user can opt in to detailed copy, and the Android follow-up channel requests private lock-screen visibility. The OS and the user's channel settings control visibility. When scheduling fails after cancelling an older alarm, the replacement remains paused. Pending cancellation jobs are tracked by the privacy cleanup service. Tapping a follow-up opens its scan only when it belongs to the active owner.

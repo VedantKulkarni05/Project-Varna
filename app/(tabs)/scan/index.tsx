@@ -11,13 +11,14 @@ import type { SkinAssessmentResult } from '@/src/ml'
 import { runSkinAssessment } from '@/src/ml'
 import { cropToScanGuide } from '@/src/ml/scanImage'
 import { saveScanResult } from '@/src/storage'
-import { useSession } from '@/src/context/SessionContext'
+import { removeTemporaryScanFile } from '@/src/storage/photos/scanFiles'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { COLORS } from '@/styles/theme'
 import { Ionicons } from '@expo/vector-icons'
 import { useIsFocused } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'
 import * as ImagePicker from 'expo-image-picker'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -41,15 +42,17 @@ import UrgentResult from '@/components/scan/UrgentResult'
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export default function ScanScreen() {
+function ScanScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const isFocused = useIsFocused()
-  const { activeOwnerId } = useSession()
-  const { bodySite, symptomNotes } = useLocalSearchParams<{
-    bodySite?: string
-    symptomNotes?: string
-  }>()
+  const { activeOwnerId, isCurrentOwner, takeScanContext } = useSession()
+  const [{ bodySite, symptomNotes }, setScanContext] = useState({ bodySite: '', symptomNotes: '' })
+
+  useFocusEffect(useCallback(() => {
+    const draft = takeScanContext()
+    setScanContext(draft ?? { bodySite: '', symptomNotes: '' })
+  }, [takeScanContext]))
 
   const [result, setResult] = useState<SkinAssessmentResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -65,6 +68,14 @@ export default function ScanScreen() {
 
   const isSavingRef = useRef(false)
   const capturedTempUri = useRef<string | null>(null)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      if (!isSavingRef.current) void removeTemporaryScanFile(capturedTempUri.current)
+    }
+  }, [])
   const db = useSQLiteContext()
   const backDevice = useCameraDevice('back')
   const frontDevice = useCameraDevice('front')
@@ -86,48 +97,60 @@ export default function ScanScreen() {
   // ─── Assessment Logic ───────────────────────────────────────────────────────
 
   const performAssessment = async (filePath: string) => {
+    let crop: string | undefined
     try {
-      setIsLoading(true); setError(null);
-      const scanImageUri = await cropToScanGuide(filePath)
-      capturedTempUri.current = scanImageUri
-      const assessment = await runSkinAssessment(scanImageUri)
+      if (!mounted.current || !isCurrentOwner()) return
+      setIsLoading(true)
+      setError(null)
+      crop = await cropToScanGuide(filePath)
+      if (!mounted.current || !isCurrentOwner()) return
+      const assessment = await runSkinAssessment(crop)
+      if (!mounted.current || !isCurrentOwner()) return
+      if (assessment.success) {
+        capturedTempUri.current = crop
+        crop = undefined
+      }
       setResult(assessment)
-    } catch (assessmentError) {
-      console.error('[Scan] Failed to prepare or analyze image:', assessmentError)
-      setError(assessmentError instanceof Error ? assessmentError.message : 'Failed to analyze')
-      capturedTempUri.current = null
+    } catch {
+      if (mounted.current && isCurrentOwner()) setError('Could not process this image. Please try another photo.')
     } finally {
-      setIsLoading(false)
+      await Promise.all([removeTemporaryScanFile(filePath), removeTemporaryScanFile(crop)])
+      if (mounted.current) setIsLoading(false)
+    }
+  }
+
+  const runImageInput = async (getFile: () => Promise<string | undefined>, failure: string) => {
+    if (captureInFlight.current || !isCurrentOwner()) return
+    captureInFlight.current = true
+    setIsCapturing(true)
+    try {
+      const file = await getFile()
+      if (file) await performAssessment(file)
+    } catch {
+      if (mounted.current && isCurrentOwner()) Alert.alert(failure, 'Please try again.')
+    } finally {
+      captureInFlight.current = false
+      if (mounted.current) setIsCapturing(false)
     }
   }
 
   const handleCapture = async () => {
-    if (!isCameraReady || captureInFlight.current) return
-    captureInFlight.current = true
-    setIsCapturing(true)
-    try {
+    if (!isCameraReady) return
+    await runImageInput(async () => {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-      const photoFile = await photoOutput.capturePhotoToFile({}, {})
-      await performAssessment(photoFile.filePath)
-    } catch {
-      Alert.alert('Could not take photo', 'Wait for the camera preview, then try again.')
-    } finally {
-      captureInFlight.current = false
-      setIsCapturing(false)
-    }
+      return (await photoOutput.capturePhotoToFile({}, {})).filePath
+    }, 'Could not take photo')
   }
 
   const handleGalleryUpload = async () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (status !== 'granted') { Alert.alert('Permission Required'); return }
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      quality: 1
-    })
-    if (picked.canceled || !picked.assets) return
-    await performAssessment(picked.assets[0].uri)
+    await runImageInput(async () => {
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 1,
+      })
+      return picked.canceled ? undefined : picked.assets[0]?.uri
+    }, 'Could not open gallery')
   }
 
   const handleZoomChange = (targetZoom: number) => {
@@ -156,6 +179,7 @@ export default function ScanScreen() {
   // ─── Save Flow ──────────────────────────────────────────────────────────────
 
   const handleSaveToHistory = useCallback(async () => {
+    if (!isCurrentOwner()) return
     if (isSavingRef.current || !result || !capturedTempUri.current) {
       if (!result || !capturedTempUri.current) {
         Alert.alert('Unable to save scan', 'Please retake the photo and try again.')
@@ -168,22 +192,31 @@ export default function ScanScreen() {
       setIsSaving(true)
       await saveScanResult(db, capturedTempUri.current, result, {
         ownerId: activeOwnerId,
+        isCurrent: isCurrentOwner,
         bodySite: bodySite || null,
         symptomNotes: symptomNotes || null,
       })
+      await removeTemporaryScanFile(capturedTempUri.current)
       capturedTempUri.current = null
+      if (!isCurrentOwner() || !mounted.current) return
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       router.push('/(tabs)/history')
-    } catch (saveError) {
-      console.error('[Scan] Failed to save scan:', saveError)
-      Alert.alert('Unable to save scan', 'Your scan was not saved. Please try again.')
+    } catch {
+      if (isCurrentOwner() && mounted.current) Alert.alert('Unable to save scan', 'Your scan was not saved. Please try again.')
     } finally {
       isSavingRef.current = false
-      setIsSaving(false)
+      if (mounted.current) setIsSaving(false)
+      if (!isCurrentOwner() || !mounted.current) await removeTemporaryScanFile(capturedTempUri.current)
     }
-  }, [db, result, router, activeOwnerId, bodySite, symptomNotes])
+  }, [db, result, router, activeOwnerId, bodySite, symptomNotes, isCurrentOwner])
 
-  const resetAssessment = () => { setResult(null); setError(null) }
+  const resetAssessment = () => {
+    if (isSavingRef.current) return
+    void removeTemporaryScanFile(capturedTempUri.current)
+    capturedTempUri.current = null
+    setResult(null)
+    setError(null)
+  }
 
   // ─── Render ─────────────────────────────────────────────────────────────────
 
@@ -355,3 +388,5 @@ export default function ScanScreen() {
   )
 }
 
+
+export default ownerScreen(ScanScreen)

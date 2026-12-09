@@ -12,9 +12,9 @@
  *   • Primary action: Sign Out (for registered users) or Sign In / Register (for guests)
  */
 
-import { deleteUserData, exportUserData, listReminders } from '@/src/storage'
-import { useSession } from '@/src/context/SessionContext'
-import { useAuth, useUser } from '@clerk/expo'
+import { deleteOwnerScans, pendingCleanupCount, retryPrivacyCleanup, exportUserData, listReminders } from '@/src/storage'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
+import { useUser } from '@clerk/expo'
 import { Ionicons } from '@expo/vector-icons'
 import * as Linking from 'expo-linking'
 import { HelpModal, PersonalInfoModal, PrivacyModal } from '@/components/profile'
@@ -32,36 +32,37 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const GITHUB_REPO_URL = 'https://github.com/project-varna'
 
-export default function ProfileScreen() {
+function ProfileScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { isSignedIn: isAuthSignedIn, userId, signOut } = useAuth()
-  const { isSignedIn: isUserSignedIn, user } = useUser()
-  const { session, activeOwnerId, isSignedIn: isSessionSignedIn, signOutSession } = useSession()
+  const { user: clerkUser } = useUser()
+  const { session, activeOwnerId, isSignedIn: isSessionSignedIn, signOutSession, isCurrentOwner } = useSession()
 
   const [activeModal, setActiveModal] = useState<
     'none' | 'personal' | 'privacy' | 'help'
   >('none')
   const [isExporting, setIsExporting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [pendingCleanup, setPendingCleanup] = useState(0)
   const [activeRemindersCount, setActiveRemindersCount] = useState<number>(0)
 
-  const isSignedIn = isSessionSignedIn || Boolean(isAuthSignedIn || isUserSignedIn)
-  const ownerId = activeOwnerId || userId || user?.id || ''
+  const isSignedIn = isSessionSignedIn
+  const ownerId = activeOwnerId
+  const user = clerkUser?.id === ownerId ? clerkUser : null
 
   useFocusEffect(
     useCallback(() => {
       let isMounted = true
       listReminders(db, { ownerId, includePaused: false })
         .then((records) => {
-          if (isMounted) setActiveRemindersCount(records.length)
+          if (isMounted && isCurrentOwner()) setActiveRemindersCount(records.length)
         })
         .catch(() => {})
       return () => {
         isMounted = false
       }
-    }, [db, ownerId]),
+    }, [db, ownerId, isCurrentOwner]),
   )
 
   const userFullName =
@@ -95,24 +96,21 @@ export default function ProfileScreen() {
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
-  const handleSignOut = async () => {
+  const finishSignOut = async () => {
+    try {
+      await signOutSession()
+      router.replace('/onboarding')
+    } catch {
+      // The root lock screen keeps the retry available even if this route unmounts.
+    }
+  }
+
+  const handleSignOut = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out of your account?', [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await signOutSession()
-            if (signOut) {
-              await signOut()
-            }
-          } catch (err) {
-            console.error('[Profile] Sign out failed:', err)
-          }
-          router.replace('/(tabs)')
-        },
-      },
+      { text: 'Sign Out', style: 'destructive', onPress: () => {
+        if (isCurrentOwner()) void finishSignOut()
+      } },
     ])
   }
 
@@ -155,16 +153,36 @@ export default function ProfileScreen() {
     }
   }
 
+  const refreshCleanup = async () => {
+    const pending = await pendingCleanupCount(db, ownerId)
+    if (isCurrentOwner()) setPendingCleanup(pending)
+  }
+
+  const retryCleanup = async () => {
+    if (!isCurrentOwner()) return
+    try {
+      setIsDeleting(true)
+      await retryPrivacyCleanup(db, ownerId)
+      await refreshCleanup()
+    } catch {
+      Alert.alert('Cleanup pending', 'Please try again.')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
   const handleExportData = async () => {
+    if (!isCurrentOwner()) return
     try {
       setIsExporting(true)
       const result = await exportUserData(db, ownerId, {
+        isCurrent: isCurrentOwner,
         onProtectedFolder: () => Alert.alert(
           'Permission Restricted',
           'Android restricts saving directly into system root folders. Falling back to the share menu.',
         ),
       })
-      if (result.status === 'saved') {
+      if (result.status === 'saved' && isCurrentOwner()) {
         Alert.alert(
           'Export Saved',
           `Your scan data was successfully saved to ${result.destinationLabel} as "${result.fileName}".`,
@@ -191,10 +209,19 @@ export default function ProfileScreen() {
           onPress: async () => {
             try {
               setIsDeleting(true)
-              await deleteUserData(db, ownerId)
+              if (!isCurrentOwner()) return
+              const result = await deleteOwnerScans(db, ownerId, undefined, isCurrentOwner)
+              if (!isCurrentOwner()) return
               setActiveRemindersCount(0)
-              setActiveModal('none')
-              Alert.alert('Data Deleted', 'All scan history and photo records have been permanently wiped from this device.')
+              setPendingCleanup(result.pending)
+              if (result.pending) {
+                Alert.alert('Cleanup pending', 'Scan records were removed. Remaining files or reminders will be retried.', [
+                  { text: 'Retry', onPress: () => { void retryCleanup() } },
+                  { text: 'Later', style: 'cancel' },
+                ])
+              } else {
+                Alert.alert('Data deleted', 'Your scan history, saved photos, and reminders were removed.')
+              }
             } catch (err) {
               console.error('[Profile] Delete all data failed:', err)
               Alert.alert('Error', 'Failed to delete some data. Please check your storage settings.')
@@ -285,7 +312,7 @@ export default function ProfileScreen() {
           <MenuItem
             icon="shield-checkmark-outline"
             label="Privacy & Security"
-            onPress={() => setActiveModal('privacy')}
+            onPress={() => { setActiveModal('privacy'); void refreshCleanup().catch(() => {}) }}
           />
           <MenuItem
             icon="help-circle-outline"
@@ -313,12 +340,7 @@ export default function ProfileScreen() {
           ) : (
             <TouchableOpacity
               className="flex-row items-center justify-center gap-2 border border-border-subtle bg-surface-alt py-3.5 rounded-card-xl"
-              onPress={async () => {
-                try {
-                  await signOutSession()
-                } catch {}
-                router.replace('/onboarding')
-              }}
+              onPress={() => { if (isCurrentOwner()) void finishSignOut() }}
               activeOpacity={0.85}
             >
               <Ionicons name="arrow-back-outline" size={18} color="#191C1D" />
@@ -335,7 +357,7 @@ export default function ProfileScreen() {
         isSignedIn={isSignedIn}
         displayName={displayName}
         displayEmail={displayEmail}
-        userId={userId || user?.id}
+        userId={ownerId || undefined}
         username={user?.username}
         initialName={userFullName || ''}
         onSaveName={handleSaveName}
@@ -346,6 +368,8 @@ export default function ProfileScreen() {
         onClose={() => setActiveModal('none')}
         isExporting={isExporting}
         isDeleting={isDeleting}
+        pendingCleanup={pendingCleanup}
+        onRetryCleanup={() => { void retryCleanup() }}
         onExportData={handleExportData}
         onDeleteAllData={handleDeleteAllData}
       />
@@ -388,3 +412,5 @@ function MenuItem({
     </TouchableOpacity>
   )
 }
+
+export default ownerScreen(ProfileScreen)

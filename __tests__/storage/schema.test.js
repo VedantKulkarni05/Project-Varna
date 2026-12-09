@@ -10,6 +10,7 @@ const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   DATABASE_VERSION,
+  INITIAL_SCHEMA_SQL,
   migrateDbIfNeeded,
 } = require('../../src/storage/db/migrations.ts');
 
@@ -76,8 +77,8 @@ describe('Storage Schema & Migrations Engine', () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  test('declares current target database version as 2', () => {
-    assert.equal(DATABASE_VERSION, 2);
+  test('declares current target database version as 3', () => {
+    assert.equal(DATABASE_VERSION, 3);
   });
 
   test('migrates fresh database from v0 to target version', async () => {
@@ -114,7 +115,7 @@ describe('Storage Schema & Migrations Engine', () => {
     assert.ok(indexes.includes('reminders_scheduled_at_idx'));
   });
 
-  test('migrates legacy v1 database to v2 by adding reminders table', async () => {
+  test('migrates legacy v1 database to v3 by adding reminders table', async () => {
     // Simulate v1 schema (scans and settings only, user_version = 1)
     await db.execAsync(`
       CREATE TABLE scans (
@@ -150,7 +151,7 @@ describe('Storage Schema & Migrations Engine', () => {
     await migrateDbIfNeeded(db);
 
     const after = await db.getFirstAsync('PRAGMA user_version');
-    assert.equal(after.user_version, 2);
+    assert.equal(after.user_version, 3);
 
     const tables = (
       await db.getAllAsync("SELECT name FROM sqlite_master WHERE type='table'")
@@ -158,15 +159,25 @@ describe('Storage Schema & Migrations Engine', () => {
     assert.ok(tables.includes('reminders'));
   });
 
-  test('no-op when database is already up to date at version 2', async () => {
+  test('upgrades a v2 reminder without enabling recurrence', async () => {
+    await db.execAsync(INITIAL_SCHEMA_SQL + `
+      INSERT INTO reminders (id, scanId, frequency, scheduledAt, createdAt, updatedAt)
+      VALUES ('legacy', 'scan', 'weekly', '2030-01-01', '2026-01-01', '2026-01-01');
+      PRAGMA user_version = 2;
+    `);
+    await migrateDbIfNeeded(db);
+    assert.deepEqual(await db.getFirstAsync('SELECT frequency, repeats FROM reminders'), { frequency: 'weekly', repeats: 0 });
+  });
+
+  test('no-op when database is already up to date at version 3', async () => {
     await migrateDbIfNeeded(db);
     const version1 = await db.getFirstAsync('PRAGMA user_version');
-    assert.equal(version1.user_version, 2);
+    assert.equal(version1.user_version, 3);
 
     // Running again should be an immediate no-op
     await migrateDbIfNeeded(db);
     const version2 = await db.getFirstAsync('PRAGMA user_version');
-    assert.equal(version2.user_version, 2);
+    assert.equal(version2.user_version, 3);
   });
 
   test('rejects database with newer unsupported version', async () => {
@@ -175,7 +186,7 @@ describe('Storage Schema & Migrations Engine', () => {
       async () => {
         await migrateDbIfNeeded(db);
       },
-      /Database version 99 is newer than supported version 2/,
+      /Database version 99 is newer than supported version 3/,
     );
   });
 

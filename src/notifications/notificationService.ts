@@ -8,15 +8,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 import type { ReminderFrequency, ReminderRecord } from '../storage/types.ts'
 import {
-  createReminder,
-  deleteAllRemindersByOwner,
-  deleteReminder as dbDeleteReminder,
-  deleteRemindersByScanId,
-  getReminderById,
-  getReminderByScanId,
-  listReminders,
-  updateReminder as dbUpdateReminder,
+  createReminder, deleteReminder as dbDeleteReminder, getReminderById,
+  getReminderByScanId, updateReminder as dbUpdateReminder,
 } from '../storage/repositories/reminderRepository.ts'
+import { getScanById } from '../storage/repositories/scanRepository.ts'
+import { enqueueCleanup, retryPrivacyCleanup } from '../storage/privacyCleanup.ts'
+import { withReminderOperation } from '../storage/reminderOperations.ts'
+import { generateReminderId } from '../utils/uuid.ts'
 import { getNotificationDriver } from './notificationDriver.ts'
 import { getNotificationMessage } from './notificationMessages.ts'
 
@@ -58,6 +56,7 @@ export function formatReminderFrequencyLabel(
     }
     return 'Custom'
   }
+  if (frequency === 'monthly') return 'Every 30 days'
   return frequency.charAt(0).toUpperCase() + frequency.slice(1)
 }
 
@@ -73,6 +72,7 @@ export interface ScheduleOptions {
   customIntervalHours?: number | null
   now?: Date
   seedIndex?: number
+  isCurrent?: () => boolean
 }
 
 /**
@@ -132,252 +132,182 @@ export async function ensureNotificationPermissions(): Promise<boolean> {
   }
 }
 
-/**
- * Schedules a new or replacement lesion follow-up reminder.
- */
-export async function scheduleLesionReminder(
-  db: SQLiteDatabase,
-  options: ScheduleOptions,
-): Promise<ReminderRecord> {
+const FOLLOWUP_CHANNEL = 'varna-followups'
+const NOTIFICATION_PREFIX = 'varna-followup-'
+
+function requireCurrent(isCurrent?: () => boolean) {
+  if (isCurrent && !isCurrent()) throw new Error('The active account changed')
+}
+
+async function stopAlarm(notificationId: string) {
   const driver = getNotificationDriver()
-  const ownerId = options.ownerId ?? ''
+  await driver.cancelScheduledNotificationAsync(notificationId)
+  await driver.dismissNotificationAsync?.(notificationId)
+}
 
-  // Cancel any existing reminder for this scan first
-  const existing = await getReminderByScanId(db, options.scanId, ownerId)
-  if (existing?.notificationId) {
-    try {
-      await driver.cancelScheduledNotificationAsync(existing.notificationId)
-    } catch (e) {
-      console.warn('[NotificationService] Failed to cancel previous notification:', e)
-    }
-  }
-
-  const nextTrigger = calculateNextTriggerDate(options.frequency, {
-    customDate: options.customDate,
-    customIntervalHours: options.customIntervalHours,
-    now: options.now,
-  })
-
-  const copy = getNotificationMessage({
-    fullName: options.fullName,
-    bodySite: options.bodySite,
-    privacyMode: options.privacyMode,
-    seedIndex: options.seedIndex,
-  })
-
-  let notificationId: string | null = null
+async function activateAlarm(
+  db: SQLiteDatabase,
+  reminder: ReminderRecord,
+  firstTrigger: Date,
+  fullName?: string | null,
+  seedIndex?: number,
+  isCurrent?: () => boolean,
+): Promise<ReminderRecord> {
+  const { id, ownerId, scanId, repeats, frequency, customIntervalHours, bodySite, privacyMode } = reminder
+  const identifier = NOTIFICATION_PREFIX + id
+  requireCurrent(isCurrent)
+  if (!(await ensureNotificationPermissions())) throw new Error('Notification permission is required')
+  requireCurrent(isCurrent)
+  await retryPrivacyCleanup(db, ownerId)
+  const pending = await db.getFirstAsync<{ target: string }>(
+    "SELECT target FROM privacy_cleanup WHERE ownerId = ? AND kind = 'notification' AND target = ?",
+    ownerId, identifier,
+  )
+  if (pending) throw new Error('Wait for the old alarm to be removed before retrying')
+  requireCurrent(isCurrent)
+  const trigger = repeats ? {
+    type: 'timeInterval',
+    seconds: Math.round((calculateNextTriggerDate(frequency, { customIntervalHours, now: new Date(0) }).getTime()) / 1000),
+    repeats: true,
+    channelId: FOLLOWUP_CHANNEL,
+  } : { type: 'date', date: firstTrigger, channelId: FOLLOWUP_CHANNEL }
   try {
-    // Schedule native alarm
-    notificationId = await driver.scheduleNotificationAsync({
+    const notificationId = await getNotificationDriver().scheduleNotificationAsync({
+      identifier,
+      trigger,
       content: {
-        title: copy.title,
-        body: copy.body,
-        data: {
-          scanId: options.scanId,
-          type: 'lesion_followup',
-        },
+        ...getNotificationMessage({ fullName, bodySite, privacyMode, seedIndex }),
+        data: { scanId, type: 'lesion_followup' },
         sound: true,
       },
-      trigger: {
-        type: 'date',
-        date: nextTrigger,
-        channelId: 'default',
-      },
     })
+    requireCurrent(isCurrent)
+    await dbUpdateReminder(db, id, ownerId, { notificationId, isPaused: false, scheduledAt: firstTrigger.toISOString() })
   } catch (error) {
-    console.warn('[NotificationService] Native scheduling failed (saving record without alarm):', error)
+    await enqueueCleanup(db, ownerId, 'notification', identifier)
+    await retryPrivacyCleanup(db, ownerId)
+    throw error
   }
-
-  return createReminder(db, {
-    ownerId,
-    scanId: options.scanId,
-    frequency: options.frequency,
-    scheduledAt: nextTrigger.toISOString(),
-    customIntervalHours: options.customIntervalHours ?? null,
-    notificationId,
-    isPaused: false,
-    privacyMode: options.privacyMode ?? false,
-    bodySite: options.bodySite ?? null,
-    lesionClass: options.lesionClass ?? null,
-  })
+  const record = await getReminderById(db, id, ownerId)
+  if (!record) throw new Error('Reminder is unavailable')
+  return record
 }
 
-/**
- * Cancels a reminder completely (cancels native alarm and deletes SQLite row).
- */
-export async function cancelReminder(
-  db: SQLiteDatabase,
-  id: string,
-  ownerId = '',
-): Promise<void> {
-  const reminder = await getReminderById(db, id, ownerId)
-  if (reminder?.notificationId) {
-    const driver = getNotificationDriver()
-    try {
-      await driver.cancelScheduledNotificationAsync(reminder.notificationId)
-    } catch (e) {
-      console.warn('[NotificationService] Failed to cancel scheduled notification:', e)
-    }
-  }
-  await dbDeleteReminder(db, id, ownerId)
-}
-
-/**
- * Pauses an active reminder (cancels native alarm, keeps SQLite record marked paused).
- */
-export async function pauseReminder(
-  db: SQLiteDatabase,
-  id: string,
-  ownerId = '',
-): Promise<void> {
-  const reminder = await getReminderById(db, id, ownerId)
-  if (!reminder || reminder.isPaused) return
-
-  if (reminder.notificationId) {
-    const driver = getNotificationDriver()
-    try {
-      await driver.cancelScheduledNotificationAsync(reminder.notificationId)
-    } catch (e) {
-      console.warn('[NotificationService] Failed to cancel notification on pause:', e)
-    }
-  }
-
-  await dbUpdateReminder(db, id, ownerId, {
-    isPaused: true,
-    notificationId: null,
-  })
-}
-
-/**
- * Resumes a paused reminder by recalculating next trigger from current time.
- */
-export async function resumeReminder(
-  db: SQLiteDatabase,
-  id: string,
-  ownerId = '',
-  userOptions?: { fullName?: string | null },
-): Promise<ReminderRecord> {
-  const reminder = await getReminderById(db, id, ownerId)
-  if (!reminder) {
-    throw new Error(`Reminder ${id} not found`)
-  }
-
-  const nextTrigger = calculateNextTriggerDate(reminder.frequency, {
-    customIntervalHours: reminder.customIntervalHours,
-  })
-
-  const copy = getNotificationMessage({
-    fullName: userOptions?.fullName,
-    bodySite: reminder.bodySite,
-    privacyMode: reminder.privacyMode,
-  })
-
-  const driver = getNotificationDriver()
-  let notificationId: string | null = null
-  try {
-    notificationId = await driver.scheduleNotificationAsync({
-      content: {
-        title: copy.title,
-        body: copy.body,
-        data: {
-          scanId: reminder.scanId,
-          type: 'lesion_followup',
-        },
-        sound: true,
-      },
-      trigger: {
-        type: 'date',
-        date: nextTrigger,
-        channelId: 'default',
-      },
+export function scheduleLesionReminder(db: SQLiteDatabase, options: ScheduleOptions): Promise<ReminderRecord> {
+  return withReminderOperation(async () => {
+    const ownerId = options.ownerId ?? ''
+    requireCurrent(options.isCurrent)
+    if (!(await getScanById(db, options.scanId, ownerId))) throw new Error('Scan is unavailable')
+    if (isFiveSecondTestInterval(options.customIntervalHours)) throw new Error('Use Send Test Notification for a test alarm')
+    if (!(await ensureNotificationPermissions())) throw new Error('Notification permission is required')
+    requireCurrent(options.isCurrent)
+    const existing = await getReminderByScanId(db, options.scanId, ownerId)
+    if (existing?.notificationId) await stopAlarm(existing.notificationId)
+    const next = calculateNextTriggerDate(options.frequency, {
+      now: options.now, customDate: options.customDate, customIntervalHours: options.customIntervalHours,
     })
-  } catch (e) {
-    console.warn('[NotificationService] Failed to schedule notification on resume:', e)
-  }
-
-  await dbUpdateReminder(db, id, ownerId, {
-    isPaused: false,
-    scheduledAt: nextTrigger.toISOString(),
-    notificationId,
+    const reminder = await createReminder(db, {
+      id: existing?.id ?? generateReminderId(),
+      createdAt: existing?.createdAt,
+      ownerId,
+      scanId: options.scanId,
+      frequency: options.frequency,
+      scheduledAt: next.toISOString(),
+      customIntervalHours: options.customIntervalHours ?? null,
+      notificationId: null,
+      isPaused: true,
+      repeats: !options.customDate,
+      privacyMode: options.privacyMode ?? true,
+      bodySite: options.bodySite,
+      lesionClass: options.lesionClass,
+    })
+    return activateAlarm(db, reminder, next, options.fullName, options.seedIndex, options.isCurrent)
   })
-
-  const updated = await getReminderById(db, id, ownerId)
-  if (!updated) {
-    throw new Error(`Failed to reload reminder ${id}`)
-  }
-  return updated
 }
 
-/**
- * Cancels any scheduled alarms and deletes SQLite records for a specific scan.
- */
-export async function cancelRemindersByScanId(
-  db: SQLiteDatabase,
-  scanId: string,
-  ownerId = '',
-): Promise<void> {
-  const existing = await getReminderByScanId(db, scanId, ownerId)
-  if (existing?.notificationId) {
-    const driver = getNotificationDriver()
-    try {
-      await driver.cancelScheduledNotificationAsync(existing.notificationId)
-    } catch (e) {
-      console.warn('[NotificationService] Failed to cancel scheduled notification by scanId:', e)
+export function cancelReminder(db: SQLiteDatabase, id: string, ownerId = '', isCurrent?: () => boolean): Promise<void> {
+  return withReminderOperation(async () => {
+    requireCurrent(isCurrent)
+    const record = await getReminderById(db, id, ownerId)
+    if (!record) return
+    if (record.notificationId) await stopAlarm(record.notificationId)
+    await dbDeleteReminder(db, id, ownerId)
+  })
+}
+
+export function pauseReminder(db: SQLiteDatabase, id: string, ownerId = '', isCurrent?: () => boolean): Promise<void> {
+  return withReminderOperation(async () => {
+    requireCurrent(isCurrent)
+    const record = await getReminderById(db, id, ownerId)
+    if (!record || record.isPaused) return
+    if (record.notificationId) await stopAlarm(record.notificationId)
+    await dbUpdateReminder(db, id, ownerId, { isPaused: true, notificationId: null })
+  })
+}
+
+export function resumeReminder(
+  db: SQLiteDatabase, id: string, ownerId = '',
+  options?: { fullName?: string | null; isCurrent?: () => boolean },
+): Promise<ReminderRecord> {
+  return withReminderOperation(async () => {
+    requireCurrent(options?.isCurrent)
+    const record = await getReminderById(db, id, ownerId)
+    if (!record || !(await getScanById(db, record.scanId, ownerId))) throw new Error('Scan is unavailable')
+    if (isFiveSecondTestInterval(record.customIntervalHours)) throw new Error('Use Send Test Notification for a test alarm')
+    if (!record.isPaused && record.notificationId) return record
+    const next = calculateNextTriggerDate(record.frequency, { customIntervalHours: record.customIntervalHours })
+    return activateAlarm(db, record, next, options?.fullName, undefined, options?.isCurrent)
+  })
+}
+
+export function reconcileFollowupAlarms(db: SQLiteDatabase): Promise<void> {
+  return withReminderOperation(async () => {
+    const ids = await getNotificationDriver().getScheduledIds?.()
+    if (!ids) return
+    const rows = await db.getAllAsync<{ notificationId: string }>(
+      'SELECT notificationId FROM reminders WHERE isPaused = 0 AND notificationId IS NOT NULL',
+    )
+    const tracked = new Set(rows.map((row) => row.notificationId))
+    const scheduled = new Set(ids)
+    for (const id of ids) {
+      if (id.startsWith(NOTIFICATION_PREFIX) && !tracked.has(id)) await stopAlarm(id)
     }
-  }
-  await deleteRemindersByScanId(db, scanId, ownerId)
-}
-
-/**
- * Cancels all scheduled alarms and removes all reminder records for an owner.
- */
-export async function cancelAllReminders(
-  db: SQLiteDatabase,
-  ownerId = '',
-): Promise<void> {
-  const all = await listReminders(db, { ownerId, includePaused: true })
-  const driver = getNotificationDriver()
-  for (const rem of all) {
-    if (rem.notificationId) {
-      try {
-        await driver.cancelScheduledNotificationAsync(rem.notificationId)
-      } catch (e) {
-        console.warn('[NotificationService] Failed to cancel notification in cancelAllReminders:', e)
+    for (const id of tracked) {
+      if (!scheduled.has(id)) {
+        await db.runAsync('UPDATE reminders SET isPaused = 1, notificationId = NULL WHERE notificationId = ?', id)
       }
     }
-  }
-  await deleteAllRemindersByOwner(db, ownerId)
+  })
 }
 
-/**
- * Schedules a test notification to fire in `secondsFromNow` seconds (default 5s)
- * for testing and verification purposes.
- */
-export async function scheduleTestNotification(
-  options?: {
-    secondsFromNow?: number
-    fullName?: string | null
-    scanId?: string
-  },
-): Promise<string> {
-  const driver = getNotificationDriver()
-  const seconds = Math.max(1, options?.secondsFromNow ?? 5)
-  const triggerDate = new Date(Date.now() + seconds * 1000)
+export function formatReminderLabel(reminder: ReminderRecord): string {
+  return reminder.repeats
+    ? formatReminderFrequencyLabel(reminder.frequency, reminder.customIntervalHours)
+    : 'One-time reminder'
+}
 
-  return driver.scheduleNotificationAsync({
+export function nextReminderDisplayDate(reminder: ReminderRecord, now = Date.now()): Date {
+  const first = new Date(reminder.scheduledAt)
+  if (!reminder.repeats || first.getTime() >= now) return first
+  const step = calculateNextTriggerDate(reminder.frequency, {
+    customIntervalHours: reminder.customIntervalHours, now: new Date(0),
+  }).getTime()
+  return new Date(first.getTime() + Math.ceil((now - first.getTime()) / step) * step)
+}
+
+/** A presentation alert has no health details, scan target or persisted reminder. */
+export function scheduleTestNotification(options?: { secondsFromNow?: number }): Promise<string> {
+  return getNotificationDriver().scheduleNotificationAsync({
     content: {
-      title: 'Time for your skin check',
-      body: 'Your test reminder is working! Regular monitoring helps protect your skin.',
-      data: {
-        scanId: options?.scanId || 'test',
-        type: 'lesion_followup',
-      },
+      title: 'Project Varna test notification',
+      body: 'Your test notification is working.',
+      data: { type: 'test_notification' },
       sound: true,
     },
     trigger: {
       type: 'date',
-      date: triggerDate,
-      channelId: 'default',
+      date: new Date(Date.now() + Math.max(1, options?.secondsFromNow ?? 5) * 1000),
+      channelId: FOLLOWUP_CHANNEL,
     },
   })
 }

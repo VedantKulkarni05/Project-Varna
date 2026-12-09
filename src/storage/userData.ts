@@ -1,5 +1,4 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
-import { cancelAllReminders } from '../notifications/notificationService.ts'
 import {
   ANDROID_DOWNLOAD_INITIAL_URI,
   buildExportFileName,
@@ -10,7 +9,7 @@ import {
   isProtectedAndroidFolderError,
 } from '../utils/dataExport.ts'
 import { getDataExportDriver, type DataExportDriver, type ExportDirectory } from './dataExportDriver.ts'
-import { deleteAllScans, listScans } from './repositories/scanRepository.ts'
+import { listScans } from './repositories/scanRepository.ts'
 
 export type UserDataExportResult =
   | { status: 'saved'; destinationLabel: string; fileName: string }
@@ -20,10 +19,13 @@ export type UserDataExportResult =
 export async function exportUserData(
   db: SQLiteDatabase,
   ownerId: string,
-  options: { driver?: DataExportDriver; onProtectedFolder?: () => void } = {},
+  options: { driver?: DataExportDriver; onProtectedFolder?: () => void; isCurrent?: () => boolean } = {},
 ): Promise<UserDataExportResult> {
+  const isCurrent = options.isCurrent ?? (() => true)
+  if (!isCurrent()) return { status: 'cancelled' }
   const scans = await listScans(db, { ownerId })
   const fileName = buildExportFileName()
+  if (!isCurrent()) return { status: 'cancelled' }
   const contents = JSON.stringify(buildScanExportPayload({ ownerId, scans }), null, 2)
   const driver = options.driver ?? getDataExportDriver()
 
@@ -31,11 +33,13 @@ export async function exportUserData(
     let directory: ExportDirectory | null = null
     try {
       directory = await driver.pickDirectory(ANDROID_DOWNLOAD_INITIAL_URI)
+      if (!directory) return { status: 'cancelled' }
     } catch (error) {
       if (isPickerCancelledError(error)) return { status: 'cancelled' }
       console.warn('[UserData] Android directory picker fallback to Share Sheet:', error)
     }
 
+    if (!isCurrent()) return { status: 'cancelled' }
     if (directory) {
       try {
         const fileUri = directory.writeFile(fileName, contents)
@@ -51,23 +55,9 @@ export async function exportUserData(
     }
   }
 
-  await driver.shareFile(contents, fileName)
+  if (!isCurrent()) return { status: 'cancelled' }
+  await driver.shareFile(contents, fileName, ownerId, isCurrent)
   return { status: 'share-sheet' }
 }
 
-async function deleteStoredScanPhotos(scanId: string): Promise<void> {
-  const { deleteScanPhotos } = await import('./photos/photoStorage.ts')
-  await deleteScanPhotos(scanId)
-}
-
-/** Deletes health records, reminders, and photo folders belonging to one owner. */
-export async function deleteUserData(
-  db: SQLiteDatabase,
-  ownerId: string,
-  deletePhotos: (scanId: string) => Promise<void> = deleteStoredScanPhotos,
-): Promise<void> {
-  await cancelAllReminders(db, ownerId)
-  await deleteAllScans(db, ownerId, async (scanIds) => {
-    for (const scanId of scanIds) await deletePhotos(scanId)
-  })
-}
+export { deleteOwnerScans, pendingCleanupCount, retryPrivacyCleanup } from './privacyCleanup.ts'

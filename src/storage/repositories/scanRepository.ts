@@ -117,13 +117,13 @@ export async function deleteScan(
   ownerId = '',
   onDeletePhotos?: (scanId: string) => Promise<void>,
 ): Promise<void> {
-  await db.runAsync(
+  const result = await db.runAsync(
     'DELETE FROM scans WHERE id = ? AND ownerId = ?',
     id,
     ownerId,
   )
 
-  if (onDeletePhotos) {
+  if (result.changes > 0 && onDeletePhotos) {
     await onDeletePhotos(id)
   }
 }
@@ -165,30 +165,26 @@ export async function deleteAllScans(
 export async function mergeGuestScans(
   db: SQLiteDatabase,
   targetOwnerId: string,
+  isCurrent: () => boolean = () => true,
 ): Promise<number> {
   if (!targetOwnerId) return 0
 
-  await db.runAsync(
-    `UPDATE reminders SET ownerId = ?, updatedAt = ? WHERE ownerId = ''`,
-    targetOwnerId,
-    new Date().toISOString(),
-  ).catch((e) => {
-    console.warn('[ScanRepo] Failed to merge guest reminders:', e)
-  })
-
-  const countRow = await db.getFirstAsync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM scans WHERE ownerId = '' AND deletedAt IS NULL`,
-  )
-  const count = countRow?.count ?? 0
-  if (count > 0) {
-    await db.runAsync(
-      `UPDATE scans SET ownerId = ?, updatedAt = ? WHERE ownerId = ''`,
-      targetOwnerId,
-      new Date().toISOString(),
+  let transferred = 0
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    if (!isCurrent()) return
+    await tx.runAsync(
+      `UPDATE reminders SET ownerId = ?, updatedAt = ?
+       WHERE ownerId = '' AND scanId IN (SELECT id FROM scans WHERE ownerId = '' AND deletedAt IS NULL)`,
+      targetOwnerId, new Date().toISOString(),
     )
-  }
-
-  return count
+    if (!isCurrent()) throw new Error('The active account changed')
+    const result = await tx.runAsync(
+      `UPDATE scans SET ownerId = ?, updatedAt = ? WHERE ownerId = '' AND deletedAt IS NULL`,
+      targetOwnerId, new Date().toISOString(),
+    )
+    transferred = result.changes
+  })
+  return transferred
 }
 
 export async function getDashboardStats(

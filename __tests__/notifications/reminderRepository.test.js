@@ -8,7 +8,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { INITIAL_SCHEMA_SQL } = require('../../src/storage/db/migrations.ts');
+const { INITIAL_SCHEMA_SQL, MIGRATION_V3_SQL } = require('../../src/storage/db/migrations.ts');
 const {
   createReminder,
   getReminderById,
@@ -27,12 +27,14 @@ class SqliteCliDatabase {
     this.file = file;
   }
 
+  async withExclusiveTransactionAsync(work) { await work(this); }
+
   async execAsync(sql) {
     this.execute(sql);
   }
 
   async runAsync(sql, ...params) {
-    this.execute(bindParams(sql, params));
+    return this.query(bindParams(sql, params) + ' ; SELECT changes() AS changes')[0];
   }
 
   async getFirstAsync(sql, ...params) {
@@ -78,7 +80,7 @@ describe('reminder repository integration', () => {
   beforeEach(async () => {
     tempDir = mkdtempSync(join(tmpdir(), 'varna-reminders-test-'));
     db = new SqliteCliDatabase(join(tempDir, 'test.db'));
-    await db.execAsync(INITIAL_SCHEMA_SQL);
+    await db.execAsync(INITIAL_SCHEMA_SQL + MIGRATION_V3_SQL);
   });
 
   afterEach(() => {
@@ -224,6 +226,10 @@ describe('reminder repository integration', () => {
   });
 
   test('mergeGuestScans migrates reminders created under guest ownership', async () => {
+    await db.execAsync(`
+      INSERT INTO scans (id, createdAt, updatedAt, ownerId, modelVersion, imagePath, thumbnailPath, riskLevel, topClass, malignantProbability, allProbabilities)
+      VALUES ('scan-guest-1', '2026-01-01', '2026-01-01', '', 'fixture', 'photo', 'thumb', 'low', 'fixture', 0.0, '[]');
+    `);
     const guestRem = await createReminder(db, {
       scanId: 'scan-guest-1',
       ownerId: '',

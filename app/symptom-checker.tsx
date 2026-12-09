@@ -10,6 +10,7 @@
  */
 
 import AnatomicalBodyMap from '@/components/symptom-checker/AnatomicalBodyMap'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { COLORS } from '@/styles/theme'
 import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
@@ -53,9 +54,10 @@ const CHANGE_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']
   None: 'checkmark-circle-outline',
 }
 
-export default function SymptomCheckerScreen() {
+function SymptomCheckerScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
+  const { isCurrentOwner, setScanContext } = useSession()
 
   const [selectedZone, setSelectedZone] = useState<string>('')
   const [selectedDuration, setSelectedDuration] = useState<string>('')
@@ -81,6 +83,7 @@ export default function SymptomCheckerScreen() {
   }
 
   const handleProceedToScan = () => {
+    if (!isCurrentOwner()) return
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     const notesParts = [
       selectedDuration ? `Duration: ${selectedDuration}` : null,
@@ -88,13 +91,8 @@ export default function SymptomCheckerScreen() {
     ].filter(Boolean)
     const notesString = notesParts.join(' | ')
 
-    router.push({
-      pathname: '/(tabs)/scan',
-      params: {
-        bodySite: selectedZone || '',
-        symptomNotes: notesString || '',
-      },
-    })
+    setScanContext({ bodySite: selectedZone, symptomNotes: notesString })
+    router.push('/(tabs)/scan')
   }
 
   return (
@@ -279,3 +277,5 @@ export default function SymptomCheckerScreen() {
     </View>
   )
 }
+
+export default ownerScreen(SymptomCheckerScreen)

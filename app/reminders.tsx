@@ -12,13 +12,14 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSQLiteContext } from 'expo-sqlite'
-import { useSession } from '@/src/context/SessionContext'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import type { ReminderRecord } from '@/src/storage/types'
 import { listReminders } from '@/src/storage'
 import {
   cancelReminder,
   ensureNotificationPermissions,
-  formatReminderFrequencyLabel,
+  formatReminderLabel,
+  nextReminderDisplayDate,
   isFiveSecondTestInterval,
   pauseReminder,
   resumeReminder,
@@ -27,11 +28,11 @@ import {
 import { formatReportDate } from '@/src/utils/reportFormatter'
 import { COLORS } from '@/styles/theme'
 
-export default function RemindersScreen() {
+function RemindersScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { activeOwnerId: ownerId, session } = useSession()
+  const { activeOwnerId: ownerId, session, isCurrentOwner } = useSession()
 
   const [reminders, setReminders] = useState<ReminderRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -50,10 +51,7 @@ export default function RemindersScreen() {
         )
         return
       }
-      await scheduleTestNotification({
-        secondsFromNow: 5,
-        fullName: session?.fullName,
-      })
+      if (isCurrentOwner()) await scheduleTestNotification()
       Alert.alert(
         'Test Alert Scheduled',
         'A test reminder will appear in 5 seconds. You can lock or minimize your screen now to see it.',
@@ -70,14 +68,14 @@ export default function RemindersScreen() {
   const loadReminders = useCallback(async () => {
     try {
       const records = await listReminders(db, { ownerId, includePaused: true })
-      setReminders(records)
+      if (isCurrentOwner()) setReminders(records)
     } catch (err) {
       console.warn('[RemindersScreen] Failed to load reminders:', err)
     } finally {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [db, ownerId])
+  }, [db, ownerId, isCurrentOwner])
 
   useFocusEffect(
     useCallback(() => {
@@ -93,9 +91,9 @@ export default function RemindersScreen() {
   const handleTogglePause = async (reminder: ReminderRecord) => {
     try {
       if (reminder.isPaused) {
-        await resumeReminder(db, reminder.id, ownerId, { fullName: session?.fullName })
+        await resumeReminder(db, reminder.id, ownerId, { fullName: session?.fullName, isCurrent: isCurrentOwner })
       } else {
-        await pauseReminder(db, reminder.id, ownerId)
+        await pauseReminder(db, reminder.id, ownerId, isCurrentOwner)
       }
       await loadReminders()
     } catch (err) {
@@ -115,7 +113,7 @@ export default function RemindersScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await cancelReminder(db, reminder.id, ownerId)
+              await cancelReminder(db, reminder.id, ownerId, isCurrentOwner)
               await loadReminders()
             } catch (err) {
               console.error('[RemindersScreen] Failed to delete reminder:', err)
@@ -203,7 +201,7 @@ export default function RemindersScreen() {
           reminders.map((item) => {
             const isPaused = item.isPaused
             const isTestTimer = isFiveSecondTestInterval(item.customIntervalHours)
-            const freqCap = formatReminderFrequencyLabel(item.frequency, item.customIntervalHours)
+            const freqCap = formatReminderLabel(item)
             const siteLabel = item.bodySite ? item.bodySite : 'Unspecified Site'
 
             return (
@@ -243,7 +241,7 @@ export default function RemindersScreen() {
                     <Text className="font-body-semibold text-primary">
                       {isPaused
                         ? 'Paused'
-                        : formatReportDate(item.scheduledAt, { includeSeconds: isTestTimer })}
+                        : formatReportDate(nextReminderDisplayDate(item).toISOString(), { includeSeconds: isTestTimer })}
                     </Text>
                   </Text>
                 </View>
@@ -297,3 +295,5 @@ export default function RemindersScreen() {
     </View>
   )
 }
+
+export default ownerScreen(RemindersScreen)

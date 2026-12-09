@@ -21,8 +21,20 @@ AGENTS.md
 # Tests
 __tests__/
 
-# Git
-.git/
+# Local environment and signing material
+.env
+.env.*
+.aws/
+credentials.json
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+
+# Git metadata and local test cache
+/.git
+/.pytest_cache/
 
 # Logs
 *.log

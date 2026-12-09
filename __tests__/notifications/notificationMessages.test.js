@@ -67,11 +67,11 @@ describe('Notification Messages Engine', () => {
         seedIndex: i,
       });
 
-      // Privacy messages must NOT leak bodySite
-      assert.ok(!msg.body.includes('Chest'));
+      // Privacy mode hides the name as well as the body site.
+      assert.doesNotMatch(msg.body, /Chest|Vedant/);
       assert.ok(
         msg.body === 'Project Varna: Your scheduled reminder is ready.' ||
-        msg.body === 'Hey Vedant! 💙 Your scheduled Project Varna check-in is here.'
+        msg.body === 'Your scheduled Project Varna check-in is ready.'
       );
     }
   });

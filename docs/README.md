@@ -21,7 +21,7 @@ App documentation is maintained here. The root [README](../README.md) covers the
 - [Design notes](design.md) describe visual intent, including some planned layouts. The [screen PDFs](../assets/SC/) and [UI screenshots](../assets/Project-Varna-UI-Screenshots/) remain assets.
 - [Diagram catalog](diagrams/README.md) contains the original conceptual diagrams, schema proposal, and rendered exports. These include future cloud concepts and are labeled accordingly.
 - [ML integration guide PDF](references/ml-integration-guide.pdf) and [project proposal PDF](references/project-proposal.pdf) are background references rather than current implementation specifications.
-- Training documentation remains with the optional local `ml-training/docs/` research workspace. It is excluded from the app checkout/build workflow and may be absent on another machine; it does not define the mobile runtime contract.
+- The [training workspace](../ml-training/README.md) maintains Run 3 as the main lesion-model source. Its [Kaggle setup/handoff guide](../ml-training/run3/RUN3_SETUP.md), [provenance](../ml-training/run3/RESTORATION.json), [checkpoint location](../ml-training/run3-artifacts/README.md), [future improvement notes](../ml-training/future-work/README.md) and [Gatekeeper/custom-dataset plans](../ml-training/gatekeeper-docs/README.md) distinguish restored/maintained source from deferred work. The newer experiment has been removed from the project; maintenance does not change the mobile runtime contract or deploy a new artifact.
 
 ## Historical records
 

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
-import { useRouter } from 'expo-router'
-import React from 'react'
+import { Redirect, useRouter } from 'expo-router'
+import React, { useRef, useState } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useSession } from '@/src/context/SessionContext'
+import { getStartupRoute } from '@/src/auth/sessionPolicy'
 
 // Mirrors colors['text-cta'] in tailwind.config.js — Ionicons color prop
 // can't read Tailwind className, so this stays a plain constant.
@@ -78,9 +79,14 @@ type OnboardingProps = {
   onGetStarted?: () => void
   onExistingAccount?: () => void
   onGuestMode?: () => void
+  accountActionsDisabled: boolean
+  guestActionDisabled: boolean
+  guestError: string
 }
 
-const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: OnboardingProps) => {
+const Onboarding = ({
+  onGetStarted, onExistingAccount, onGuestMode, accountActionsDisabled, guestActionDisabled, guestError,
+}: OnboardingProps) => {
   const handleGetStarted = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid)
     onGetStarted?.()
@@ -135,8 +141,9 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
             accessibilityRole='button'
             accessibilityLabel='Get started'
             testID='onboarding-get-started-button'
+            disabled={accountActionsDisabled}
             onPress={handleGetStarted}
-            className='flex-row items-center justify-center gap-[12px] rounded-[20px] bg-cta-bg px-xl py-[18px] shadow-deep active:opacity-80'
+            className='flex-row items-center justify-center gap-[12px] rounded-[20px] bg-cta-bg px-xl py-[18px] shadow-deep active:opacity-80 disabled:opacity-50'
           >
             <Text className='font-heading text-cta-label text-text-cta'>
               Get Started
@@ -148,8 +155,9 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
             accessibilityRole='button'
             accessibilityLabel='I already have an account'
             testID='onboarding-existing-account-button'
+            disabled={accountActionsDisabled}
             onPress={handleExistingAccount}
-            className='mt-sm flex-row items-center justify-center rounded-[18px] border border-[#D8E2DF] bg-white px-lg py-md active:opacity-70'
+            className='mt-sm flex-row items-center justify-center rounded-[18px] border border-[#D8E2DF] bg-white px-lg py-md active:opacity-70 disabled:opacity-50'
           >
             <Text className='font-body-semibold text-link text-text-primary'>
               I already have an account
@@ -161,6 +169,7 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
             accessibilityRole='button'
             accessibilityLabel='Continue as Guest'
             testID='onboarding-guest-button'
+            disabled={guestActionDisabled}
             onPress={handleGuestMode}
             className='mt-xs flex-row items-center justify-center px-lg py-sm active:opacity-70'
           >
@@ -172,6 +181,7 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
               (Preview)
             </Text>
           </Pressable>
+          {guestError ? <Text accessibilityLiveRegion='polite' className='text-center text-sm text-red-600'>{guestError}</Text> : null}
           </View>
 
           <Text className='mt-lg text-center font-body text-disclaimer text-text-disclaimer'>
@@ -185,22 +195,40 @@ const Onboarding = ({ onGetStarted, onExistingAccount, onGuestMode }: Onboarding
 
 const OnboardingScreen = () => {
   const router = useRouter()
-  const { setGuestSession } = useSession()
+  const session = useSession()
+  const guestEntry = useRef(false)
+  const [isEnteringGuest, setIsEnteringGuest] = useState(false)
+  const [guestRequested, setGuestRequested] = useState(false)
+  const [guestError, setGuestError] = useState('')
 
   const handleGuest = async () => {
+    if (guestEntry.current) return
+    guestEntry.current = true
+    setIsEnteringGuest(true)
+    setGuestError('')
     try {
-      await setGuestSession()
-    } catch (err) {
-      console.warn('[Onboarding] Failed to save guest session:', err)
+      await session.setGuestSession()
+      setGuestRequested(true)
+    } catch {
+      setGuestError('Guest mode could not start. Please try again.')
+    } finally {
+      guestEntry.current = false
+      setIsEnteringGuest(false)
     }
-    router.replace('/(tabs)')
   }
+
+  const destination = getStartupRoute({ ...session, showWelcomeWhileLoading: true })
+  if (guestRequested && session.isGuest) return <Redirect href="/(tabs)" />
+  if (!isEnteringGuest && destination !== '/onboarding' && destination) return <Redirect href={destination} />
 
   return (
     <Onboarding
       onGetStarted={() => router.push('/(auth)/register')}
       onExistingAccount={() => router.push('/(auth)/login')}
       onGuestMode={handleGuest}
+      accountActionsDisabled={!session.isClerkLoaded || isEnteringGuest}
+      guestActionDisabled={isEnteringGuest}
+      guestError={guestError}
     />
   )
 }

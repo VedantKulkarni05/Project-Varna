@@ -17,11 +17,14 @@
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
+      "developmentClient": false,
       "ios": {
         "resourceClass": "m-medium"
       },
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "autoIncrement": true
       }
     },
     "production": {

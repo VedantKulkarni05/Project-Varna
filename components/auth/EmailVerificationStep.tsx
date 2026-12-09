@@ -10,7 +10,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-export interface RegisterVerificationStepProps {
+export interface EmailVerificationStepProps {
   emailAddress: string
   code: string
   setCode: (code: string) => void
@@ -22,7 +22,7 @@ export interface RegisterVerificationStepProps {
   otpInputRef: React.RefObject<TextInput | null>
 }
 
-export function RegisterVerificationStep({
+export function EmailVerificationStep({
   emailAddress,
   code,
   setCode,
@@ -32,7 +32,7 @@ export function RegisterVerificationStep({
   onResend,
   onBack,
   otpInputRef,
-}: RegisterVerificationStepProps) {
+}: EmailVerificationStepProps) {
   return (
     <SafeAreaView className='flex-1 bg-[#F7FAF9]'>
       <KeyboardAvoidingView
@@ -88,7 +88,10 @@ export function RegisterVerificationStep({
               onChangeText={(text) =>
                 setCode(text.replace(/[^0-9]/g, '').slice(0, 6))
               }
+              accessibilityLabel='Email verification code'
               keyboardType='number-pad'
+              autoComplete='one-time-code'
+              textContentType='oneTimeCode'
               maxLength={6}
               className='absolute h-0 w-0 opacity-0'
               autoFocus

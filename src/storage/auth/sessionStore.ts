@@ -159,13 +159,21 @@ export async function saveGuestSession(): Promise<LocalAuthSession> {
 /**
  * Removes the local session badge upon explicit sign out or reset.
  */
+const SIGN_OUT_PENDING_KEY = 'varna.signout.pending'
+
+export async function pendingSignOut(): Promise<'remote' | 'local' | null> {
+  const status = await getDriver().getItemAsync(SIGN_OUT_PENDING_KEY, getSecureStoreOptions())
+  return status === 'remote' || status === 'local' ? status : null
+}
+
+export async function markSignOutPending(mode: 'remote' | 'local'): Promise<void> {
+  await getDriver().setItemAsync(SIGN_OUT_PENDING_KEY, mode, getSecureStoreOptions())
+}
+
+export async function finishLocalSignOut(): Promise<void> {
+  await getDriver().deleteItemAsync(SIGN_OUT_PENDING_KEY, getSecureStoreOptions())
+}
+
 export async function clearLocalSession(): Promise<void> {
-  try {
-    await getDriver().deleteItemAsync(
-      LOCAL_AUTH_SESSION_KEY,
-      getSecureStoreOptions(),
-    )
-  } catch (err) {
-    console.warn('[SessionStore] Failed to clear local session:', err)
-  }
+  await getDriver().deleteItemAsync(LOCAL_AUTH_SESSION_KEY, getSecureStoreOptions())
 }

@@ -5,14 +5,13 @@
  *   - Copy the temporary capture into a permanent, app-private scan folder
  *   - Resize the saved image and generate a thumbnail
  *   - Delete a single scan's photo folder
- *   - Delete every scan folder for an explicit device-wide reset
  *   - Sweep orphaned folders whose scan IDs are no longer in the database
  *
  * DESIGN NOTES
  * ─────────────
  * • All paths returned are *relative* to the app documents directory
  *   (e.g. "scans/<id>/image.jpg"). Absolute URIs are never stored in
- *   the database; they are reconstructed at read-time via `resolveAbsoluteUri`.
+ *   the database; they are reconstructed at read-time by `getScanPhotoUris`.
  * • `expo-file-system/legacy` is used for directory-level operations
  *   (makeDirectoryAsync, copyAsync, deleteAsync) because the new OOP API
  *   does not yet expose a stable cross-platform directory-list API on SDK 54.
@@ -68,14 +67,6 @@ export function toRelativePath(absoluteUri: string): string {
   }
   // Already relative or base not resolvable — return as-is.
   return absoluteUri
-}
-
-/**
- * Reconstructs the absolute `file://` URI from a relative path.
- * Use this when passing a path to <Image> or expo-image.
- */
-export function resolveAbsoluteUri(relativePath: string): string {
-  return `${FileSystem.documentDirectory}${relativePath}`
 }
 
 // ─── Core operations ─────────────────────────────────────────────────────────
@@ -171,27 +162,8 @@ export async function processAndSaveScan(
  * @param scanId  UUID of the scan whose folder should be removed.
  */
 export async function deleteScanPhotos(scanId: string): Promise<void> {
-  const folderUri = scanFolderUri(scanId)
-  try {
-    await FileSystem.deleteAsync(folderUri, { idempotent: true })
-  } catch (err) {
-    // Log but do not throw — a missing folder should not block a DB delete.
-    console.warn(`[PhotoStorage] deleteScanPhotos: could not remove ${folderUri}:`, err)
-  }
-}
-
-/**
- * Deletes the entire scans root folder.
- * Device-wide operation: wipes photos belonging to every owner. Account privacy
- * actions must use deleteUserData() and its per-scan photo cleanup instead.
- */
-export async function deleteAllPhotos(): Promise<void> {
-  const rootUri = scansRootUri()
-  try {
-    await FileSystem.deleteAsync(rootUri, { idempotent: true })
-  } catch (err) {
-    console.warn('[PhotoStorage] deleteAllPhotos: could not remove scans folder:', err)
-  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(scanId)) throw new Error('Invalid scan folder ID')
+  await FileSystem.deleteAsync(scanFolderUri(scanId), { idempotent: true })
 }
 
 /**
@@ -225,7 +197,7 @@ export async function cleanupOrphanPhotos(
   }
 
   const deletions = entries
-    .filter((entry) => !knownSet.has(entry))
+    .filter((entry) => /^[a-zA-Z0-9_-]+$/.test(entry) && !knownSet.has(entry))
     .map((entry) =>
       FileSystem.deleteAsync(`${rootUri}${entry}`, { idempotent: true }).catch(
         (err) =>

@@ -6,16 +6,11 @@
  * and Design-set2.png:
  *   [thumbnail] [title + date]  [RiskBadge]
  *
- * The thumbnail is an expo-image for fast, cached rendering. When the image
- * path is unavailable (e.g. a future restore-from-cloud scenario) a fallback
- * placeholder icon is shown instead.
  */
 
 import RiskBadge from './RiskBadge'
-import { resolveAbsoluteUri } from '@/src/storage'
+import SavedScanImage from './SavedScanImage'
 import type { ScanRecord } from '@/src/storage/types'
-import { Ionicons } from '@expo/vector-icons'
-import { Image } from 'expo-image'
 import React from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 
@@ -46,8 +41,6 @@ function scanTitle(scan: ScanRecord): string {
 }
 
 export default function ScanThumbnailCard({ scan, onPress }: ScanThumbnailCardProps) {
-  const imageUri = scan.thumbnailPath ? resolveAbsoluteUri(scan.thumbnailPath) : null
-
   return (
     <TouchableOpacity
       className="flex-row items-center bg-[#F4F5F6] rounded-card-md px-4 py-3 mb-3.5 shadow-card"
@@ -57,21 +50,7 @@ export default function ScanThumbnailCard({ scan, onPress }: ScanThumbnailCardPr
       accessibilityRole="button"
       accessibilityLabel={`${scanTitle(scan)}, ${scan.riskLevel} risk`}
     >
-      {/* Thumbnail */}
-      <View className="w-16 h-16 rounded-[2px] overflow-hidden mr-4 bg-[#F0F4F5]">
-        {imageUri ? (
-          <Image
-            source={{ uri: imageUri }}
-            className="w-16 h-16"
-            contentFit="cover"
-            transition={150}
-          />
-        ) : (
-          <View className="w-16 h-16 items-center justify-center bg-surface-alt">
-            <Ionicons name="image-outline" size={20} color="rgba(25,28,29,0.35)" />
-          </View>
-        )}
-      </View>
+      <SavedScanImage scan={scan} size="thumbnail" className="w-16 h-16 rounded-[2px] overflow-hidden mr-4 bg-[#F0F4F5]" />
 
       {/* Title + date */}
       <View className="flex-1 mr-2.5">

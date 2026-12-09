@@ -15,7 +15,7 @@ import ScanThumbnailCard from '@/components/scan/ScanThumbnailCard'
 import { listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import type { RiskLevel } from '@/src/ml/types'
-import { useSession } from '@/src/context/SessionContext'
+import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import { useSQLiteContext } from 'expo-sqlite'
 import { useFocusEffect, useRouter, type RelativePathString } from 'expo-router'
@@ -48,11 +48,11 @@ const FILTER_TABS: FilterTab[] = [
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function HistoryScreen() {
+function HistoryScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
-  const { activeOwnerId: ownerId } = useSession()
+  const { activeOwnerId: ownerId, isCurrentOwner } = useSession()
 
   const [scans, setScans] = useState<ScanRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -84,7 +84,7 @@ export default function HistoryScreen() {
         riskLevel,
         search: debouncedSearch.trim() || undefined,
       })
-      setScans(results)
+      if (isCurrentOwner()) setScans(results)
     } catch (err) {
       console.warn('[History] Failed to load scans:', err)
       setErrorMessage('Failed to load scans. Tap to retry.')
@@ -92,7 +92,7 @@ export default function HistoryScreen() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [db, ownerId, activeFilter, debouncedSearch])
+  }, [db, ownerId, activeFilter, debouncedSearch, isCurrentOwner])
 
   // Reload whenever screen gains focus or when filter/search changes
   useFocusEffect(
@@ -241,3 +241,5 @@ export default function HistoryScreen() {
     </View>
   )
 }
+
+export default ownerScreen(HistoryScreen)
