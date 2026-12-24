@@ -12,7 +12,8 @@ Project Varna is an Android app for skin lesion screening. It assesses photos on
 - **Scan history** — Filter saved scans, edit symptom notes, and compare two scans side by side.
 - **Follow-up tools** — Set recurring reminders, answer a short symptom questionnaire, or open a nearby dermatologist search in Maps.
 - **Account and guest access** — Use guest mode or sign in with email and password. Reset your password by email and choose whether to move guest scans and reminders into your account.
-- **Privacy controls** — Scans and photos stay in app-private storage. Export a copy of your scan data or delete your local records from Profile.
+- **Privacy controls** — Photos, body sites, symptom notes and reminders stay on the device during sync. Profile supports JSON export and deletion.
+- **Optional result sync** — In Android Preview, sign in and open **Profile → Privacy & Security**. Enabling sync shares up to 10 recent eligible results from that phone, then new signed-in saves across devices. Guest transfers and legacy records remain local. Offline changes retry when the app reconnects.
 
 ## Tech stack
 
@@ -39,6 +40,7 @@ src/                      Shared app logic
 ├── context/              Session state and active scan owner
 ├── ml/                   Image checks, preprocessing, inference, and risk scoring
 ├── notifications/        Local reminder scheduling and delivery
+├── sync/                 Per-account sync, offline queue and shared result contract
 └── storage/              Local persistence and data privacy operations
     ├── auth/             SecureStore session profile and sign-out state
     ├── db/               SQLite schema and migrations
@@ -49,6 +51,8 @@ assets/
 ├── fonts/                App typefaces
 ├── images/               App graphics and splash artwork
 └── logo/                 Branding assets
+server/                   Express API, Clerk verification and MongoDB persistence
+staging/                  Local synthetic sync infrastructure
 __tests__/                Auth, storage, notifications, and other regression tests
 docs/
 ├── architecture/         App design, data storage, and notifications
@@ -61,15 +65,29 @@ vendor/
 └── query-string-decoder/ Local npm compatibility adapter for URL decoding
 ```
 
-## Stage I Android APK
+## Stage II complete for academic demonstration
 
-Stage I device smoke test passed. The project owner installed and ran the preview APK on Android. For testing, download the signed APK from the project's Expo EAS build page. The preview APK runs without a development server.
+**Feature development is frozen at Android Preview build 5.** The [roadmap](docs/roadmap.md) defers cloud photo backup, PDF medical reports, Doctor Mode, appointment booking, model improvements, fairness evaluation and production security and compliance. Use synthetic examples for demonstrations. Public release and clinical use have no approval.
 
-To create an internal preview APK, sign in with the EAS CLI and configure `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in the EAS `preview` environment. With Android signing already set up, run:
+### Android Preview
+
+Build 5 remains current. The cleanup passed 187 mobile and 5 server tests with unchanged local Preview bytecode. The project owner verified upload, cross-device download, offline sync, single deletion, cloud erasure on disable, account-wide wipe and account isolation on Android. See the [Stage II review](docs/stage-ii-review.md) for release conditions and [deployment guide](docs/preview-sync.md) for setup. Use fabricated data for testing while privacy review is open.
+
+The Preview app sends result IDs, timestamps, model version, prediction, risk and scores through Clerk-authenticated Express on Render to MongoDB Atlas. Other devices show an image placeholder. Turning sync off erases cloud results and keeps local copies. Deleting a synced scan removes it across devices. **Delete All My Data** also clears offline saves when the device receives the wipe. Account and deletion identifiers remain for synchronization. The Clerk login and exported copies remain separate.
+
+### Standalone APK
+
+Download the signed APK from [EAS build 5](https://expo.dev/accounts/vedant-kulkarni/projects/Project-Varna/builds/3fa0d891-a012-497c-8457-d0de0164d5d4). The preview APK runs without a development server.
+
+To create an internal preview APK, sign in with the EAS CLI and configure `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, `VARNA_API_URL` (Render HTTPS origin) and `VARNA_SYNC_MODE=preview` in the EAS `preview` environment. With Android signing already set up, run:
 
 ```bash
 eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait
 ```
+
+### Source handoff
+
+Keep the mobile app, `server/`, `staging/`, tests and documentation together on the main development branch. The staging folder reproduces the local synthetic test setup. Render deploys the separate backend-only `varna-render` branch. See [repository and build contents](docs/contributing.md#repository-and-build-contents) for what to share.
 
 ## Setup for local development
 

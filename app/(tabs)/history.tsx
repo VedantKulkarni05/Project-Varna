@@ -1,3 +1,4 @@
+import { useSyncRefresh } from '@/src/sync/SyncProvider'
 /**
  * Scan History Screen
  *
@@ -95,6 +96,7 @@ function HistoryScreen() {
   }, [db, ownerId, activeFilter, debouncedSearch, isCurrentOwner])
 
   // Reload whenever screen gains focus or when filter/search changes
+  useSyncRefresh(loadScans)
   useFocusEffect(
     useCallback(() => {
       void loadScans()

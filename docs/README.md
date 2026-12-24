@@ -1,27 +1,32 @@
 # Project Varna Documentation
 
-App documentation is maintained here. The root [README](../README.md) covers the project overview and setup; [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md) are agent entry points.
+The root [README](../README.md) covers the project overview and setup. [AGENTS.md](../AGENTS.md) provides instructions for coding agents.
 
 ## Current guidance
 
 | Document | Use it for |
 |---|---|
+| [Stage II review](stage-ii-review.md) | Android acceptance, security findings, stale code and sign-off decisions |
 | [Current status](current-status.md) | Implemented features, recent changes, verification evidence, and limitations |
 | [Architecture](architecture/README.md) | Runtime layers, navigation, scan workflow, and component ownership |
 | [Development guide](contributing.md) | Project rules, semester scope, commands, privacy, and change review |
-| [Roadmap](roadmap.md) | Remaining app work and deferred later-stage features |
+| [Roadmap](roadmap.md) | Academic closeout, presentation checks and deferred features |
 | [Styling](styling.md) | NativeWind, dynamic React Native styles, and design tokens |
 | [Storage](architecture/storage.md) | SQLite, photos, privacy export/deletion, and driver conventions |
 | [Notifications](architecture/notifications.md) | Scheduling, reminder privacy, and native driver isolation |
 | [Gatekeeper specification](ml/gatekeeper-specification.md) | Existing mobile validation policy; app threshold remains `0.575` |
 | [Android memory procedure](testing/android-memory-test.md) | Manual repeated-inference checks on a device |
 
+## Staging
+
+- [Stage II cloud sync](architecture/cloud-sync.md) · [Hosted preview](preview-sync.md) covers regular Preview, synthetic staging, erasure and Android acceptance.
+
 ## Design and reference material
 
 - [Design notes](design.md) describe visual intent, including some planned layouts. The [screen PDFs](../assets/SC/) and [UI screenshots](../assets/Project-Varna-UI-Screenshots/) remain assets.
 - [Diagram catalog](diagrams/README.md) contains the original conceptual diagrams, schema proposal, and rendered exports. These include future cloud concepts and are labeled accordingly.
 - [ML integration guide PDF](references/ml-integration-guide.pdf) and [project proposal PDF](references/project-proposal.pdf) are background references rather than current implementation specifications.
-- The [training workspace](../ml-training/README.md) maintains Run 3 as the main lesion-model source. Its [Kaggle setup/handoff guide](../ml-training/run3/RUN3_SETUP.md), [provenance](../ml-training/run3/RESTORATION.json), [checkpoint location](../ml-training/run3-artifacts/README.md), [future improvement notes](../ml-training/future-work/README.md) and [Gatekeeper/custom-dataset plans](../ml-training/gatekeeper-docs/README.md) distinguish restored/maintained source from deferred work. The newer experiment has been removed from the project; maintenance does not change the mobile runtime contract or deploy a new artifact.
+- The [training workspace](../ml-training/) maintains Run 3 as the main lesion-model source. Its [Kaggle setup/handoff guide](../ml-training/run3/RUN3_SETUP.md), [provenance](../ml-training/run3/RESTORATION.json), [checkpoint location](../ml-training/run3-artifacts/README.md), [future improvement notes](../ml-training/future-work/README.md) and [Gatekeeper/custom-dataset plans](../ml-training/gatekeeper-docs/README.md) distinguish restored/maintained source from deferred work. The newer experiment has been removed from the project; maintenance does not change the mobile runtime contract or deploy a new artifact.
 
 ## Historical records
 

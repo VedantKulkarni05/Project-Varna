@@ -13,6 +13,7 @@ export function getScanPhotoUris(
   size: ScanPhotoSize,
 ): string[] {
   if (!documentDirectory?.startsWith('file://') || !/^[a-zA-Z0-9_-]+$/.test(scan.id)) return []
+  if (!scan.imagePath && !scan.thumbnailPath) return []
   const root = documentDirectory.replace(/\/$/, '') + '/'
   const folder = 'scans/' + scan.id + '/'
   const slots = size === 'thumbnail'

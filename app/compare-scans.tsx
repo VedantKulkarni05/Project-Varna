@@ -1,3 +1,4 @@
+import { useSync } from '@/src/sync/SyncProvider'
 /**
  * Lesion Evolution Comparison Screen
  *
@@ -32,6 +33,8 @@ function CompareScansScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const db = useSQLiteContext()
+  const sync = useSync()
+  const revision = sync?.revision
   const { activeOwnerId: ownerId, session, isGuest, isCurrentOwner } = useSession()
 
   const { id: initialId, compareId: initialCompareId } = useLocalSearchParams<{
@@ -97,7 +100,7 @@ function CompareScansScreen() {
 
   useEffect(() => {
     void loadData()
-  }, [loadData])
+  }, [loadData, revision])
 
   // Days elapsed between scans
   const daysElapsed = useMemo(() => {

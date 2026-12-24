@@ -1,3 +1,4 @@
+import { useSyncRefresh } from '@/src/sync/SyncProvider'
 import React, { useCallback, useState } from 'react'
 import {
   ActivityIndicator,
@@ -77,6 +78,7 @@ function RemindersScreen() {
     }
   }, [db, ownerId, isCurrentOwner])
 
+  useSyncRefresh(loadReminders)
   useFocusEffect(
     useCallback(() => {
       void loadReminders()

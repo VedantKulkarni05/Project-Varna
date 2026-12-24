@@ -1,0 +1,41 @@
+name: varna-staging
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { if (!rs.isMaster().ismaster) quit(1) } catch { quit(1) }"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  init:
+    image: mongo:8.0
+    depends_on: [mongo]
+    entrypoint: ["mongosh", "--host", "mongo", "--quiet", "--eval"]
+    command: ["try { rs.status() } catch { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }"]
+    restart: on-failure
+  api:
+    build:
+      context: ..
+      dockerfile: staging/Dockerfile
+    environment:
+      MONGO_URI: mongodb://mongo:27017/?replicaSet=rs0
+      CLERK_SECRET_KEY: ${VARNA_CLERK_SECRET_KEY:?Supply Clerk staging secret}
+      CLERK_PUBLISHABLE_KEY: ${VARNA_CLERK_PUBLISHABLE_KEY:?Supply Clerk staging publishable key}
+    depends_on:
+      mongo:
+        condition: service_healthy
+  https:
+    image: caddy:2
+    environment:
+      VARNA_HOST: ${VARNA_HOST:?Supply LAN IPv4 address}
+    ports:
+      - "${VARNA_HOST}:8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  mongo:
+  caddy:

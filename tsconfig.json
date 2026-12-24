@@ -9,6 +9,7 @@
     },
     "allowImportingTsExtensions": true
   },
+  "exclude": ["server"],
   "include": [
     "**/*.ts",
     "**/*.tsx",

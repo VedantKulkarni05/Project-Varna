@@ -2,13 +2,13 @@
 
 require('ts-node/register/transpile-only');
 
-const { execFileSync } = require('node:child_process');
+const { SqliteCliDatabase } = require('../storage/sqliteCli.js');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { INITIAL_SCHEMA_SQL, MIGRATION_V3_SQL } = require('../../src/storage/db/migrations.ts');
+const { migrateDbIfNeeded } = require('../../src/storage/db/migrations.ts');
 const {
   setNotificationDriver,
   resetNotificationDriver,
@@ -24,58 +24,6 @@ const {
   resumeReminder,
   scheduleTestNotification,
 } = require('../../src/notifications/notificationService.ts');
-
-class SqliteCliDatabase {
-  constructor(file) {
-    this.file = file;
-  }
-
-  async execAsync(sql) {
-    this.execute(sql);
-  }
-
-  async runAsync(sql, ...params) {
-    const flat = Array.isArray(params[0]) ? params[0] : params;
-    this.execute(bindParams(sql, flat));
-  }
-
-  async getFirstAsync(sql, ...params) {
-    const flat = Array.isArray(params[0]) ? params[0] : params;
-    return this.query(bindParams(sql, flat))[0] ?? null;
-  }
-
-  async getAllAsync(sql, ...params) {
-    const flat = Array.isArray(params[0]) ? params[0] : params;
-    return this.query(bindParams(sql, flat));
-  }
-
-  execute(sql) {
-    execFileSync('sqlite3', ['-batch', this.file, sql], { stdio: 'pipe' });
-  }
-
-  query(sql) {
-    const output = execFileSync('sqlite3', ['-json', this.file, sql], {
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    }).trim();
-
-    return output.length === 0 ? [] : JSON.parse(output);
-  }
-}
-
-function bindParams(sql, params) {
-  let paramIndex = 0;
-  return sql.replace(/\?/g, () => {
-    if (paramIndex >= params.length) {
-      throw new Error('Too few parameters supplied for query');
-    }
-    const val = params[paramIndex++];
-    if (val === null || val === undefined) return 'NULL';
-    if (typeof val === 'number') return String(val);
-    if (typeof val === 'boolean') return val ? '1' : '0';
-    return `'${String(val).replace(/'/g, "''")}'`;
-  });
-}
 
 class MockNotificationDriver {
   constructor() {
@@ -122,7 +70,7 @@ describe('Notification Service integration', () => {
   beforeEach(async () => {
     tempDir = mkdtempSync(join(tmpdir(), 'varna-notif-service-test-'));
     db = new SqliteCliDatabase(join(tempDir, 'test.db'));
-    await db.execAsync(INITIAL_SCHEMA_SQL + MIGRATION_V3_SQL);
+    await migrateDbIfNeeded(db);
 
     await db.execAsync(`
       INSERT INTO scans (id, createdAt, updatedAt, ownerId, modelVersion, imagePath, thumbnailPath, riskLevel, topClass, malignantProbability, allProbabilities)

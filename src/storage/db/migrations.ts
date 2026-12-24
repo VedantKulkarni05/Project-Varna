@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite'
 
-export const DATABASE_VERSION = 3
+export const DATABASE_VERSION = 4
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS scans (
@@ -92,6 +92,27 @@ CREATE TABLE IF NOT EXISTS privacy_cleanup (
 );
 `
 
+export const MIGRATION_V4_SQL = `
+ALTER TABLE scans ADD COLUMN seedEligible INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE sync_accounts (
+  ownerId TEXT PRIMARY KEY NOT NULL CHECK (ownerId <> ''),
+  state TEXT NOT NULL DEFAULT 'off',
+  generation INTEGER NOT NULL DEFAULT 0,
+  wipe INTEGER NOT NULL DEFAULT 0,
+  consentAt TEXT,
+  consentVersion TEXT,
+  controlCursor INTEGER NOT NULL DEFAULT 0,
+  resultCursor INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE sync_queue (
+  operation TEXT PRIMARY KEY NOT NULL,
+  ownerId TEXT NOT NULL CHECK (ownerId <> ''),
+  action TEXT NOT NULL CHECK (action IN ('enable','disable','wipe','delete-scan','results')),
+  target TEXT NOT NULL DEFAULT '',
+  UNIQUE(ownerId, action, target)
+);
+`
+
 export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
   const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')
   const currentVersion = versionRow?.user_version ?? 0
@@ -115,7 +136,8 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
       await db.execAsync(MIGRATION_V2_SQL)
     }
 
-    await db.execAsync(MIGRATION_V3_SQL)
+    if (currentVersion < 3) await db.execAsync(MIGRATION_V3_SQL)
+    await db.execAsync(MIGRATION_V4_SQL)
     await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`)
   })
 }

@@ -1,5 +1,7 @@
 import type { SkinAssessmentResult } from '../ml/types.ts'
 import type { SQLiteDatabase } from 'expo-sqlite'
+import { preview } from '../sync/staging'
+import { insertSyncScan } from '../sync/local'
 import { createScan } from './repositories/scanRepository'
 import { deleteScanPhotos, processAndSaveScan } from './photos/photoStorage'
 import { saveScanResultCore, type SaveScanOptions } from './saveScanResultCore'
@@ -21,6 +23,9 @@ export async function saveScanResult(
       processPhoto: processAndSaveScan,
       createRecord: (input) => {
         if (options?.isCurrent && !options.isCurrent()) throw new Error('The active account changed')
+        if (preview && input.ownerId && options?.isCurrent) {
+          return insertSyncScan(db, input, options.isCurrent, true)
+        }
         return createScan(db, input)
       },
       deletePhotos: deleteScanPhotos,

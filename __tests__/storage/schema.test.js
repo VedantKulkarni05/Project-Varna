@@ -2,7 +2,7 @@
 
 require('ts-node/register/transpile-only');
 
-const { execFileSync } = require('node:child_process');
+const { SqliteCliDatabase } = require('./sqliteCli.js');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -11,58 +11,9 @@ const assert = require('node:assert/strict');
 const {
   DATABASE_VERSION,
   INITIAL_SCHEMA_SQL,
+  MIGRATION_V3_SQL,
   migrateDbIfNeeded,
 } = require('../../src/storage/db/migrations.ts');
-
-class SqliteCliDatabase {
-  constructor(file) {
-    this.file = file;
-  }
-
-  async execAsync(sql) {
-    this.execute(sql);
-  }
-
-  async runAsync(sql, ...params) {
-    this.execute(bindParams(sql, params));
-  }
-
-  async getFirstAsync(sql, ...params) {
-    return this.query(bindParams(sql, params))[0] ?? null;
-  }
-
-  async getAllAsync(sql, params = []) {
-    return this.query(bindParams(sql, params));
-  }
-
-  async withTransactionAsync(callback) {
-    await callback();
-  }
-
-  execute(sql) {
-    execFileSync('sqlite3', ['-batch', this.file, sql], { stdio: 'pipe' });
-  }
-
-  query(sql) {
-    const output = execFileSync('sqlite3', ['-json', this.file, sql], {
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    }).trim();
-    return output.length === 0 ? [] : JSON.parse(output);
-  }
-}
-
-function bindParams(sql, params) {
-  let index = 0;
-  return sql.replace(/\?/g, () => toSqlLiteral(params[index++]));
-}
-
-function toSqlLiteral(value) {
-  if (value === null || value === undefined) return 'NULL';
-  if (typeof value === 'number') return String(value);
-  if (typeof value === 'boolean') return value ? '1' : '0';
-  return `'${String(value).replaceAll("'", "''")}'`;
-}
 
 describe('Storage Schema & Migrations Engine', () => {
   let tempDir;
@@ -77,8 +28,8 @@ describe('Storage Schema & Migrations Engine', () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  test('declares current target database version as 3', () => {
-    assert.equal(DATABASE_VERSION, 3);
+  test('declares current target database version as 4', () => {
+    assert.equal(DATABASE_VERSION, 4);
   });
 
   test('migrates fresh database from v0 to target version', async () => {
@@ -115,7 +66,7 @@ describe('Storage Schema & Migrations Engine', () => {
     assert.ok(indexes.includes('reminders_scheduled_at_idx'));
   });
 
-  test('migrates legacy v1 database to v3 by adding reminders table', async () => {
+  test('migrates legacy v1 database to v4 by adding reminders table', async () => {
     // Simulate v1 schema (scans and settings only, user_version = 1)
     await db.execAsync(`
       CREATE TABLE scans (
@@ -151,7 +102,7 @@ describe('Storage Schema & Migrations Engine', () => {
     await migrateDbIfNeeded(db);
 
     const after = await db.getFirstAsync('PRAGMA user_version');
-    assert.equal(after.user_version, 3);
+    assert.equal(after.user_version, 4);
 
     const tables = (
       await db.getAllAsync("SELECT name FROM sqlite_master WHERE type='table'")
@@ -169,15 +120,30 @@ describe('Storage Schema & Migrations Engine', () => {
     assert.deepEqual(await db.getFirstAsync('SELECT frequency, repeats FROM reminders'), { frequency: 'weekly', repeats: 0 });
   });
 
-  test('no-op when database is already up to date at version 3', async () => {
+  test('upgrades v3 without transferring device consent or queuing existing records', async () => {
+    await db.execAsync(INITIAL_SCHEMA_SQL + MIGRATION_V3_SQL + `
+      UPDATE settings SET syncEnabled = 1;
+      INSERT INTO scans (id, ownerId, createdAt, updatedAt, modelVersion, imagePath, thumbnailPath,
+                         riskLevel, topClass, malignantProbability, allProbabilities)
+      VALUES ('old', 'user', 'today', 'today', 'old', 'path', 'thumb', 'low', 'test', 0, '[]');
+      PRAGMA user_version = 3;
+    `);
+    await migrateDbIfNeeded(db);
+    assert.deepEqual(await db.getFirstAsync('SELECT ownerId, imagePath, seedEligible, syncState FROM scans'),
+      { ownerId: 'user', imagePath: 'path', seedEligible: 0, syncState: 'local-only' });
+    assert.deepEqual(await db.getAllAsync('SELECT * FROM sync_accounts'), []);
+    assert.deepEqual(await db.getAllAsync('SELECT * FROM sync_queue'), []);
+  });
+
+  test('no-op when database is already up to date at version 4', async () => {
     await migrateDbIfNeeded(db);
     const version1 = await db.getFirstAsync('PRAGMA user_version');
-    assert.equal(version1.user_version, 3);
+    assert.equal(version1.user_version, 4);
 
     // Running again should be an immediate no-op
     await migrateDbIfNeeded(db);
     const version2 = await db.getFirstAsync('PRAGMA user_version');
-    assert.equal(version2.user_version, 3);
+    assert.equal(version2.user_version, 4);
   });
 
   test('rejects database with newer unsupported version', async () => {
@@ -186,7 +152,7 @@ describe('Storage Schema & Migrations Engine', () => {
       async () => {
         await migrateDbIfNeeded(db);
       },
-      /Database version 99 is newer than supported version 3/,
+      /Database version 99 is newer than supported version 4/,
     );
   });
 
