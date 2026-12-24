@@ -1,6 +1,6 @@
 # Application Architecture
 
-**Source review:** November 14, 2026. This describes the implemented mobile app. Future backend and research plans are listed separately in the [roadmap](../roadmap.md).
+**Source review:** December 24, 2026. This describes the mobile app and Preview service. Future features and research plans are listed separately in the [roadmap](../roadmap.md).
 
 ## Folder responsibilities
 
@@ -15,6 +15,8 @@
 | `src/ml/` | Framing, gatekeeper, preprocessing, model contract, inference, and risk policy |
 | `src/storage/` | SQLite, repositories, local sessions/photos, save/export/deletion coordination |
 | `src/notifications/` | Scheduling, messages, native notification driver, and reminder coordination |
+| `src/sync/` | Per-owner queue, result contract, reconciliation and remote deletion |
+| `server/` | Clerk-authenticated API, MongoDB transactions and cleanup |
 | `src/utils/` | JSON payload formatting, report formatting, IDs, and token caching |
 | `styles/theme.ts`, `tailwind.config.js` | JavaScript and NativeWind design tokens |
 | `__tests__/` | Node unit/integration tests and deterministic image fixtures |
@@ -52,9 +54,9 @@ Clerk owns authentication. The session context exposes an account owner only whe
 
 Guest records use an empty owner ID and account records use the Clerk user ID. Repository queries must preserve that boundary. SQLite and lesion photos use local app storage.
 
-Photos are stored as files with relative paths in SQLite. Saving coordinates file creation and record creation, with rollback on failure. Profile calls `exportUserData` and `deleteUserData` rather than implementing native file operations in the screen. Deletion cancels the owner's reminders and removes only that owner's records and photo folders. See [storage](storage.md) and [notifications](notifications.md).
+Photos are stored as files with relative paths in SQLite. Saving coordinates file creation and record creation, with rollback on failure. Profile uses `exportUserData`, `deleteOwnerScans` and the sync provider for account-wide removal. Deletion cancels the owner's reminders and removes only that owner's records and photo folders. See [storage](storage.md) and [notifications](notifications.md).
 
-There is no application backend or health-data cloud synchronization. JSON exports and shared text reports are explicit user actions; adding a future upload or backup requires its own product and consent decision.
+The [Stage II staging service](cloud-sync.md) accepts only synthetic fixture results. Regular [Android Preview](../preview-sync.md) offers opt-in result sync. Production keeps results local. JSON exports and shared text reports require explicit user actions.
 
 ## Verification boundaries
 

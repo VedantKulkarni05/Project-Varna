@@ -11,6 +11,16 @@ const {
   validateStructuralMetrics,
 } = require('../src/ml/gatekeeperPolicy.ts');
 const { assessRiskAtThreshold } = require('../src/ml/riskLogic.ts');
+const { clinical_threshold: mobileThreshold } = require('../assets/models/model_manifest.json');
+
+test('mobile manifest keeps the inclusive 0.575 boundary independent of training fixtures', () => {
+  assert.equal(mobileThreshold, 0.575);
+  for (const [score, expected] of [[0.5749, 'low'], [0.575, 'high'], [0.5751, 'high']]) {
+    const output = { ...baseOutput, malignantProbability: score, topConfidence: score,
+      probabilities: [score, 0, 0, 0, 1 - score, 0, 0, 0] };
+    assert.equal(assessRiskAtThreshold(output, mobileThreshold).riskLevel, expected);
+  }
+});
 
 const threshold = 0.2550;
 const baseOutput = {

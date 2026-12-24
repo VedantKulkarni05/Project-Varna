@@ -1,6 +1,6 @@
 # Project Varna — App Roadmap
 
-**Updated:** November 14, 2026. Current-semester scope is improving, polishing, debugging, and verifying the existing mobile app.
+**Updated:** December 24, 2026. Stage II feature development is complete for the academic demonstration. Keep Android Preview build 5 as the baseline.
 
 ## Completed in the current app work
 
@@ -13,7 +13,7 @@
 
 Implementation and automated checks are recorded in [current status](current-status.md). Completed code work is not a claim of physical-device acceptance.
 
-## Remaining app work
+## Additional device checks and presentation rehearsal
 
 - [ ] Verify the scan screen and tab-bar clearance on small screens and with larger system fonts.
 - [ ] Exercise camera/gallery capture, torch, camera switching, zoom, rejected images, retry, and save on target Android hardware.
@@ -23,15 +23,25 @@ Implementation and automated checks are recorded in [current status](current-sta
 - [ ] Check guest/account transitions, account isolation, interrupted authentication, and relaunch persistence on a device.
 - [ ] Run the [repeated-inference memory procedure](testing/android-memory-test.md).
 - [ ] Review result terminology, loading/error/empty states, accessibility labels, contrast, and text scaling.
-- [ ] Verify a release APK install and the presentation flow on physical hardware.
+- [ ] Rehearse the full presentation on physical hardware. The owner has installed Preview build 5.
 
-## Deferred to later stages
+## Stage II cloud sync and handoff
 
-- MongoDB/API and optional metadata synchronization.
+- [x] Deploy the [Preview API](preview-sync.md) on Render with Atlas and deliver the standalone APK.
+- [x] Verify upload, cross-device download, offline sync, single deletion, erasure on disable, account wipe and account isolation. The owner reports all seven passed.
+- [x] Verify delayed deletion across re-enablement, duplicate delivery and local snapshot restore in both API modes.
+- [x] Audit dependencies, remove the unused reminder re-export and compare the Android exports. Build 5 remains current.
+- [x] Document retention limits, recovery constraints and [review findings](stage-ii-review.md). Privacy approval for real-world use remains open.
+- [ ] Preserve the reviewed source revision as the final handoff step.
+
+## Deferred beyond the academic milestone
+
 - Cloud photo backup.
-- Doctor Mode and PDF reports.
-- Model fine-tuning, fairness re-evaluation, gatekeeper improvement, and inference-pipeline changes, except a narrowly scoped fix for a proven app integration regression.
-- Booking integrations and additional cloud-dependent product features.
+- PDF medical reports.
+- Doctor Mode.
+- Appointment booking and clinic integrations.
+- Model improvements, fairness evaluation, gatekeeper changes and inference redesign.
+- Production-grade security and compliance, including formal privacy approval, hosted recovery verification and resolution of outstanding security findings before public release.
 
 Preserve the mobile threshold `0.575`. Kaggle/training calibration values do not override the deployed app manifest.
 

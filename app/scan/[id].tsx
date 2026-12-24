@@ -1,3 +1,4 @@
+import { useSync, useSyncRefresh } from '@/src/sync/SyncProvider'
 import RiskBadge from '@/components/scan/RiskBadge'
 import { CLASS_BAR_COLOR, CLASS_DISPLAY_ORDER, fmt, IS_MALIGNANT } from '@/src/ml/resultHelpers'
 import type { LesionClass } from '@/src/ml/types'
@@ -40,6 +41,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 function ScanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const db = useSQLiteContext()
+  const sync = useSync()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { activeOwnerId: ownerId, session, isGuest, isCurrentOwner } = useSession()
@@ -51,7 +53,7 @@ function ScanDetailScreen() {
   const [loading, setLoading] = useState(true)
   const [savingNotes, setSavingNotes] = useState(false)
 
-  const loadScan = useCallback(async () => {
+  const loadScan = useCallback(async (preserveDraft = false) => {
     if (!id) return
     try {
       const [record, rem] = await Promise.all([
@@ -60,7 +62,8 @@ function ScanDetailScreen() {
       ])
       if (!isCurrentOwner()) return
       setScan(record)
-      setNotes(record?.symptomNotes ?? '')
+      if (!preserveDraft || !record) setNotes(record?.symptomNotes ?? '')
+      if (!record) setIsReminderModalVisible(false)
       setReminder(rem)
     } catch (error) {
       console.warn('[ScanDetail] Failed to load scan:', error)
@@ -72,6 +75,7 @@ function ScanDetailScreen() {
   useEffect(() => {
     void loadScan()
   }, [loadScan])
+  useSyncRefresh(() => { void loadScan(true) })
 
   const probabilities = useMemo(() => {
     if (!scan || !isCurrentOwner()) return null
@@ -162,7 +166,10 @@ function ScanDetailScreen() {
 
   const confirmDelete = () => {
     if (!scan || !isCurrentOwner()) return
-    Alert.alert('Delete scan?', 'This removes the result and its saved photos from this device.', [
+    const everywhere = sync && scan.syncState !== 'local-only'
+    Alert.alert(everywhere ? 'Delete scan everywhere?' : 'Delete scan?', everywhere
+      ? 'Delete the result, photos, notes and reminders from this phone and all other devices when they reconnect.'
+      : 'This removes the result and its saved photos from this device.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -170,7 +177,9 @@ function ScanDetailScreen() {
         onPress: async () => {
           try {
             if (!isCurrentOwner()) return
-            const result = await deleteOwnerScans(db, ownerId, scan.id, isCurrentOwner)
+            const result = sync && ownerId
+              ? await sync.remove(scan.id)
+              : await deleteOwnerScans(db, ownerId, scan.id, isCurrentOwner)
             if (!isCurrentOwner()) return
             if (result.pending) Alert.alert('Cleanup pending', 'Remaining photo or reminder cleanup will be retried.')
             if (router.canGoBack()) {

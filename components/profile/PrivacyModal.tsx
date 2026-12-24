@@ -1,8 +1,12 @@
+import { SyncControls } from './SyncControls'
+import { useSync } from '@/src/sync/SyncProvider'
+import { useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
 import React from 'react'
 import {
   ActivityIndicator,
   Modal,
+  ScrollView,
   Text,
   TouchableOpacity,
   View,
@@ -29,6 +33,8 @@ export function PrivacyModal({
   onExportData,
   onDeleteAllData,
 }: PrivacyModalProps) {
+  const sync = useSync()
+  const { isSignedIn } = useSession()
   return (
     <Modal
       visible={visible}
@@ -37,7 +43,7 @@ export function PrivacyModal({
       onRequestClose={onClose}
     >
       <View className="flex-1 bg-[rgba(0,0,0,0.45)] justify-end">
-        <View className="bg-white rounded-t-card-2xl p-6">
+        <ScrollView className="bg-white rounded-t-card-2xl max-h-[90%] grow-0" contentContainerClassName="p-6">
           <View className="flex-row justify-between items-center mb-5">
             <Text className="text-text-primary font-body-semibold text-title-sm">Privacy & Security</Text>
             <TouchableOpacity onPress={onClose} accessibilityLabel="Close modal">
@@ -52,6 +58,7 @@ export function PrivacyModal({
             </Text>
           </View>
 
+          <SyncControls />
           <TouchableOpacity
             className="flex-row items-center bg-surface border border-border rounded-card-md p-3.5 mb-3 gap-3"
             onPress={onExportData}
@@ -87,7 +94,7 @@ export function PrivacyModal({
                     Delete All My Data
                   </Text>
                   <Text className="text-text-muted font-body text-caption leading-[15px]">
-                    Permanently wipes all SQLite scan history and photo files.
+                    {sync && isSignedIn ? 'Erase all Varna data for this account on every device and turn off sync.' : 'Permanently wipes all SQLite scan history and photo files.'}
                   </Text>
                 </View>
               </>
@@ -109,7 +116,7 @@ export function PrivacyModal({
           <TouchableOpacity className="bg-text-primary rounded-full items-center py-3.5 mt-4" onPress={onClose}>
             <Text className="text-text-white font-body-semibold text-sm">Close</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   )

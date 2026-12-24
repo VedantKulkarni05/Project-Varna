@@ -1,3 +1,4 @@
+import { useSync, useSyncRefresh } from '@/src/sync/SyncProvider'
 /**
  * Profile Screen — matches Profile.pdf design with working privacy & account controls.
  *
@@ -36,6 +37,7 @@ function ProfileScreen() {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const db = useSQLiteContext()
+  const sync = useSync()
   const { user: clerkUser } = useUser()
   const { session, activeOwnerId, isSignedIn: isSessionSignedIn, signOutSession, isCurrentOwner } = useSession()
 
@@ -51,19 +53,18 @@ function ProfileScreen() {
   const ownerId = activeOwnerId
   const user = clerkUser?.id === ownerId ? clerkUser : null
 
-  useFocusEffect(
-    useCallback(() => {
-      let isMounted = true
-      listReminders(db, { ownerId, includePaused: false })
-        .then((records) => {
-          if (isMounted && isCurrentOwner()) setActiveRemindersCount(records.length)
-        })
-        .catch(() => {})
-      return () => {
-        isMounted = false
-      }
-    }, [db, ownerId, isCurrentOwner]),
-  )
+  const refreshCounts = useCallback(() => {
+    void pendingCleanupCount(db, ownerId).then(count => {
+      if (isCurrentOwner()) setPendingCleanup(count)
+    }).catch(() => {})
+    listReminders(db, { ownerId, includePaused: false })
+      .then((records) => {
+        if (isCurrentOwner()) setActiveRemindersCount(records.length)
+      })
+      .catch(() => {})
+  }, [db, ownerId, isCurrentOwner])
+  useFocusEffect(refreshCounts)
+  useSyncRefresh(refreshCounts)
 
   const userFullName =
     user?.fullName ||
@@ -199,8 +200,10 @@ function ProfileScreen() {
 
   const handleDeleteAllData = () => {
     Alert.alert(
-      'Delete All Data?',
-      'This will permanently delete all scan records, clinical assessments, photos, and follow-up reminders. This action CANNOT be undone.',
+      sync && ownerId ? 'Delete all data everywhere?' : 'Delete All Data?',
+      sync && ownerId
+        ? 'Erase all your Varna scans, photos, notes and reminders here, in the cloud and on all your other devices. Offline devices erase even newer scans when they reconnect. Sync will turn off. This cannot be undone.'
+        : 'This will permanently delete all scan records, clinical assessments, photos, and follow-up reminders. This action CANNOT be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -210,7 +213,9 @@ function ProfileScreen() {
             try {
               setIsDeleting(true)
               if (!isCurrentOwner()) return
-              const result = await deleteOwnerScans(db, ownerId, undefined, isCurrentOwner)
+              const result = sync && ownerId
+                ? await sync.remove()
+                : await deleteOwnerScans(db, ownerId, undefined, isCurrentOwner)
               if (!isCurrentOwner()) return
               setActiveRemindersCount(0)
               setPendingCleanup(result.pending)
@@ -220,7 +225,9 @@ function ProfileScreen() {
                   { text: 'Later', style: 'cancel' },
                 ])
               } else {
-                Alert.alert('Data deleted', 'Your scan history, saved photos, and reminders were removed.')
+                Alert.alert('Data deleted on this device', sync && ownerId
+                  ? 'Check cloud deletion status in Privacy & Security. Other devices clear their data when they reconnect.'
+                  : 'Your scan history, saved photos, and reminders were removed.')
               }
             } catch (err) {
               console.error('[Profile] Delete all data failed:', err)

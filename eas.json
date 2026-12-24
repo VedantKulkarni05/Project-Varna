@@ -15,9 +15,17 @@
         "gradleCommand": ":app:assembleDebug"
       }
     },
+    "staging": {
+      "extends": "development",
+      "environment": "development",
+      "env": {
+        "VARNA_STAGING": "1"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "env": { "VARNA_PREVIEW": "1" },
       "developmentClient": false,
       "ios": {
         "resourceClass": "m-medium"

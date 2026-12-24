@@ -11,15 +11,15 @@ The storage layer is partitioned into three discrete subsystems:
 ```
 src/storage/
 ├── auth/
-│   └── sessionStore.ts         # Secure auth session credentials & offline guest tokens
+│   └── sessionStore.ts         # Display profile mirror and sign-out state
 ├── db/
 │   └── migrations.ts           # SQLite schema creation, migrations (user_version), and invariants
 ├── photos/
 │   └── photoStorage.ts         # Scoped photo filesystem storage, downsampling & cleanup
 ├── repositories/
 │   ├── reminderRepository.ts   # CRUD operations and isolation for follow-up reminders
-│   ├── scanRepository.ts       # CRUD operations, soft deletes, and queries for skin scans
-│   └── settingsRepository.ts   # App settings, clinical disclaimer consent, and telemetry flags
+│   ├── scanRepository.ts       # Owner-scoped scan queries and mutations
+│   └── settingsRepository.ts   # Legacy singleton settings used by tests
 ├── userData.ts                 # Owner-scoped health data export and deletion workflows
 ├── dataExportDriver.ts         # Lazy native directory picker, file writing, and sharing
 ├── saveScanResult.ts           # Unified transaction coordinator saving photos & database rows
@@ -84,4 +84,8 @@ To prevent memory exhaustion and UI stutter when processing high-resolution came
 
 `dataExportDriver.ts` loads Expo FileSystem and Expo Sharing when an export runs. A dismissed picker stops the export. If a destination cannot be written, Expo Sharing opens the native file share sheet with a private copy. Foreground maintenance expires staged files after 24 hours. Tests inject a `DataExportDriver`; recipients and picker behaviour require a device check.
 
-`deleteOwnerScans(db, ownerId, scanId?)` removes only matching database rows and queues corresponding photos and alarms in SQLite v3. An unsuccessful owner check queues nothing. Failed native deletion remains in the queue; the app retries jobs on launch, foreground, or at the user's request. Bulk deletion includes any prior soft-deleted records for the owner and removes their staged exports.
+`deleteOwnerScans(db, ownerId, scanId?)` removes only matching database rows and queues corresponding photos and alarms in SQLite. An unsuccessful owner check queues nothing. Failed native deletion remains in the queue; the app retries jobs on launch, foreground, or at the user's request. Bulk deletion includes any prior soft-deleted records for the owner and removes their staged exports.
+
+## 5. SQLite v4 and synthetic staging
+
+The v4 migration adds per-owner sync state, a durable operation queue and a seed eligibility flag. Existing rows default to ineligible and the legacy singleton setting grants no account consent. Regular Preview and [synthetic staging](cloud-sync.md) queue eligible saves in the insert transaction. A restored result has empty path strings and uses the shared placeholder. Local and remote deletions use the same transaction helper for row removal and retryable file and alarm cleanup. Applying incoming commands advances the owner cursor or wipe version atomically with deletion.

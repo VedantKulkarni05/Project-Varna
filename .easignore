@@ -31,6 +31,24 @@ credentials.json
 *.p12
 *.p8
 *.pem
+*.key
+*.crt
+*.der
+*.pfx
+*.cer
+*.mobileprovision
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.bson
+/dump/
+.venv/
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
 
 # Git metadata and local test cache
 /.git
@@ -80,3 +98,9 @@ assets/architecture/
 # Generated native projects (let EAS run CNG prebuild from app.json)
 android/
 ios/
+
+# Keep only the Expo config plugin for staging development builds
+/server/
+/render.yaml
+/staging/*
+!/staging/withLocalTrust.js

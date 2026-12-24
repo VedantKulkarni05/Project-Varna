@@ -30,3 +30,7 @@ test('never resolves photo references into another scan folder or outside app st
   assert.deepEqual(getScanPhotoUris(root, { ...scan, id: '../scan-2' }, 'thumbnail'), []);
   assert.deepEqual(getScanPhotoUris(null, scan, 'thumbnail'), []);
 });
+
+test('restored results show the placeholder without trying local folders', () => {
+  assert.deepEqual(getScanPhotoUris(root, { ...scan, imagePath: '', thumbnailPath: '' }, 'full'), []);
+});

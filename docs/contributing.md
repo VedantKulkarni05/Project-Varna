@@ -12,10 +12,26 @@ For the current semester, focus on improving, polishing, debugging, and verifyin
 
 The following are later-stage work and are out of scope for current-semester changes unless the user explicitly redirects the scope:
 
-- MongoDB/API and optional metadata synchronization.
+- Expanding the existing opt-in result sync API beyond the verified Preview scope.
+- Appointment booking, production security and compliance work.
 - Cloud photo backup.
 - Doctor Mode and PDF reports.
 - Model fine-tuning or architecture changes, fairness re-evaluation, gatekeeper improvement, and inference-pipeline redesign.
+
+## Repository and build contents
+
+Keep these boundaries when preparing the final handoff.
+
+| Destination | Include |
+|---|---|
+| Main GitHub branch | Mobile source, Expo configuration, both package lockfiles, local vendor adapter, tests, docs, training source, full server source, staging source and the optional Render demo blueprint |
+| Backend-only `varna-render` branch | Runtime service and shared types for the existing Render deployment. Publishing to main does not update this service. |
+| EAS Android archive | App code and configuration, runtime assets, local vendor dependency and `staging/withLocalTrust.js`. Only the separate staging profile registers the local trust plugin. |
+| Local only | Environment files with credentials, private keys, generated certificates, database files, dumps, signing material, APKs and the screen recording |
+
+Commit all five source files in `staging/` together. The Dockerfile, Docker ignore file, Compose definition and Caddyfile reproduce the local HTTPS test stack. The Expo config plugin is required for staging builds. Review configuration changes for embedded credentials before publishing. Never add test databases or real scan data.
+
+The optional editor and AI-assistant files do not affect Android runtime. Keep `skills-lock.json` paired with its checked-in project skill. Review editor auto-approval and external tool settings before sharing. Ignore rules do not remove tracked files. Check `git status --short --untracked-files=all` and `git ls-files -ci --exclude-standard` before committing. Inspect an EAS archive with `eas build:inspect -p android -s archive -e preview -o /tmp/varna-archive` using a fresh destination.
 
 ## Architecture map
 
@@ -31,7 +47,7 @@ The following are later-stage work and are out of scope for current-semester cha
 - `__tests__/`: Node-based unit and integration tests.
 - `docs/`: Current architecture, status, development rules, specifications, and archived plans/diagrams.
 
-The mobile app has no MongoDB backend, app API, or cloud synchronization implementation today. Clerk provides account authentication; scan records and photos are stored locally.
+Clerk authenticates accounts. Production builds store results locally. Use the [hosted preview guide](preview-sync.md) for regular Android Preview and the separate synthetic demo. The [Stage II staging stack](architecture/cloud-sync.md) tests sync using synthetic fixtures in a separate Android development app.
 
 ## Coding conventions and boundaries
 

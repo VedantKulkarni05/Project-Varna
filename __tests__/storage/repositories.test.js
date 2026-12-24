@@ -2,13 +2,13 @@
 
 require('ts-node/register/transpile-only');
 
-const { execFileSync } = require('node:child_process');
+const { SqliteCliDatabase } = require('./sqliteCli.js');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test, describe, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { INITIAL_SCHEMA_SQL, MIGRATION_V3_SQL } = require('../../src/storage/db/migrations.ts');
+const { migrateDbIfNeeded } = require('../../src/storage/db/migrations.ts');
 const {
   createScan,
   calculateScanStreak,
@@ -28,53 +28,6 @@ const {
 const { saveScanResultCore } = require('../../src/storage/saveScanResultCore.ts');
 const { deleteOwnerScans, retryPrivacyCleanup } = require('../../src/storage/privacyCleanup.ts');
 const { createReminder, listReminders } = require('../../src/storage/repositories/reminderRepository.ts');
-
-class SqliteCliDatabase {
-  constructor(file) {
-    this.file = file;
-  }
-
-  async withExclusiveTransactionAsync(work) { await work(this); }
-
-  async execAsync(sql) {
-    this.execute(sql);
-  }
-
-  async runAsync(sql, ...params) {
-    return this.query(bindParams(sql, params) + ' ; SELECT changes() AS changes')[0];
-  }
-
-  async getFirstAsync(sql, ...params) {
-    return this.query(bindParams(sql, params))[0] ?? null;
-  }
-
-  async getAllAsync(sql, ...params) {
-    const flat = Array.isArray(params[0]) ? params[0] : params;
-    return this.query(bindParams(sql, flat));
-  }
-
-  execute(sql) {
-    execFileSync('sqlite3', ['-batch', this.file, sql], { stdio: 'pipe' });
-  }
-
-  query(sql) {
-    const output = execFileSync('sqlite3', ['-json', this.file, sql], {
-      encoding: 'utf8',
-    }).trim();
-    return output ? JSON.parse(output) : [];
-  }
-}
-
-function bindParams(sql, params) {
-  let index = 0;
-  return sql.replace(/\?/g, () => toSqlLiteral(params[index++]));
-}
-
-function toSqlLiteral(value) {
-  if (value === null || value === undefined) return 'NULL';
-  if (typeof value === 'number') return String(value);
-  return `'${String(value).replaceAll("'", "''")}'`;
-}
 
 function scanInput(id, ownerId = '') {
   return {
@@ -113,10 +66,10 @@ function assessment() {
 let directory;
 let db;
 
-beforeEach(() => {
+beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'project-varna-'));
   db = new SqliteCliDatabase(join(directory, 'test.db'));
-  db.execAsync(INITIAL_SCHEMA_SQL + MIGRATION_V3_SQL);
+  await migrateDbIfNeeded(db);
 });
 
 afterEach(() => {
@@ -433,19 +386,6 @@ describe('scan save rollback', () => {
 });
 
 describe('settings repository integration', () => {
-  let tempDir;
-  let db;
-
-  beforeEach(async () => {
-    tempDir = mkdtempSync(join(tmpdir(), 'varna-settings-test-'));
-    db = new SqliteCliDatabase(join(tempDir, 'test.db'));
-    await db.execAsync(INITIAL_SCHEMA_SQL);
-  });
-
-  afterEach(() => {
-    rmSync(tempDir, { recursive: true, force: true });
-  });
-
   test('retrieves default initial settings from seeded schema row', async () => {
     const settings = await getSettings(db);
     assert.deepEqual(settings, {

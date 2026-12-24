@@ -1,0 +1,12 @@
+**
+!server/
+!server/package.json
+!server/package-lock.json
+!server/src/
+!server/src/*.ts
+!src/
+!src/sync/
+!src/sync/contract.ts
+
+!src/storage/
+!src/storage/types.ts

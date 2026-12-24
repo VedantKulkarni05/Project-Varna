@@ -1,8 +1,10 @@
 # Project Varna — Current Status
 
-**Updated:** December 4, 2026.
+**Updated:** December 24, 2026.
 
-Project Varna is an Expo SDK 54 / React Native application for on-device skin-lesion screening. This semester focuses on app polish, debugging, and verification. Model, gatekeeper, and inference improvements are deferred to the next semester except for a proven app integration regression.
+**Academic milestone complete.** Stage II feature development is frozen at Android Preview build 5. The owner verified the seven sync scenarios. All 192 automated tests passed at closeout. The final source handoff and presentation rehearsal remain separate tasks. See the [roadmap](roadmap.md) for deferred work and the [review](stage-ii-review.md) for open privacy, recovery and security limitations.
+
+Project Varna uses Expo SDK 54 and React Native for on-device skin-lesion screening. The academic demonstration uses synthetic examples. Production and clinical deployment are outside this milestone.
 
 Separately, the owner selected Run 3 as the main lesion model and authorized restoring its training source under `ml-training/run3/`. The newer experimental pipeline and its local results/exports have been removed from the project. Distinct Gatekeeper/custom-dataset plans and future improvement requirements are retained as deferred documentation. This changes no mobile model, gatekeeper, inference behavior or threshold.
 
@@ -53,7 +55,7 @@ On December 7, 2026, a clean install passed the Expo SDK 54 dependency check, Ty
 - **Preview authentication configured:** EAS `preview` supplies `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` for the existing Varna development instance. The value was verified in the linked Expo project. The app requires the key at launch, including for guest mode.
 - **Device evidence:** The owner downloaded an existing APK, disconnected the phone from the internet, and reported completing the app flow successfully. This verifies offline use for the APK they tested. The final Stage I artifact still needs its own install check and verification of network-dependent sign-in. See the [roadmap](roadmap.md) and [Android memory procedure](testing/android-memory-test.md).
 
-### Stale code and security review
+### Historical findings before Stage I remediation
 
 - **High — deletion authorization.** [Single-scan deletion](../src/storage/repositories/scanRepository.ts#L114) checks the owner in SQLite, then calls photo cleanup even if SQLite deleted zero rows. Require a successful owner-scoped deletion before touching photo files.
 - **High — health data during account changes.** [Comparison](../app/compare-scans.tsx#L42), [scan detail](../app/scan/%5Bid%5D.tsx#L49), and [history](../app/(tabs)/history.tsx#L57) do not bind loaded state to the current owner. A failed reload can leave prior data in state, and an older request can publish results after the owner changes. Clear owner-bound state on account changes and discard results from outdated requests. Automatic guest-data transfer also runs from [multiple paths](../app/(tabs)/index.tsx#L122). On shared devices, make the transfer explicit and perform it once in one transaction.
@@ -83,17 +85,29 @@ This was a source and build-artifact review. The fresh dependency audit reproduc
 - December 7, 2026 auth repair limits account scan access to active Clerk sessions, including sessions restored by Clerk's offline cache. Startup can resume pending sign-in. Guests can continue while Clerk loads and switch to account access from the auth screens. Email password recovery is available from login and from a required reset.
 - A synthetic Clerk development account completed registration, passed an email reset code challenge after an incorrect code and resend, and signed in from a fresh client using the new password and Device Trust. TypeScript, ESLint, **174 tests**, and Android Hermes export passed. The final Android upgrade and offline account restore still need device verification.
 
+## Stage II Android Preview · December 24, 2026
+
+The [staging runbook](architecture/cloud-sync.md) covers the isolated Android development build, Clerk test sessions, synthetic fixtures, local HTTPS stack, and snapshot drill. Production keeps real assessments local. The [hosted preview](preview-sync.md) has a separate synthetic demo package and a gated real-result mode. The regular Preview service is live on Render Singapore with Atlas connected. Health and unauthenticated access checks passed. The owner reported successful uploads, cross-device downloads, offline sync, single deletion, erasure on disable, account wipe and account isolation. Privacy review remains open.
+
+The [Stage II review](stage-ii-review.md) records the latest 187 mobile and 5 server test passes, dependency audit, Android export, stale code and remaining release decisions.
+
+### Earlier local staging evidence
+
+The mobile suite passed 184 tests, including sync queue recovery, owner isolation, synthetic data selection and build variant checks. Both server tests passed, including rollback after a failed queue insert. Both TypeScript checks, Expo lint, Android Hermes export and a staging Android prebuild passed. A loopback Docker Compose check verified TLS and HTTP 401 for an unauthenticated request. A separate integration run used locally signed synthetic sessions with Clerk middleware, two SQLite clients and a MongoDB replica set. It exercised account isolation, pagination, retries, concurrent enables, single deletion, account wipe, re-enabling, and restore filtering.
+
+A local Android prebuild verified the staging app ID and the debug certificate copied from a simulated EAS file variable. The hosted staging build, physical Android testing with a dedicated Clerk instance, cross-device native cleanup and elapsed backup expiry remain pending.
+
 ## Runtime and privacy boundaries
 
 - The app uses `assets/models/projectVarnaNet_float32.tflite` and its manifest. The mobile threshold is **`0.575`**, loaded through `getClinicalThreshold()`. Training/Kaggle references to `0.2550` are separate calibration context.
-- SQLite schema v3 stores scan/reminder records and pending privacy cleanup; photos are app-private files referenced by relative paths. Clerk authenticates accounts; SecureStore holds the local session mirror.
+- SQLite schema v4 stores scan/reminder records and pending privacy cleanup; photos are app-private files referenced by relative paths. Clerk authenticates accounts; SecureStore holds the local session mirror.
 - Guest ownership uses `''`; signed-in ownership uses the Clerk user ID. The user can choose to move guest records into the signed-in owner after authenticating.
 - `app/_layout.tsx` requires `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` before routes mount. Guest operation without a configured key is unavailable.
-- The app has no MongoDB/API, metadata sync, or cloud photo backup. Clerk authentication uses its external service; health assessment and storage remain local.
+- Local staging accepts only synthetic results. Screening and photos remain on-device. Regular Preview supports opt-in result sync through Clerk-authenticated Express and Atlas.
 
 ## Run 3 restoration and future research
 
-The [training workspace](../ml-training/README.md) makes Run 3 the main source. Its 93-cell notebook, 22 Python modules and six historical figures were initially recovered from Git snapshot `84b66ba32e8f9a3048f3ad62da88a84d06a16710` (October 30, 2026). Subsequent owner-authorized maintenance renamed the model class/module to `ProjectVarnNet` / `model/project_varn_net.py` and project-facing references to `ProjectVarna`. Model architecture, parameter names, checkpoint bytes and six historical figures are preserved. Original restore and maintained-source hashes are distinguished in `ml-training/run3/RESTORATION.json`.
+The [training workspace](../ml-training/) makes Run 3 the main source. Its 93-cell notebook, 22 Python modules and six historical figures were initially recovered from Git snapshot `84b66ba32e8f9a3048f3ad62da88a84d06a16710` (October 30, 2026). Subsequent owner-authorized maintenance renamed the model class/module to `ProjectVarnNet` / `model/project_varn_net.py` and project-facing references to `ProjectVarna`. Model architecture, parameter names, checkpoint bytes and six historical figures are preserved. Original restore and maintained-source hashes are distinguished in `ml-training/run3/RESTORATION.json`.
 
 Fresh-run corrections retain image/lesion/patient identifiers, join optional ISIC identity metadata, recognize ISIC lesion groups and reject blank grouping identifiers. Loader creation now precedes the batch preview; the guarded DDI sweep follows prediction generation. Kaggle paths are configurable, DDI download is optional, secrets are accessed only when enabled, and mid-run package installers were removed. The [setup guide](../ml-training/run3/RUN3_SETUP.md) distinguishes bounded helper requirements and exact per-session version capture from an unavailable original Run 3 environment lock.
 
@@ -111,11 +125,11 @@ No training, checkpoint execution, export or deployment was performed during res
 
 Run 3 checkpoint provenance, matching environment and reproducible evaluation remain to be verified. Future research must preserve evaluation history, report external/generalization and subgroup limitations, and avoid tuning against DDI or internal-test outcomes while presenting them as untouched evaluation. Mobile integration is a separate deferred task.
 
-- Google sign-in is a placeholder. The dermatologist finder opens external Maps searches and medical directories; it does not verify providers or book appointments. The app does not include integrated clinic listings or a finder backend.
+- Sign-in uses email and password. Google sign-in is unavailable. The dermatologist finder opens external Maps searches and medical directories; it does not verify providers or book appointments. The app does not include integrated clinic listings or a finder backend.
 - Reports are text summaries; PDF reports and Doctor Mode are future work. Scan comparison displays saved images and model outputs; it does not measure morphological change.
 - Camera input is cropped to a centered square. Verify framing against the visual guide on a device before claiming an exact guide crop.
 - Native camera/OpenCV/TFLite, export/share, notifications, permissions, and repeated-inference memory behavior need physical-device checks. See the [roadmap](roadmap.md) and [memory procedure](testing/android-memory-test.md).
 - Model artifact metrics are reported values, not independent evidence of clinical accuracy or fairness across devices or skin tones.
-- The pure risk-policy tests still use an explicit training-context `0.2550` value; they do not verify that runtime wiring reads `0.575` from the manifest.
+- The mobile manifest test covers the inclusive `0.575` boundary separately from training-context fixtures. Native inference remains a device check.
 
 See [architecture](architecture/README.md) for boundaries, [development rules](contributing.md) before coding, and the [archive](archive/README.md) for previous reviews.

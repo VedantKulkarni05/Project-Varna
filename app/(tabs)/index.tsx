@@ -1,3 +1,4 @@
+import { useSyncRefresh } from '@/src/sync/SyncProvider'
 /**
  * Dashboard Screen — matches Dashboard.png exactly
  *
@@ -114,6 +115,7 @@ function DashboardScreen() {
     }
   }, [db, ownerId, isCurrentOwner])
 
+  useSyncRefresh(loadData)
   useFocusEffect(
     useCallback(() => {
       void loadData()

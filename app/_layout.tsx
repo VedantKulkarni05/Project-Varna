@@ -1,3 +1,6 @@
+import { SyncProvider } from '@/src/sync/SyncProvider'
+import { staging } from '@/src/sync/staging'
+import Constants from 'expo-constants'
 import { DATABASE_NAME, cleanupOrphanPhotos, initializeDatabase, listScanIds, retryPrivacyCleanup, getScanById, listScans, mergeGuestScans } from '@/src/storage';
 import { tokenCache } from '@/src/utils/cache';
 import { ClerkProvider } from '@clerk/expo';
@@ -46,7 +49,9 @@ try {
   // Ignored in non-native harnesses
 }
 
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || ''
+const publishableKey = staging
+  ? Constants.expoConfig?.extra?.syncClerkKey
+  : process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || ''
 
 function OwnerNavigation() {
   const db = useSQLiteContext()
@@ -204,7 +209,7 @@ export default function RootLayout() {
               backgroundColor='transparent'
               translucent={true}
             />
-            <OwnerNavigation />
+            <SyncProvider><OwnerNavigation /></SyncProvider>
           </SafeAreaProvider>
         </SessionProvider>
       </ClerkProvider>
