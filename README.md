@@ -55,19 +55,75 @@ The downloadable APK predates the folder refactor in this repository. The refact
 <details>
 <summary><strong>How the image screening works</strong></summary>
 
-The app crops the image to the camera guide. OpenCV checks for skin and image quality before TensorFlow Lite runs the bundled model. The model scores eight categories. The app uses those scores and a confidence check to decide which screening result to display.
+Varna answers three questions in order. **Can the app use this photo? Is the model confident enough to show a result? Which risk label applies?** All three decisions happen on the phone. The model sees the cropped image only. Notes, body location, and previous scans do not influence the score.
+
+#### From photo to result
 
 ```mermaid
 flowchart TD
-    A[Camera or gallery] --> B[Crop and check image]
-    B -->|Rejected| C[Prompt for another photo]
-    B -->|Accepted| D[Run model on the phone]
-    D --> E[Check confidence and estimate risk]
-    E --> F[Show result]
-    F -->|User chooses to save| G[Store photo and result locally]
+    Camera[Camera] --> Crop
+    Gallery[Gallery] --> Crop
+    Crop["Check dimensions and crop the center square"] --> Check{"Skin coverage and detail pass?"}
+    Check -->|No| Retry["Explain rejection and offer a retry"]
+    Check -->|Yes| RGB["Resize to 224 × 224 and normalize RGB"]
+    RGB --> Model["ProjectVarnaNet · TensorFlow Lite"]
+    Model --> Scores["Validate eight outputs and apply softmax"]
+    Scores --> Confidence{"Confidence checks pass?"}
+    Confidence -->|No| Retry
+    Confidence -->|Yes| Risk["Apply risk rules"]
+    Risk --> Result["Show low, high, or uncertain"]
+    Result -->|Retake| Discard["Discard temporary crop"]
+    Result -->|Save to History| Local["Save photo, thumbnail, and local record"]
+    Local -.->|Eligible Preview saves with sync enabled| Sync["Sync result data only"]
 ```
 
-The [model manifest](assets/models/model_manifest.json) defines the input format, label order, and mobile risk threshold of `0.575`. The threshold is a decision rule. See the [image validation policy](docs/ml/gatekeeper-specification.md) and [evaluation limits](docs/current-status.md#known-limitations-and-pending-verification).
+#### 1. Check the photo before running the model
+
+The [scan workflow](src/features/scan/services/scanWorkflow.ts) sends camera and gallery images through the same [framing step](src/ml/scanImage.ts). Both sides must be at least 96 pixels long, and the longer side can be at most three times the shorter side. Varna takes the largest centered square. A spot near the edge can fall outside that crop.
+
+The [image checks](src/ml/gatekeeper.ts) use a **512 × 512** copy of the crop. The image must pass all three checks below.
+
+| Check | What the app looks for | Passing rule |
+| --- | --- | --- |
+| Skin coverage | Two color detectors, YCrCb and HSV, independently mark pixels that resemble skin. | Both detectors mark the same 15% or more of the image, or either detector marks at least 22%. |
+| Overall detail | Variation in brightness and the fraction of pixels on edges detected by OpenCV Canny. | Grayscale variance ≥ 120 and edge density from 0.03% through 25%. |
+| Center detail | A difference between the center and the surrounding ring, or enough variation within the center itself. | Focal contrast ≥ 3.5 or center variance ≥ 60. |
+
+These checks can reject a uniform image or a busy background. Passing them does not establish that a lesion is present. [Validation rules and thresholds](src/ml/gatekeeperPolicy.ts)
+
+#### 2. Convert the crop into eight scores
+
+The app returns to the original square crop for [model preprocessing](src/ml/preprocessing.ts). It resizes the crop to **224 × 224**, converts the pixels to RGB, scales each channel to 0–1, and applies [ImageNet normalization](src/ml/preprocessingPolicy.ts). The result is one `float32` tensor with shape `[1, 224, 224, 3]` in batch, height, width, channel order.
+
+The [inference engine](src/ml/inference.ts) loads the bundled model once and reuses it. TensorFlow Lite returns eight raw scores called *logits*. The app [checks their shape and values](src/ml/modelContract.ts), then applies *softmax* to produce eight scores that add up to 100%. A processing error or invalid output stops the assessment.
+
+The result screen uses two different numbers from that same set of scores.
+
+| Displayed value | Calculation |
+| --- | --- |
+| **Confidence level** | The largest individual score across all eight categories. Its category supplies the displayed prediction. |
+| **Malignant probability** | The sum of the scores for melanoma, basal cell carcinoma, squamous cell carcinoma, and actinic keratosis, as grouped by the [mobile manifest](assets/models/model_manifest.json). |
+
+The other four categories are melanocytic nevi, benign keratosis, dermatofibroma, and vascular lesion. The grouping is specific to this model. The displayed percentage cannot establish an individual's chance of having cancer.
+
+#### 3. Decide whether to display a result
+
+The [screening pipeline](src/ml/index.ts) checks whether one category stands out and how widely the scores are spread. **Normalized entropy** measures that spread. It approaches 1 when all eight scores are similar. The app applies the following rules in order, using the scores before rounding them for display.
+
+| First matching condition | Outcome |
+| --- | --- |
+| Top score below 35% **or** normalized entropy above 0.94 | **Rejected.** The app asks for a clearer photo and produces no risk label. |
+| Top score below 45% after passing the first check | **Uncertain.** The app displays a result and suggests a retake. It also recommends consultation if the combined score reaches 57.5%. |
+| Top score at least 45% and combined score at least 57.5% | **High risk.** |
+| Top score at least 45% and combined score below 57.5% | **Low risk.** |
+
+**Example with fictional scores.** Suppose the four categories in the combined score receive 46%, 7%, 4%, and 3%. The other four receive 15%, 10%, 9%, and 6%. The highest individual score is **46%**, while the combined score is **60%**. The confidence checks pass, so the app displays **high risk**. The 57.5% threshold applies to the sum. [Risk decision code](src/ml/riskLogic.ts) · [Evaluation limits](docs/current-status.md#known-limitations-and-pending-verification)
+
+#### 4. Save or discard the scan
+
+The [scan screen](src/features/scan/screens/ScanScreen.tsx) keeps a successful crop temporarily so the user can review it. Retaking the photo discards the crop. Choosing **Save to History** creates a private image and thumbnail, then writes the scores, model version, file paths, timestamp, and optional notes and body location to the current user's SQLite record.
+
+If the write fails, the [save routine](src/storage/saveScanResultCore.ts) attempts to remove partial files. The current user can retry while the screen is open. The workflow ignores late results after an account change and waits for an active save to finish before cleaning up its crop. [Optional Preview sync](docs/architecture/cloud-sync.md) runs separately and excludes the photo, thumbnail, body location, and notes.
 
 </details>
 
