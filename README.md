@@ -135,6 +135,8 @@ The hosted Preview backend deploys separately from the `varna-render` branch. De
 
 - [Vedant Kulkarni](https://github.com/VedantKulkarni05)
 - [Aditi Gite](https://github.com/AditiS2005)
+- Aniket Kothawade
+- Yogesh Kumbhar
 
 ---
 
