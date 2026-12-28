@@ -2,112 +2,144 @@
 
 ![Project Varna banner](assets/logo/Banner.png)
 
-Project Varna is an Android app for skin lesion screening. It assesses photos on the device and stores scans and photos in the app's private storage. Screening works offline in guest mode. Use the results as a screening aid. [Evaluation limits](docs/current-status.md#known-limitations-and-pending-verification)
+**Screen a skin spot and track changes over time.** Varna analyzes photos directly on your Android phone, even when you're offline.
 
-[Watch the app demo](https://youtu.be/t7wtb_ttn4Y)
+> [!WARNING]
+> **For demonstration only.** Varna can give incorrect results. It cannot diagnose or rule out skin cancer. If a spot concerns you, see a dermatologist regardless of the result.
 
-## Features
+**[Watch the demo](https://youtu.be/t7wtb_ttn4Y)** · [Try the Android preview](#try-the-android-preview) · [What stays on your phone?](#what-stays-on-your-phone) · [Developer guide](#for-developers)
 
-- **Offline screening** — Capture a photo or select one from the gallery. The app checks the image before running the on-device model and showing a screening result.
-- **Scan history** — Filter saved scans, edit symptom notes, and compare two scans side by side.
-- **Follow-up tools** — Set recurring reminders, answer a short symptom questionnaire, or open a nearby dermatologist search in Maps.
-- **Account and guest access** — Use guest mode or sign in with email and password. Reset your password by email and choose whether to move guest scans and reminders into your account.
-- **Privacy controls** — Photos, body sites, symptom notes and reminders stay on the device during sync. Profile supports JSON export and deletion.
-- **Optional result sync** — In Android Preview, sign in and open **Profile → Privacy & Security**. Enabling sync shares up to 10 recent eligible results from that phone, then new signed-in saves across devices. Guest transfers and legacy records remain local. Offline changes retry when the app reconnects.
+## What changed since the last photo?
 
-## Tech stack
+Finding two photos of the same spot in a crowded camera roll can be hard. Remembering which one you took before the spot started itching can be harder.
 
-- **App** — React Native, TypeScript, Expo SDK 54, Expo Router, and NativeWind
-- **Camera and screening** — VisionCamera, OpenCV, and TensorFlow Lite
-- **Accounts and storage** — Clerk, Expo SecureStore, SQLite, and Expo FileSystem
-- **Reminders and builds** — Expo Notifications and EAS Build
+Varna keeps a photo, its screening result, and your notes together. You can open two saved scans side by side, record what you notice, and set a reminder to check again.
 
-## Folder structure
+## Inside the app
 
-```text
-app/                      Expo Router entry points and layouts
-├── (auth)/               Login, registration, and password reset
-├── (tabs)/               Dashboard, Scan, History, Learn, and Profile
-└── scan/                 Saved scan detail
-src/                      Mobile implementation
-├── features/             Screens, feature UI, scan hooks and workflow
-├── components/           Shared navigation and scan components
-├── theme/                Colors and fonts shared with NativeWind
-├── utils/                Export, report, ID and cache helpers
-├── auth/                 Sign-in, password recovery, and startup routing rules
-├── camera/               Camera helpers
-├── context/              Session state and active scan owner
-├── ml/                   Image checks, preprocessing, inference, and risk scoring
-├── notifications/        Local reminder scheduling and delivery
-├── sync/                 Per-account sync, offline queue and shared result contract
-└── storage/              Local persistence and data privacy operations
-    ├── auth/             SecureStore session profile and sign-out state
-    ├── db/               SQLite schema and migrations
-    ├── photos/           App-private photo storage and cleanup
-    └── repositories/     Owner-scoped scan and reminder queries
-assets/
-├── models/               Bundled TensorFlow Lite model and manifest
-├── fonts/                App typefaces
-├── images/               App graphics and splash artwork
-└── logo/                 Branding assets
-server/                   Express API, Clerk verification and MongoDB persistence
-__tests__/                Mobile tests grouped by domain, discovered by run.cjs
-docs/
-├── architecture/         App design, data storage, and notifications
-├── ml/                   Mobile image validation and screening specifications
-└── testing/              Android device test procedures
-ml-training/
-├── run3/                 Run 3 training code and notebooks
-└── run3-artifacts/       Checkpoint records and verification metadata
-vendor/
-└── query-string-decoder/ Local npm compatibility adapter for URL decoding
+These screenshots come from an earlier build. The percentages on the example result describe that image. They do not measure the app’s accuracy.
+
+| Start a scan | Review an example result | Compare saved scans |
+| :---: | :---: | :---: |
+| ![Home screen with Start Scan and recent scans](assets/Project-Varna-UI-Screenshots/MainScreen.png) | ![Example screening result with options to find a dermatologist or save the scan](assets/Project-Varna-UI-Screenshots/ScanResult.png) | ![Scan history with filters and a Compare button](assets/Project-Varna-UI-Screenshots/ScanHistory.png) |
+| **Explore the skin guide** | **Set a reminder** | **Find a dermatologist** |
+| ![Skin guide with expandable descriptions of different types of spots](assets/Project-Varna-UI-Screenshots/LesionGuide.png) | ![Recurring reminders with options to view the scan or pause reminders](assets/Project-Varna-UI-Screenshots/ActiveReminders.png) | ![Location search and links to specialist directories](assets/Project-Varna-UI-Screenshots/FindDermatsNearMe.png) |
+
+## Try the Android preview
+
+The [demo video](https://youtu.be/t7wtb_ttn4Y) shows the app without installing anything. To explore it on an Android phone, download the [Preview build 5 installation file (APK)](https://expo.dev/accounts/vedant-kulkarni/projects/Project-Varna/builds/3fa0d891-a012-497c-8457-d0de0164d5d4). It runs without a computer or development server.
+
+**Use fictional notes and synthetic sample images only.** The preview is for testing, and its privacy review is still open.
+
+1. **Start as a guest.** Choose **Continue as guest** on the welcome screen. You can try screening offline without creating an account.
+2. **Choose a photo.** Open **Scan** and use the camera or **Upload from Gallery**. Varna checks the image quality and whether it can detect skin. If it rejects the image, you can try another.
+3. **Review the result.** The model runs on your phone and can return a low, high, or uncertain risk estimate. Choose **Save to History** to keep the scan.
+4. **Compare and follow up.** Save a second example, then open **History → Compare**. You can also add symptom notes, schedule a reminder, or search for a dermatologist in Maps.
+
+## What stays on your phone?
+
+| Question | Answer |
+| --- | --- |
+| Where are my photos stored? | Saved photos stay in the app's private storage on your phone. Screening runs on the phone, too. |
+| What if I sign in? | You can choose whether to move guest scans and reminders into your account. You choose whether to turn on sync. |
+| What does optional sync share? | In Preview, **Profile → Privacy & Security** lets you sync results across devices. The first upload includes up to 10 recent eligible results. New signed-in saves sync after that. Photos, body locations, notes, and reminders stay on the original phone. |
+| Why is a photo missing on a second phone? | The second phone shows a placeholder because only the result was transferred. |
+| What happens when I turn sync off? | Varna requests deletion of the hosted results and keeps local copies. If you're offline, the request waits for a connection. Some account and deletion records remain on the service. |
+
+You can export your records or delete app data from **Profile**. Deleting a synced scan also removes it from your other devices when they reconnect. [Read how deletion and recovery work](docs/preview-sync.md#what-deletion-and-recovery-cover).
+
+## For developers
+
+The downloadable APK predates the folder refactor in this repository. The refactored source passed 196 mobile tests and local Android bundle checks. Physical-device verification of this revision is pending. [Verification details](docs/current-status.md#verification-evidence) · [Roadmap](docs/roadmap.md)
+
+<details>
+<summary><strong>How the image screening works</strong></summary>
+
+The app crops the image to the camera guide. OpenCV checks for skin and image quality before TensorFlow Lite runs the bundled model. The model scores eight categories. The app uses those scores and a confidence check to decide which screening result to display.
+
+```mermaid
+flowchart TD
+    A[Camera or gallery] --> B[Crop and check image]
+    B -->|Rejected| C[Prompt for another photo]
+    B -->|Accepted| D[Run model on the phone]
+    D --> E[Check confidence and estimate risk]
+    E --> F[Show result]
+    F -->|User chooses to save| G[Store photo and result locally]
 ```
 
-### Finding a screen
+The [model manifest](assets/models/model_manifest.json) defines the input format, label order, and mobile risk threshold of `0.575`. The threshold is a decision rule. See the [image validation policy](docs/ml/gatekeeper-specification.md) and [evaluation limits](docs/current-status.md#known-limitations-and-pending-verification).
 
-Start with the route in `app/` and follow its default export to the feature. For example, the [Scan tab](app/%28tabs%29/scan/index.tsx) opens [ScanScreen](src/features/scan/screens/ScanScreen.tsx). Its [hooks](src/features/scan/hooks/) manage the camera, assessment and saving. The [scan workflow](src/features/scan/services/scanWorkflow.ts) manages temporary images and prevents duplicate saves. See the [architecture map](docs/architecture/README.md) and [root configuration guide](docs/contributing.md#root-configuration).
+</details>
 
-## Stage II complete for academic demonstration
+<details>
+<summary><strong>Technology and project structure</strong></summary>
 
-**Feature development is frozen at Android Preview build 5.** The [roadmap](docs/roadmap.md) defers cloud photo backup, PDF medical reports, Doctor Mode, appointment booking, model improvements, fairness evaluation and production security and compliance. Use synthetic examples for demonstrations. Public release and clinical use have no approval.
+| Area | Technology | Where to start |
+| --- | --- | --- |
+| Android app | React Native, TypeScript, Expo SDK 54, Expo Router | [Routes](app/) · [Feature screens and hooks](src/features/) |
+| Interface | NativeWind, Tailwind CSS | [Shared components](src/components/) · [Theme](src/theme/) |
+| Camera and screening | VisionCamera, OpenCV, TensorFlow Lite | [Scan feature](src/features/scan/) · [Image processing](src/ml/) · [Bundled model](assets/models/) |
+| Accounts and storage | Clerk, SecureStore, SQLite, Expo FileSystem | [Authentication](src/auth/) · [Storage](src/storage/) |
+| Reminders | Expo Notifications | [Notification scheduling](src/notifications/) |
+| Optional sync | Express, MongoDB, Render | [Mobile sync](src/sync/) · [Server](server/) |
+| Tests | Node.js test runner, SQLite | [Tests by feature](__tests__/) |
 
-### Android Preview
+To trace a scan, follow the [Scan tab](app/%28tabs%29/scan/index.tsx) to [ScanScreen](src/features/scan/screens/ScanScreen.tsx). The [hooks](src/features/scan/hooks/) coordinate camera controls, assessment, and saving. The [workflow](src/features/scan/services/scanWorkflow.ts) manages temporary images and prevents duplicate saves.
 
-Build 5 is the latest published Preview APK. The project owner verified upload, cross-device download, offline sync, single deletion, cloud erasure on disable, account-wide wipe and account isolation on that build. See the [Stage II review](docs/stage-ii-review.md) for release conditions and [deployment guide](docs/preview-sync.md) for setup. Use fabricated data for testing while privacy review is open.
+[Architecture map](docs/architecture/README.md) · [Root configuration](docs/contributing.md#root-configuration) · [Documentation index](docs/README.md)
 
-The mobile refactor followed build 5. It preserved the 19 route and layout paths and retired the local Staging profile. The [refactor checks](docs/current-status.md#verification-evidence) covered 196 mobile tests and local Android exports. Device verification of the refactored source is pending.
+</details>
 
-The Preview app sends result IDs, timestamps, model version, prediction, risk and scores through Clerk-authenticated Express on Render to MongoDB Atlas. Other devices show an image placeholder. Turning sync off erases cloud results and keeps local copies. Deleting a synced scan removes it across devices. **Delete All My Data** also clears offline saves when the device receives the wipe. Account and deletion identifiers remain for synchronization. The Clerk login and exported copies remain separate.
+<details>
+<summary><strong>Run the app and tests locally</strong></summary>
 
-### Standalone APK
-
-Download the signed APK from [EAS build 5](https://expo.dev/accounts/vedant-kulkarni/projects/Project-Varna/builds/3fa0d891-a012-497c-8457-d0de0164d5d4). The preview APK runs without a development server.
-
-To create an internal preview APK, sign in with the EAS CLI and configure `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, `VARNA_API_URL` (Render HTTPS origin) and `VARNA_SYNC_MODE=preview` in the EAS `preview` environment. With Android signing already set up, run:
-
-```bash
-eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait
-```
-
-### Source handoff
-
-Keep the mobile app, `server/`, tests and documentation together on the main development branch. Render deploys the separate backend-only `varna-render` branch. See [repository and build contents](docs/contributing.md#repository-and-build-contents) for what to share.
-
-## Setup for local development
-
-Install Node.js 20.19.4 or newer, npm, and the Android Studio toolchain. Start an Android emulator or connect an Android phone with USB debugging enabled. Varna uses native camera and screening modules, so it runs in a custom Expo development client. [Expo SDK 54 local development guide](https://github.com/expo/expo/blob/sdk-54/docs/pages/guides/local-app-development.mdx)
+Install Node.js 20.19.4 or newer, npm, the Android Studio toolchain, and the `sqlite3` CLI for storage tests. Start an Android emulator or connect a phone with USB debugging enabled. The native camera and screening modules require a custom Expo development client.
 
 1. Install dependencies with `npm ci`.
-2. Create a local `.env` file in the project root with the line below. Replace the placeholder with your Clerk **publishable** key. The app needs this key at startup, including in guest mode.
+2. Create a local `.env` file in the repository root. Add your Clerk **publishable** key. The app reads it at startup, including in guest mode.
 
    ```dotenv
    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=your_publishable_key
    ```
 
-3. Run `npm run android` to build and launch the development client. For later JavaScript changes, run `npm start` and open the installed client to connect to Metro.
+3. Run `npm run android` to build and open the development client. For later JavaScript changes, run `npm start` and open the installed client.
 
-Install the `sqlite3` CLI for the storage tests. Run `npm run typecheck`, `npm run lint`, and `npm test` to check changes.
+Run the mobile checks from the repository root.
 
-## Documentation
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
 
-See the [documentation index](docs/README.md) for [current status and verification](docs/current-status.md), [architecture](docs/architecture/README.md), and the [development guide](docs/contributing.md). The [model manifest](assets/models/model_manifest.json) records the mobile risk threshold of `0.575`.
+The test runner discovers `*.test.js` files throughout `__tests__/`. Camera behavior, notification delivery, and repeated scans also need [Android device checks](docs/testing/android-memory-test.md).
+
+[Development guide](docs/contributing.md) · [Expo SDK 54 local setup](https://github.com/expo/expo/blob/sdk-54/docs/pages/guides/local-app-development.mdx)
+
+</details>
+
+<details>
+<summary><strong>Build an internal Android preview</strong></summary>
+
+Sign in with the EAS CLI and configure Android signing. In the EAS `preview` environment, set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, `VARNA_API_URL` (the Render HTTPS origin), and `VARNA_SYNC_MODE=preview`.
+
+```bash
+eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait
+```
+
+The hosted Preview backend deploys separately from the `varna-render` branch. Development and Production keep scans local. See the [deployment guide](docs/preview-sync.md) for Preview and the separate synthetic Demo.
+
+</details>
+
+## Team
+
+- [Vedant Kulkarni](https://github.com/VedantKulkarni05)
+- [Aditi Gite](https://github.com/AditiS2005)
+
+---
+
+## Medical disclaimer
+
+Project Varna is a demonstration of on-device image screening. It has no approval for clinical use. A low-risk result cannot rule out cancer, and a high-risk result cannot confirm it. Do not use the app to decide whether to delay care.
+
+If a spot changes, itches, bleeds, or worries you, arrange an evaluation with a qualified dermatologist. [American Academy of Dermatology guidance](https://www.aad.org/public/diseases/a-z/what-is-skin-biopsy)
