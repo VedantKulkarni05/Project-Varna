@@ -1,15 +1,15 @@
 # Application Architecture
 
-**Source review:** December 24, 2026. This describes the mobile app and Preview service. Future features and research plans are listed separately in the [roadmap](../roadmap.md).
+This describes the mobile app and Preview service. Future features and research plans are listed separately in the [roadmap](../roadmap.md).
 
 ## Folder responsibilities
 
 | Location | Responsibility |
 |---|---|
-| `app/` | Expo Router routes and layouts; screens coordinate navigation, application operations, and UI |
-| `components/<feature>/` | UI with feature-specific data or behavior: scan, auth, profile, reminders, symptom checker, dermatologist finder |
-| `components/ui/` | Reserved for general presentation primitives that do not depend on scan/model/storage types |
-| `components/CustomTabBar.tsx` | Navigation shared by the five main tabs |
+| `app/` | Route entry points, startup routing and Expo Router layouts |
+| `src/features/<feature>/` | Screens, feature-specific components, hooks and services |
+| `src/components/scan/` | Scan cards, stored images and risk badges shared across screens |
+| `src/components/navigation/CustomTabBar.tsx` | Navigation shared by the five main tabs |
 | `src/auth/` | Shared authentication helpers and post-authentication coordination |
 | `src/context/` | Local session context and active owner identity |
 | `src/ml/` | Framing, gatekeeper, preprocessing, model contract, inference, and risk policy |
@@ -18,7 +18,7 @@
 | `src/sync/` | Per-owner queue, result contract, reconciliation and remote deletion |
 | `server/` | Clerk-authenticated API, MongoDB transactions and cleanup |
 | `src/utils/` | JSON payload formatting, report formatting, IDs, and token caching |
-| `styles/theme.ts`, `tailwind.config.js` | JavaScript and NativeWind design tokens |
+| `src/theme/theme.ts`, `tailwind.config.js` | JavaScript and NativeWind design tokens |
 | `__tests__/` | Node unit/integration tests and deterministic image fixtures |
 | `assets/` | Model artifact/manifest, fonts, logos, screen references, and screenshots |
 | `docs/` | Current app guidance and explicitly archived records |
@@ -46,7 +46,7 @@ Camera or gallery image
   -> explicit save: photo processing + SQLite record
 ```
 
-The scan route coordinates capture, assessment state, and save actions. Viewfinder and result presentation live in `components/scan/`. The model artifact, label order, tensor format, normalization, and mobile threshold form a coupled runtime contract. See the [gatekeeper specification](../ml/gatekeeper-specification.md); tuning is deferred this semester.
+The [scan screen](../../src/features/scan/screens/ScanScreen.tsx) connects camera, assessment and save hooks. Each owner gets a [scan workflow](../../src/features/scan/services/scanWorkflow.ts) that guards concurrent captures and saves. It keeps a successful crop for retry and discards it on retake, successful save or unmount after pending writes finish. Viewfinder and result presentation live in `src/features/scan/components/`. The model artifact, label order, tensor format, normalization, and mobile threshold form a coupled runtime contract. See the [gatekeeper specification](../ml/gatekeeper-specification.md); tuning is deferred this semester.
 
 ## Identity, persistence, and privacy
 
@@ -56,7 +56,7 @@ Guest records use an empty owner ID and account records use the Clerk user ID. R
 
 Photos are stored as files with relative paths in SQLite. Saving coordinates file creation and record creation, with rollback on failure. Profile uses `exportUserData`, `deleteOwnerScans` and the sync provider for account-wide removal. Deletion cancels the owner's reminders and removes only that owner's records and photo folders. See [storage](storage.md) and [notifications](notifications.md).
 
-The [Stage II staging service](cloud-sync.md) accepts only synthetic fixture results. Regular [Android Preview](../preview-sync.md) offers opt-in result sync. Production keeps results local. JSON exports and shared text reports require explicit user actions.
+The [hosted Demo service](cloud-sync.md) accepts only synthetic fixture results. Regular [Android Preview](../preview-sync.md) offers opt-in result sync. Production keeps results local. JSON exports and shared text reports require explicit user actions.
 
 ## Verification boundaries
 

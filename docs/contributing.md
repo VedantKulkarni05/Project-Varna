@@ -24,19 +24,21 @@ Keep these boundaries when preparing the final handoff.
 
 | Destination | Include |
 |---|---|
-| Main GitHub branch | Mobile source, Expo configuration, both package lockfiles, local vendor adapter, tests, docs, training source, full server source, staging source and the optional Render demo blueprint |
+| Main GitHub branch | Mobile source, Expo configuration, both package lockfiles, local vendor adapter, tests, docs, training source, full server source and the optional Render demo blueprint |
 | Backend-only `varna-render` branch | Runtime service and shared types for the existing Render deployment. Publishing to main does not update this service. |
-| EAS Android archive | App code and configuration, runtime assets, local vendor dependency and `staging/withLocalTrust.js`. Only the separate staging profile registers the local trust plugin. |
+| EAS Android archive | App code and configuration, runtime assets, and local vendor dependency. |
 | Local only | Environment files with credentials, private keys, generated certificates, database files, dumps, signing material, APKs and the screen recording |
 
-Commit all five source files in `staging/` together. The Dockerfile, Docker ignore file, Compose definition and Caddyfile reproduce the local HTTPS test stack. The Expo config plugin is required for staging builds. Review configuration changes for embedded credentials before publishing. Never add test databases or real scan data.
+Review configuration changes for embedded credentials before publishing. Never add test databases or real scan data.
 
 The optional editor and AI-assistant files do not affect Android runtime. Keep `skills-lock.json` paired with its checked-in project skill. Review editor auto-approval and external tool settings before sharing. Ignore rules do not remove tracked files. Check `git status --short --untracked-files=all` and `git ls-files -ci --exclude-standard` before committing. Inspect an EAS archive with `eas build:inspect -p android -s archive -e preview -o /tmp/varna-archive` using a fresh destination.
 
 ## Architecture map
 
-- `app/`: Expo Router screens and route layouts.
-- `components/`: UI grouped by feature. General primitives belong in `components/ui/` when needed; scan cards and risk badges belong in `components/scan/`.
+- `app/`: Expo Router entry points, startup routing and layouts.
+- `src/features/<feature>/` holds screens and feature UI. Scan hooks manage camera controls, assessment and saving. The workflow service owns temporary photos.
+- `src/components/` holds the shared tab bar, scan cards, saved images and risk badges.
+- `src/theme/theme.ts` provides runtime colors and fonts.
 - `src/auth/`: Shared authentication helpers and post-authentication coordination.
 - `src/ml/`: Image framing, OpenCV gatekeeper, preprocessing, TFLite inference, risk assessment, and result helpers.
 - `src/storage/`: SQLite migrations and repositories, SecureStore-backed local session state, and app-private photo lifecycle.
@@ -47,12 +49,24 @@ The optional editor and AI-assistant files do not affect Android runtime. Keep `
 - `__tests__/`: Node-based unit and integration tests.
 - `docs/`: Current architecture, status, development rules, specifications, and archived plans/diagrams.
 
-Clerk authenticates accounts. Production builds store results locally. Use the [hosted preview guide](preview-sync.md) for regular Android Preview and the separate synthetic demo. The [Stage II staging stack](architecture/cloud-sync.md) tests sync using synthetic fixtures in a separate Android development app.
+Clerk authenticates accounts. Production builds store results locally. Use the [hosted preview guide](preview-sync.md) for regular Android Preview and the separate synthetic demo.
+
+## Root configuration
+
+| Files | Role in this project |
+|---|---|
+| `app.json`, `app.config.js`, `eas.json` | Expo reads the base app settings from JSON. The JavaScript config applies hosted Preview or Demo settings. EAS defines Development, Preview and Production profiles. |
+| `package.json`, `package-lock.json` | npm scripts, dependency requirements and the resolved versions used by `npm ci`. |
+| `babel.config.js`, `metro.config.js` | Babel applies the Expo and NativeWind presets. Metro loads the CSS entry point and bundles `.tflite` model files. |
+| `global.css`, `tailwind.config.js` | NativeWind processes the Tailwind directives and scans `app/` and `src/`. Keep shared tokens aligned with `src/theme/theme.ts`. |
+| `tsconfig.json`, `global-d.d.ts`, `nativewind-env.d.ts` | TypeScript settings, the `@/` alias, image and model imports, and NativeWind component types. Expo generates `expo-env.d.ts` locally and Git ignores it. |
+| `eslint.config.js` | Expo lint rules for development checks. |
+| `render.yaml` | Optional [hosted Demo blueprint](preview-sync.md#deploy-a-separate-synthetic-service). The hosted Preview backend deploys from the separate `varna-render` branch. |
 
 ## Coding conventions and boundaries
 
 - Use strict TypeScript and follow the nearby file's established conventions.
-- Keep `app/` exclusively for routes and route layouts. Place supporting UI in `components/` and shared logic in `src/`; Expo Router treats non-route files inside `app/` as routes. Preserve the existing component/service boundaries and keep SQL in storage repositories where practical.
+- Keep `app/` exclusively for routes and route layouts. Put feature UI in `src/features/` and reusable UI in `src/components/`. Expo Router treats non-route files inside `app/` as routes. Preserve the existing component/service boundaries and keep SQL in storage repositories where practical.
 - Keep screens focused on UI state, navigation, and user feedback. Use existing service/repository boundaries for substantial workflows; Profile privacy actions belong in `src/storage/userData.ts`. Extract UI into the existing feature folders when it clarifies responsibility.
 - Styling intentionally uses NativeWind and React Native inline styles together. Use NativeWind for static layout, spacing, typography, colors, and borders. Keep React Native styles for runtime-computed values, animation, platform-specific values, and component APIs that require them. Do not perform a project-wide migration just to remove existing inline styles; make focused styling changes alongside related UI work. See `docs/styling.md`.
 - Maintain owner-ID scoping in repository operations. Guest data uses an empty owner ID; authenticated data uses the Clerk user ID.
@@ -80,7 +94,7 @@ Before writing code, consult the exact SDK-versioned Expo documentation required
 - `npm run web` — start the web target.
 - `npm run typecheck` — TypeScript check.
 - `npm run lint` — Expo ESLint check.
-- `npm test` — Node test suite.
+- `npm test` — discovers `*.test.js` recursively under `__tests__/`. Place tests in their domain folder. Storage tests require the `sqlite3` CLI.
 
 Camera, OpenCV, TFLite, filesystem, and notification behavior also require a custom development client and device-level verification; a passing Node test suite does not establish native end-to-end behavior. Do not run tests or builds unless requested or needed to verify an explicitly authorized change.
 

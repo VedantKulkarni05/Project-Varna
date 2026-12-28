@@ -8,7 +8,7 @@
 - [x] Align the scan layout with the Skin Scan PDF using a scrollable page and contained camera preview.
 - [x] Move result presentation and shared auth helpers out of the route directory.
 - [x] Extract Profile export/deletion workflows into the storage layer and fix owner-scoped photo deletion.
-- [x] Group scan-specific cards and badges under `components/scan/`.
+- [x] Group scan-specific cards and badges under `src/components/scan/`.
 - [x] Consolidate app documentation with current guidance, an archive, and short agent entry points.
 
 Implementation and automated checks are recorded in [current status](current-status.md). Completed code work is not a claim of physical-device acceptance.

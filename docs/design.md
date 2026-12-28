@@ -399,7 +399,7 @@ To properly match Figma node `6:118` in code:
 
 ### Find a Dermatologist
 
-The current [finder screen](../app/find-dermatologist.tsx) opens external Maps searches and medical organisation websites.
+The current [finder screen](../src/features/dermatologist/screens/FindDermatologistScreen.tsx) opens external Maps searches and medical organisation websites.
 
 **Layout:**
 - Back control and small Varna wordmark above a left-aligned serif heading.

@@ -15,17 +15,14 @@
         "gradleCommand": ":app:assembleDebug"
       }
     },
-    "staging": {
-      "extends": "development",
-      "environment": "development",
-      "env": {
-        "VARNA_STAGING": "1"
-      }
-    },
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "VARNA_PREVIEW": "1" },
+      "env": {
+        "VARNA_PREVIEW": "1",
+        "VARNA_SYNC_MODE": "preview",
+        "VARNA_API_URL": "https://varna-sync.onrender.com"
+      },
       "developmentClient": false,
       "ios": {
         "resourceClass": "m-medium"

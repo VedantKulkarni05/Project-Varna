@@ -1,6 +1,6 @@
 # Project Varna Documentation
 
-The root [README](../README.md) covers the project overview and setup. [AGENTS.md](../AGENTS.md) provides instructions for coding agents.
+The root [README](../README.md) covers the project overview and setup. The [development guide](contributing.md) covers the folder structure and checks.
 
 ## Current guidance
 
@@ -17,9 +17,9 @@ The root [README](../README.md) covers the project overview and setup. [AGENTS.m
 | [Gatekeeper specification](ml/gatekeeper-specification.md) | Existing mobile validation policy; app threshold remains `0.575` |
 | [Android memory procedure](testing/android-memory-test.md) | Manual repeated-inference checks on a device |
 
-## Staging
+## Cloud sync
 
-- [Stage II cloud sync](architecture/cloud-sync.md) · [Hosted preview](preview-sync.md) covers regular Preview, synthetic staging, erasure and Android acceptance.
+- [Stage II cloud sync](architecture/cloud-sync.md) · [Hosted preview](preview-sync.md) covers regular Preview, hosted Demo, erasure and Android acceptance.
 
 ## Design and reference material
 
