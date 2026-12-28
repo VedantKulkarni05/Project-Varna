@@ -224,7 +224,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
 
   describe('NativeWind Adoption on All Screens', () => {
     const screens = [
-      'app/(tabs)/index.tsx',
+      'src/features/dashboard/screens/DashboardScreen.tsx',
       'app/(tabs)/history.tsx',
       'src/features/learn/screens/LearnScreen.tsx',
       'app/(tabs)/profile.tsx',
