@@ -29,8 +29,17 @@ test('standalone preview requires an explicit HTTPS Render service and isolates 
     process.env = { ...build.preview.env };
     assert.equal(build.preview.android.buildType, 'apk');
     assert.equal(build.preview.developmentClient, false);
+    // EAS resolves the project ID from the profile before fetching hosted variables.
+    const initial = makeConfig({ config });
+    assert.equal(initial.extra.eas.projectId, config.extra.eas.projectId);
+    assert.equal(initial.android.package, config.android.package);
+    assert.equal(initial.extra.syncMode, 'preview');
+    assert.equal(initial.extra.syncUrl, 'https://varna-sync.onrender.com');
+    delete process.env.VARNA_SYNC_MODE;
     assert.throws(() => makeConfig({ config }), /Select demo/);
     process.env.VARNA_SYNC_MODE = 'demo';
+    delete process.env.VARNA_API_URL;
+    assert.throws(() => makeConfig({ config }), /Render/);
     for (const invalid of ['http://test.onrender.com', 'https://test.onrender.com.evil.com', 'https://localhost']) {
       process.env.VARNA_API_URL = invalid;
       assert.throws(() => makeConfig({ config }), /Render/);

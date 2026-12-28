@@ -177,7 +177,7 @@ The test runner discovers `*.test.js` files throughout `__tests__/`. Camera beha
 <details>
 <summary><strong>Build an internal Android preview</strong></summary>
 
-Sign in with the EAS CLI and configure Android signing. In the EAS `preview` environment, set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, `VARNA_API_URL` (the Render HTTPS origin), and `VARNA_SYNC_MODE=preview`.
+Sign in with the EAS CLI and configure Android signing. Set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in the EAS `preview` environment. The [Preview profile](eas.json) supplies the public sync mode and Render URL so Expo can resolve the app configuration before EAS loads hosted variables.
 
 ```bash
 eas build --platform android --profile preview --non-interactive --freeze-credentials --no-wait
