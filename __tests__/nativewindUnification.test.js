@@ -235,7 +235,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       'src/features/dermatologist/components/FinderResources.tsx',
       'src/features/reminders/screens/RemindersScreen.tsx',
       'app/scan/[id].tsx',
-      'app/symptom-checker.tsx',
+      'src/features/symptom-checker/screens/SymptomCheckerScreen.tsx',
     ];
 
     for (const screenRelPath of screens) {
