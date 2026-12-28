@@ -10,7 +10,7 @@ import { useSyncRefresh } from '@/src/sync/SyncProvider'
  *   • "Recent Scans" label + scan rows (white card, thumbnail, badge)
  */
 
-import ScanThumbnailCard from '@/components/scan/ScanThumbnailCard'
+import ScanThumbnailCard from '@/src/components/scan/ScanThumbnailCard'
 import { preloadModel } from '@/src/ml'
 import { getDashboardStats, listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'

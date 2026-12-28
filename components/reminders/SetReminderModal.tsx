@@ -19,7 +19,7 @@ import {
   scheduleLesionReminder,
   scheduleTestNotification,
 } from '@/src/notifications/notificationService'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 
 import { FrequencySelector, type FrequencyOptionValue } from './FrequencySelector'
 import { CustomIntervalPicker } from './CustomIntervalPicker'

@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const tailwindConfig = require('../tailwind.config.js');
-const { COLORS, FONTS } = require('../styles/theme.ts');
+const { COLORS, FONTS } = require('../src/theme/theme.ts');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const APP_DIR = path.join(ROOT_DIR, 'app');
@@ -49,6 +49,10 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       assert.ok(
         tailwindConfig.content.includes('./app/**/*.{js,jsx,ts,tsx}'),
         'Must include ./app/**/*.{js,jsx,ts,tsx}',
+      );
+      assert.ok(
+        tailwindConfig.content.includes('./src/**/*.{js,jsx,ts,tsx}'),
+        'Must include ./src/**/*.{js,jsx,ts,tsx}',
       );
       assert.ok(
         tailwindConfig.content.includes('./components/**/*.{js,jsx,ts,tsx}'),
@@ -93,7 +97,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
     });
   });
 
-  describe('Design Token 1:1 Parity (styles/theme.ts <-> tailwind.config.js)', () => {
+  describe('Design Token 1:1 Parity (src/theme/theme.ts <-> tailwind.config.js)', () => {
     test('every COLORS entry in theme.ts exists in tailwind.config.js with identical value', () => {
       const twColors = tailwindConfig.theme?.extend?.colors || {};
 
@@ -149,6 +153,8 @@ describe('NativeWind Style Unification & Migration Audit', () => {
 
     const targetFiles = [
       ...getAllFiles(APP_DIR),
+      ...getAllFiles(path.join(SRC_DIR, 'features')),
+      ...getAllFiles(path.join(SRC_DIR, 'components')),
       ...getAllFiles(COMPONENTS_DIR),
     ];
 

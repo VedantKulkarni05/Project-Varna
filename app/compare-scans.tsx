@@ -7,15 +7,15 @@ import { useSync } from '@/src/sync/SyncProvider'
  * changes in size, shape, coloration, or clinical risk over time.
  */
 
-import RiskBadge from '@/components/scan/RiskBadge'
+import RiskBadge from '@/src/components/scan/RiskBadge'
 import { fmt } from '@/src/ml/resultHelpers'
 import { getScanById, listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 import { formatEvolutionSummary } from '@/src/utils/reportFormatter'
 import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
-import SavedScanImage from '@/components/scan/SavedScanImage'
+import SavedScanImage from '@/src/components/scan/SavedScanImage'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'

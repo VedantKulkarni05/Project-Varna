@@ -1,4 +1,4 @@
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 import { Ionicons } from '@expo/vector-icons'
 import React from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'

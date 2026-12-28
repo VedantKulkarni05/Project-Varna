@@ -27,7 +27,7 @@ import {
   scheduleTestNotification,
 } from '@/src/notifications/notificationService'
 import { formatReportDate } from '@/src/utils/reportFormatter'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 
 function RemindersScreen() {
   const insets = useSafeAreaInsets()

@@ -11,7 +11,7 @@
 
 import AnatomicalBodyMap from '@/components/symptom-checker/AnatomicalBodyMap'
 import { ownerScreen, useSession } from '@/src/context/SessionContext'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 import { Ionicons } from '@expo/vector-icons'
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router'
-import CustomTabBar from '@/components/CustomTabBar'
+import CustomTabBar from '@/src/components/navigation/CustomTabBar'
 import '@/global.css'
 
 export default function TabsLayout() {

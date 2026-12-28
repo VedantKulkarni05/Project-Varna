@@ -1,5 +1,5 @@
 import { useSync, useSyncRefresh } from '@/src/sync/SyncProvider'
-import RiskBadge from '@/components/scan/RiskBadge'
+import RiskBadge from '@/src/components/scan/RiskBadge'
 import { CLASS_BAR_COLOR, CLASS_DISPLAY_ORDER, fmt, IS_MALIGNANT } from '@/src/ml/resultHelpers'
 import type { LesionClass } from '@/src/ml/types'
 import {
@@ -11,11 +11,11 @@ import {
 import type { ReminderRecord, ScanRecord } from '@/src/storage/types'
 import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { Ionicons } from '@expo/vector-icons'
-import SavedScanImage from '@/components/scan/SavedScanImage'
+import SavedScanImage from '@/src/components/scan/SavedScanImage'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useSQLiteContext } from 'expo-sqlite'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 import { formatClinicalSummary, formatReportDate } from '@/src/utils/reportFormatter'
 import {
   cancelReminder,

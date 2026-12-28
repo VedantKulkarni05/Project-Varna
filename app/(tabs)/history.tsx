@@ -12,7 +12,7 @@ import { useSyncRefresh } from '@/src/sync/SyncProvider'
  * SQLite directly.
  */
 
-import ScanThumbnailCard from '@/components/scan/ScanThumbnailCard'
+import ScanThumbnailCard from '@/src/components/scan/ScanThumbnailCard'
 import { listScans } from '@/src/storage'
 import type { ScanRecord } from '@/src/storage/types'
 import type { RiskLevel } from '@/src/ml/types'

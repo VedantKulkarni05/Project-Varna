@@ -1,6 +1,6 @@
 import React from 'react'
 import { Switch, Text, View } from 'react-native'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 
 export interface PrivacyModeRowProps {
   enabled: boolean

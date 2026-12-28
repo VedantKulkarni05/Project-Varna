@@ -1,7 +1,7 @@
 import React from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 
 export interface CustomOffsetOption {
   label: string

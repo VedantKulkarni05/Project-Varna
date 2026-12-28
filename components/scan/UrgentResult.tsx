@@ -6,7 +6,7 @@ import {
   toBarWidth,
 } from '@/src/ml/resultHelpers'
 import type { ModelOutput, RiskAssessment } from '@/src/ml/types'
-import { COLORS } from '@/styles/theme'
+import { COLORS } from '@/src/theme/theme'
 import { Ionicons } from '@expo/vector-icons'
 import { formatAssessmentResult } from '@/src/utils/reportFormatter'
 import { useSession } from '@/src/context/SessionContext'
