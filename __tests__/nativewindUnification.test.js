@@ -13,7 +13,6 @@ const { COLORS, FONTS } = require('../src/theme/theme.ts');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const APP_DIR = path.join(ROOT_DIR, 'app');
-const COMPONENTS_DIR = path.join(ROOT_DIR, 'components');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
 
 /**
@@ -44,7 +43,7 @@ function camelToKebab(str) {
 
 describe('NativeWind Style Unification & Migration Audit', () => {
   describe('Tailwind Configuration Integrity', () => {
-    test('defines required content scan paths for app and components', () => {
+    test('defines required content scan paths for app and src', () => {
       assert.ok(Array.isArray(tailwindConfig.content), 'tailwindConfig.content must be an array');
       assert.ok(
         tailwindConfig.content.includes('./app/**/*.{js,jsx,ts,tsx}'),
@@ -53,10 +52,6 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       assert.ok(
         tailwindConfig.content.includes('./src/**/*.{js,jsx,ts,tsx}'),
         'Must include ./src/**/*.{js,jsx,ts,tsx}',
-      );
-      assert.ok(
-        tailwindConfig.content.includes('./components/**/*.{js,jsx,ts,tsx}'),
-        'Must include ./components/**/*.{js,jsx,ts,tsx}',
       );
     });
 
@@ -155,10 +150,9 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       ...getAllFiles(APP_DIR),
       ...getAllFiles(path.join(SRC_DIR, 'features')),
       ...getAllFiles(path.join(SRC_DIR, 'components')),
-      ...getAllFiles(COMPONENTS_DIR),
     ];
 
-    test('no app or components files import from @/styles/*.styles', () => {
+    test('no routes or UI files import from @/styles/*.styles', () => {
       const violatingFiles = [];
 
       for (const filePath of targetFiles) {
@@ -175,7 +169,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       );
     });
 
-    test('no app or components files reference legacy style sheet identifiers', () => {
+    test('no routes or UI files reference legacy style sheet identifiers', () => {
       const violatingFiles = [];
 
       for (const filePath of targetFiles) {
@@ -194,7 +188,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       );
     });
 
-    test('no app or components files have orphaned styles. property accesses', () => {
+    test('no routes or UI files have orphaned styles. property accesses', () => {
       const violatingFiles = [];
 
       for (const filePath of targetFiles) {
@@ -228,13 +222,13 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       'src/features/history/screens/HistoryScreen.tsx',
       'src/features/learn/screens/LearnScreen.tsx',
       'src/features/profile/screens/ProfileScreen.tsx',
-      'app/(tabs)/scan/index.tsx',
-      'components/scan/UrgentResult.tsx',
-      'app/compare-scans.tsx',
+      'src/features/scan/screens/ScanScreen.tsx',
+      'src/features/scan/components/UrgentResult.tsx',
+      'src/features/scan/screens/CompareScansScreen.tsx',
       'src/features/dermatologist/components/FindDermatologistView.tsx',
       'src/features/dermatologist/components/FinderResources.tsx',
       'src/features/reminders/screens/RemindersScreen.tsx',
-      'app/scan/[id].tsx',
+      'src/features/scan/screens/ScanDetailScreen.tsx',
       'src/features/symptom-checker/screens/SymptomCheckerScreen.tsx',
     ];
 
@@ -250,11 +244,10 @@ describe('NativeWind Style Unification & Migration Audit', () => {
   });
 
   describe('Zero `as any` Invariant Audit', () => {
-    test('zero occurrences of `as any` in app/, src/, and components/', () => {
+    test('zero occurrences of `as any` in app/ and src/', () => {
       const allSourceFiles = [
         ...getAllFiles(APP_DIR),
         ...getAllFiles(SRC_DIR),
-        ...getAllFiles(COMPONENTS_DIR),
       ];
 
       const violations = [];
