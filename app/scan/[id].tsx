@@ -25,7 +25,7 @@ import {
   pauseReminder,
   resumeReminder,
 } from '@/src/notifications/notificationService'
-import SetReminderModal from '@/components/reminders/SetReminderModal'
+import SetReminderModal from '@/src/features/reminders/components/SetReminderModal'
 import {
   ActivityIndicator,
   Alert,

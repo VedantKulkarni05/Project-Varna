@@ -233,7 +233,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       'app/compare-scans.tsx',
       'src/features/dermatologist/components/FindDermatologistView.tsx',
       'src/features/dermatologist/components/FinderResources.tsx',
-      'app/reminders.tsx',
+      'src/features/reminders/screens/RemindersScreen.tsx',
       'app/scan/[id].tsx',
       'app/symptom-checker.tsx',
     ];
