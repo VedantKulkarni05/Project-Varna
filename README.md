@@ -51,7 +51,7 @@ assets/
 ├── images/               App graphics and splash artwork
 └── logo/                 Branding assets
 server/                   Express API, Clerk verification and MongoDB persistence
-__tests__/                Auth, storage, notifications, and other regression tests
+__tests__/                Mobile tests grouped by domain, discovered by run.cjs
 docs/
 ├── architecture/         App design, data storage, and notifications
 ├── ml/                   Mobile image validation and screening specifications
@@ -63,13 +63,19 @@ vendor/
 └── query-string-decoder/ Local npm compatibility adapter for URL decoding
 ```
 
+### Finding a screen
+
+Start with the route in `app/` and follow its default export to the feature. For example, the [Scan tab](app/%28tabs%29/scan/index.tsx) opens [ScanScreen](src/features/scan/screens/ScanScreen.tsx). Its [hooks](src/features/scan/hooks/) manage the camera, assessment and saving. The [scan workflow](src/features/scan/services/scanWorkflow.ts) manages temporary images and prevents duplicate saves. See the [architecture map](docs/architecture/README.md) and [root configuration guide](docs/contributing.md#root-configuration).
+
 ## Stage II complete for academic demonstration
 
 **Feature development is frozen at Android Preview build 5.** The [roadmap](docs/roadmap.md) defers cloud photo backup, PDF medical reports, Doctor Mode, appointment booking, model improvements, fairness evaluation and production security and compliance. Use synthetic examples for demonstrations. Public release and clinical use have no approval.
 
 ### Android Preview
 
-Build 5 remains current. The cleanup passed 187 mobile and 5 server tests with unchanged local Preview bytecode. The project owner verified upload, cross-device download, offline sync, single deletion, cloud erasure on disable, account-wide wipe and account isolation on Android. See the [Stage II review](docs/stage-ii-review.md) for release conditions and [deployment guide](docs/preview-sync.md) for setup. Use fabricated data for testing while privacy review is open.
+Build 5 is the latest published Preview APK. The project owner verified upload, cross-device download, offline sync, single deletion, cloud erasure on disable, account-wide wipe and account isolation on that build. See the [Stage II review](docs/stage-ii-review.md) for release conditions and [deployment guide](docs/preview-sync.md) for setup. Use fabricated data for testing while privacy review is open.
+
+The mobile refactor followed build 5. It preserved the 19 route and layout paths and retired the local Staging profile. The [refactor checks](docs/current-status.md#verification-evidence) covered 196 mobile tests and local Android exports. Device verification of the refactored source is pending.
 
 The Preview app sends result IDs, timestamps, model version, prediction, risk and scores through Clerk-authenticated Express on Render to MongoDB Atlas. Other devices show an image placeholder. Turning sync off erases cloud results and keeps local copies. Deleting a synced scan removes it across devices. **Delete All My Data** also clears offline saves when the device receives the wipe. Account and deletion identifiers remain for synchronization. The Clerk login and exported copies remain separate.
 

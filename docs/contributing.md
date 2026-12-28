@@ -51,6 +51,19 @@ The optional editor and AI-assistant files do not affect Android runtime. Keep `
 
 Clerk authenticates accounts. Production builds store results locally. Use the [hosted preview guide](preview-sync.md) for regular Android Preview and the separate synthetic demo.
 
+## Root configuration
+
+| Files | Role in this project |
+|---|---|
+| `app.json`, `app.config.js`, `eas.json` | Expo reads the base app settings from JSON. The JavaScript config applies hosted Preview or Demo settings. EAS defines Development, Preview and Production profiles. |
+| `package.json`, `package-lock.json` | npm scripts, dependency requirements and the resolved versions used by `npm ci`. |
+| `babel.config.js`, `metro.config.js` | Babel applies the Expo and NativeWind presets. Metro loads the CSS entry point and bundles `.tflite` model files. |
+| `global.css`, `tailwind.config.js` | NativeWind processes the Tailwind directives and scans `app/` and `src/`. Keep shared tokens aligned with `src/theme/theme.ts`. |
+| `tsconfig.json`, `global-d.d.ts`, `nativewind-env.d.ts` | TypeScript settings, the `@/` alias, image and model imports, and NativeWind component types. Expo generates `expo-env.d.ts` locally and Git ignores it. |
+| `eslint.config.js` | Expo lint rules for development checks. |
+| `postcss.config.mjs` | The web CSS configuration references `@tailwindcss/postcss`, which is absent from the locked dependencies. The Android app uses NativeWind with Tailwind CSS 3.4.19. |
+| `render.yaml` | Optional [hosted Demo blueprint](preview-sync.md#deploy-a-separate-synthetic-service). The hosted Preview backend deploys from the separate `varna-render` branch. |
+
 ## Coding conventions and boundaries
 
 - Use strict TypeScript and follow the nearby file's established conventions.
