@@ -61,7 +61,6 @@ Clerk authenticates accounts. Production builds store results locally. Use the [
 | `global.css`, `tailwind.config.js` | NativeWind processes the Tailwind directives and scans `app/` and `src/`. Keep shared tokens aligned with `src/theme/theme.ts`. |
 | `tsconfig.json`, `global-d.d.ts`, `nativewind-env.d.ts` | TypeScript settings, the `@/` alias, image and model imports, and NativeWind component types. Expo generates `expo-env.d.ts` locally and Git ignores it. |
 | `eslint.config.js` | Expo lint rules for development checks. |
-| `postcss.config.mjs` | The web CSS configuration references `@tailwindcss/postcss`, which is absent from the locked dependencies. The Android app uses NativeWind with Tailwind CSS 3.4.19. |
 | `render.yaml` | Optional [hosted Demo blueprint](preview-sync.md#deploy-a-separate-synthetic-service). The hosted Preview backend deploys from the separate `varna-render` branch. |
 
 ## Coding conventions and boundaries
