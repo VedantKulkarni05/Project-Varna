@@ -1,6 +1,6 @@
 # Project Varna — Current Status
 
-**Updated:** December 24, 2026.
+**Updated:** December 28, 2026.
 
 **Academic milestone complete.** Stage II feature development is frozen at Android Preview build 5. The owner verified the seven sync scenarios. All 192 automated tests passed at closeout. The final source handoff and presentation rehearsal remain separate tasks. See the [roadmap](roadmap.md) for deferred work and the [review](stage-ii-review.md) for open privacy, recovery and security limitations.
 
@@ -21,16 +21,21 @@ The main application has 14 intended screen routes. Supporting UI and helpers li
 
 ## Recent structural changes
 
+- The mobile refactor moves screens into `src/features/`. Expo Router keeps the original route files. Development and Production use local storage. The Preview profile supports the hosted Preview and separate Demo app.
+- Scan hooks manage camera controls, assessment and saving. A per-owner workflow retains the crop during a save and cleans up after retakes, account changes and interrupted operations.
+
 - The scan screen defers zoom and torch commands until the current camera preview starts, gates camera activity on focus and foreground state, and catches capture failures. Android confirmation of startup, switching, and resume behavior is pending.
-- `components/scan/` owns `ScanViewfinder`, `UrgentResult`, `ScanThumbnailCard`, and `RiskBadge`. `components/ui/` is reserved for general UI primitives when needed.
+- `src/features/scan/components/` owns the viewfinder and urgent result. Shared scan images, cards and risk badges live in `src/components/scan/`.
 - Shared auth helpers live in `src/auth/authHelpers.ts`.
 - Profile delegates privacy workflows to `src/storage/userData.ts`; the native export picker/file/share adapter is `src/storage/dataExportDriver.ts`.
 - Account deletion now removes only that owner's photo folders. The earlier screen callback wiped the shared photo root; regression tests cover separate accounts, guests, and previously soft-deleted records.
 - Scrollable tab screens reserve bottom space for the floating tab bar. The live layout still requires device confirmation.
 - Current guidance, historical audits, PDFs, and diagram exports are organized under `docs/`.
-- The dermatologist finder uses a serif heading, a focused location-search form, simple specialty and directory links, and an appointment checklist. Feature UI lives in `components/dermatologist/`; the route retains external Maps/browser handoff.
+- The dermatologist finder uses a serif heading, a focused location-search form, simple specialty and directory links, and an appointment checklist. Feature UI lives in `src/features/dermatologist/components/`. The screen handles Maps and browser handoff.
 
 ## Verification evidence
+
+The refactor passed 196 mobile tests, TypeScript and focused ESLint. Local Android Hermes exports for the default and Preview configurations matched the baseline asset hashes. All 19 route and layout paths were preserved. Device verification of the refactored app is pending.
 
 The November 14 component/documentation reorganization was verified with **152 passing tests**, a clean TypeScript check, focused ESLint checks, and an Android Metro bundle export. All **136 local Markdown links** passed validation; the 27 moved reference/diagram assets retained their original hashes. EAS ignore rules were checked locally to exclude documentation and screenshot references while retaining runtime code and the model.
 
@@ -60,7 +65,7 @@ On December 7, 2026, a clean install passed the Expo SDK 54 dependency check, Ty
 - **High — deletion authorization.** [Single-scan deletion](../src/storage/repositories/scanRepository.ts#L114) checks the owner in SQLite, then calls photo cleanup even if SQLite deleted zero rows. Require a successful owner-scoped deletion before touching photo files.
 - **High — health data during account changes.** [Comparison](../app/compare-scans.tsx#L42), [scan detail](../app/scan/%5Bid%5D.tsx#L49), and [history](../app/(tabs)/history.tsx#L57) do not bind loaded state to the current owner. A failed reload can leave prior data in state, and an older request can publish results after the owner changes. Clear owner-bound state on account changes and discard results from outdated requests. Automatic guest-data transfer also runs from [multiple paths](../app/(tabs)/index.tsx#L122). On shared devices, make the transfer explicit and perform it once in one transaction.
 - **Medium — deletion and retention.** [Photo deletion](../src/storage/photos/photoStorage.ts#L173) and [bulk reminder cancellation](../src/notifications/notificationService.ts#L334) suppress native failures, so Profile can report that everything was wiped. The [scan screen](../app/(tabs)/scan/index.tsx#L88) discards references to temporary images without consistently removing those files. Track and retry incomplete cleanup, and remove app-created temporary images when a scan finishes or is discarded.
-- **Medium — notification privacy and delivery.** [New reminders](../components/reminders/SetReminderModal.tsx#L80) default to personalised copy, which can include a name or body site. [Scheduling](../src/notifications/notificationService.ts#L161) uses a single date trigger for options labelled as recurring and can save an active reminder without an alarm if native scheduling fails.
+- **Medium — notification privacy and delivery.** [New reminders](../src/features/reminders/components/SetReminderModal.tsx#L80) default to personalised copy, which can include a name or body site. [Scheduling](../src/notifications/notificationService.ts#L161) uses a single date trigger for options labelled as recurring and can save an active reminder without an alarm if native scheduling fails.
 - **Medium — permissions and export.** [Gallery selection](../app/(tabs)/scan/index.tsx#L120) requests library permission before showing the system picker, although SDK 54 can open the picker directly. [The export fallback](../src/storage/dataExportDriver.ts#L35) passes a local file URL to React Native's text share API, which omits that URL on Android. Use Android's selected-photo access and a file-sharing API for JSON exports.
 - **Stale release code.** Login and registration display placeholder Google buttons. Release reminders expose a five-second test option and test actions. The storage API still exports the unused device-wide `deleteAllPhotos()` helper, and cloud sync settings helpers have test callers only. Keep existing database migrations for APK upgrades.
 

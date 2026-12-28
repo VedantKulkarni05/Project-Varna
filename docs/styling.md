@@ -12,9 +12,9 @@ Project Varna uses NativeWind alongside React Native inline styles. This is an i
 
 Styling tokens are configured in two synchronized locations:
 1. **`tailwind.config.js`**: Drives utility classes (`className="..."`) for layout, surfaces, typography, borders, and severity colors.
-2. **`styles/theme.ts`**: Provides JavaScript token values (`COLORS` and `FONTS`) strictly for native component props that require string values (e.g., `<Ionicons color={COLORS.primary} />`, `ActivityIndicator color={COLORS.cyan}`, SVG `fill`/`stroke`).
+2. **`src/theme/theme.ts`**: Provides JavaScript token values (`COLORS` and `FONTS`) strictly for native component props that require string values (e.g., `<Ionicons color={COLORS.primary} />`, `ActivityIndicator color={COLORS.cyan}`, SVG `fill`/`stroke`).
 
-> **Token rule**: When adding a shared color or font token, add it to both `tailwind.config.js` and `styles/theme.ts` with matching values. Component-specific runtime values do not need to become global tokens.
+> **Token rule**: When adding a shared color or font token, add it to both `tailwind.config.js` and `src/theme/theme.ts` with matching values. Component-specific runtime values do not need to become global tokens.
 
 ---
 
@@ -93,8 +93,8 @@ Keep the static portion in `className` and the dynamic portion in `style` when b
 
 ### Existing code examples
 
-- NativeWind-heavy screens include `app/(auth)/login.tsx`, `app/(auth)/register.tsx`, and `app/onboarding.tsx`.
-- Runtime/native styles remain in `app/(tabs)/scan/index.tsx` for the native camera preview and safe-area spacing, `components/scan/UrgentResult.tsx` for result palette values, `components/CustomTabBar.tsx` for Reanimated/platform values, and `components/symptom-checker/AnatomicalBodyMap.tsx` for animated SVG geometry.
+- NativeWind-heavy screens include `src/features/auth/screens/LoginScreen.tsx`, `src/features/auth/screens/RegisterScreen.tsx`, and `src/features/onboarding/screens/OnboardingScreen.tsx`.
+- Runtime/native styles remain in `src/features/scan/screens/ScanScreen.tsx` for the native camera preview and safe-area spacing, `src/features/scan/components/UrgentResult.tsx` for result palette values, `src/components/navigation/CustomTabBar.tsx` for Reanimated/platform values, and `src/features/symptom-checker/components/AnatomicalBodyMap.tsx` for animated SVG geometry.
 - Many screens already combine `className` with a small number of dynamic `style` props. Preserve that pattern when making focused UI changes.
 
 ### Do not do a broad style migration

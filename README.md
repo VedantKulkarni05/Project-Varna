@@ -25,16 +25,15 @@ Project Varna is an Android app for skin lesion screening. It assesses photos on
 ## Folder structure
 
 ```text
-app/                      Expo Router screens and layouts
+app/                      Expo Router entry points and layouts
 ├── (auth)/               Login, registration, and password reset
 ├── (tabs)/               Dashboard, Scan, History, Learn, and Profile
 └── scan/                 Saved scan detail
-components/               Reusable screens and UI grouped by feature
-├── auth/                 Email code entry and pending sign-in
-├── scan/                 Camera controls, results, and saved scan images
-├── reminders/            Follow-up reminder forms and scheduling controls
-└── profile/              Account and privacy controls
-src/                      Shared app logic
+src/                      Mobile implementation
+├── features/             Screens, feature UI, scan hooks and workflow
+├── components/           Shared navigation and scan components
+├── theme/                Colors and fonts shared with NativeWind
+├── utils/                Export, report, ID and cache helpers
 ├── auth/                 Sign-in, password recovery, and startup routing rules
 ├── camera/               Camera helpers
 ├── context/              Session state and active scan owner
@@ -101,7 +100,7 @@ Install Node.js 20.19.4 or newer, npm, and the Android Studio toolchain. Start a
 
 3. Run `npm run android` to build and launch the development client. For later JavaScript changes, run `npm start` and open the installed client to connect to Metro.
 
-Run `npm run typecheck`, `npm run lint`, and `npm test` to check changes.
+Install the `sqlite3` CLI for the storage tests. Run `npm run typecheck`, `npm run lint`, and `npm test` to check changes.
 
 ## Documentation
 

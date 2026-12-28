@@ -33,7 +33,7 @@ The Preview Hermes bytecode matched the pre-cleanup local export byte for byte. 
 
 - **Consent updates.** The server stores the consent version but its control response omits it. The client infers the current local version from a timestamp. Before changing the policy, verify that old consent cannot silently acquire a newer version.
 - **Scale and recovery.** The [provider](../src/sync/SyncProvider.tsx) polls while active and reports network, authentication and validation errors with the same retry message. The [engine](../src/sync/engine.ts) sends queued results individually. Test a large backlog, an invalid queued item and a sleeping host. Confirm later work can recover and users can distinguish a pending deletion from completed erasure.
-- **Mobile acceptance.** The [roadmap](roadmap.md) still lists visual accessibility, camera framing, exports, notification delivery and repeated inference checks. [Risk policy tests](../__tests__/ml-policy.test.js) use a training threshold. The new manifest test verifies the inclusive `0.575` boundary using the pure risk policy. Existing comments in the risk assessment wrapper refer to older thresholds. The wrapper reads the manifest through getClinicalThreshold(). No inference code changed. These are distinct from the seven sync checks.
+- **Mobile acceptance.** The [roadmap](roadmap.md) still lists visual accessibility, camera framing, exports, notification delivery and repeated inference checks. [Risk policy tests](../__tests__/ml/ml-policy.test.js) use a training threshold. The new manifest test verifies the inclusive `0.575` boundary using the pure risk policy. Existing comments in the risk assessment wrapper refer to older thresholds. The wrapper reads the manifest through getClinicalThreshold(). No inference code changed. These are distinct from the seven sync checks.
 
 ## Stale code inventory
 
@@ -41,9 +41,9 @@ The Preview Hermes bytecode matched the pre-cleanup local export byte for byte. 
 |---|---|
 | [Legacy settings repository](../src/storage/repositories/settingsRepository.ts) and ScanSettings | Test callers only. Absent from the fresh Android map. Preserve migration history and per-owner consent. |
 | [deleteScan and deleteAllScans](../src/storage/repositories/scanRepository.ts) | Direct callers found only in tests. They bypass the active sync and retryable cleanup paths. Review test migration before retiring them. |
-| Removed `components/reminders/index.ts` and [timer label](../components/reminders/TriggerPreviewCard.tsx) | The removed re-export file had no consumers in code or tests and was absent from the Android map. The card remains imported. The current modal passes a constant false for the timer label. The separate five-second presentation buttons remain intentional. |
+| Removed `components/reminders/index.ts` and [timer label](../src/features/reminders/components/TriggerPreviewCard.tsx) | The removed re-export file had no consumers in code or tests and was absent from the Android map. The card remains imported. The current modal passes a constant false for the timer label. The separate five-second presentation buttons remain intentional. |
 | [Server manifest](../server/package.json) | Staging package name also serves Preview. The deployment subset omits the local test and snapshot files. Use the full workspace for those commands. |
-| [Synthetic mode](../src/sync/staging.ts), previous SQLite migrations and type-only modules | Retain. Variant guards, upgrades and TypeScript references explain their absence from some runtime paths. |
+| [Synthetic mode](../src/sync/syncMode.ts), previous SQLite migrations and type-only modules | Retain. Variant guards, upgrades and TypeScript references explain their absence from some runtime paths. |
 
 ## Repository handoff checks
 

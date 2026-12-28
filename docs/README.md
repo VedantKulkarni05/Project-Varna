@@ -1,6 +1,6 @@
 # Project Varna Documentation
 
-The root [README](../README.md) covers the project overview and setup. [AGENTS.md](../AGENTS.md) provides instructions for coding agents.
+The root [README](../README.md) covers the project overview and setup. The [development guide](contributing.md) covers the folder structure and checks.
 
 ## Current guidance
 

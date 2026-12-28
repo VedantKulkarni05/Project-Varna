@@ -35,8 +35,10 @@ The optional editor and AI-assistant files do not affect Android runtime. Keep `
 
 ## Architecture map
 
-- `app/`: Expo Router screens and route layouts.
-- `components/`: UI grouped by feature. General primitives belong in `components/ui/` when needed; scan cards and risk badges belong in `components/scan/`.
+- `app/`: Expo Router entry points, startup routing and layouts.
+- `src/features/<feature>/` holds screens and feature UI. Scan hooks manage camera controls, assessment and saving. The workflow service owns temporary photos.
+- `src/components/` holds the shared tab bar, scan cards, saved images and risk badges.
+- `src/theme/theme.ts` provides runtime colors and fonts.
 - `src/auth/`: Shared authentication helpers and post-authentication coordination.
 - `src/ml/`: Image framing, OpenCV gatekeeper, preprocessing, TFLite inference, risk assessment, and result helpers.
 - `src/storage/`: SQLite migrations and repositories, SecureStore-backed local session state, and app-private photo lifecycle.
@@ -52,7 +54,7 @@ Clerk authenticates accounts. Production builds store results locally. Use the [
 ## Coding conventions and boundaries
 
 - Use strict TypeScript and follow the nearby file's established conventions.
-- Keep `app/` exclusively for routes and route layouts. Place supporting UI in `components/` and shared logic in `src/`; Expo Router treats non-route files inside `app/` as routes. Preserve the existing component/service boundaries and keep SQL in storage repositories where practical.
+- Keep `app/` exclusively for routes and route layouts. Put feature UI in `src/features/` and reusable UI in `src/components/`. Expo Router treats non-route files inside `app/` as routes. Preserve the existing component/service boundaries and keep SQL in storage repositories where practical.
 - Keep screens focused on UI state, navigation, and user feedback. Use existing service/repository boundaries for substantial workflows; Profile privacy actions belong in `src/storage/userData.ts`. Extract UI into the existing feature folders when it clarifies responsibility.
 - Styling intentionally uses NativeWind and React Native inline styles together. Use NativeWind for static layout, spacing, typography, colors, and borders. Keep React Native styles for runtime-computed values, animation, platform-specific values, and component APIs that require them. Do not perform a project-wide migration just to remove existing inline styles; make focused styling changes alongside related UI work. See `docs/styling.md`.
 - Maintain owner-ID scoping in repository operations. Guest data uses an empty owner ID; authenticated data uses the Clerk user ID.
@@ -80,7 +82,7 @@ Before writing code, consult the exact SDK-versioned Expo documentation required
 - `npm run web` — start the web target.
 - `npm run typecheck` — TypeScript check.
 - `npm run lint` — Expo ESLint check.
-- `npm test` — Node test suite.
+- `npm test` — discovers `*.test.js` recursively under `__tests__/`. Place tests in their domain folder. Storage tests require the `sqlite3` CLI.
 
 Camera, OpenCV, TFLite, filesystem, and notification behavior also require a custom development client and device-level verification; a passing Node test suite does not establish native end-to-end behavior. Do not run tests or builds unless requested or needed to verify an explicitly authorized change.
 

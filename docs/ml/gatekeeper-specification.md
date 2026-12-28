@@ -2,7 +2,7 @@
 
 **Version:** 2.1 (Calibrated November 2026)  
 **Status:** Active & Verified in Standalone Mobile Production (`src/ml/gatekeeperPolicy.ts`, `src/ml/gatekeeper.ts`)  
-**Parity Target:** Synchronized with Python reference implementation (`temp/test_model.py`) and validated by automated test suite (`__tests__/ml-policy.test.js`).
+**Parity Target:** Synchronized with Python reference implementation (`temp/test_model.py`) and validated by automated test suite (`__tests__/ml/ml-policy.test.js`).
 
 **Mobile app risk threshold:** `0.575`, loaded from `assets/models/model_manifest.json`. A `0.2550` threshold appearing in Kaggle/training materials is a separate training/calibration value and is not the deployed mobile app threshold. The inference diagram below describes the mobile app.
 
@@ -170,7 +170,7 @@ To ensure zero drift across development, research, and production:
    [`temp/test_model.py`](file:///home/vedant/Documents/Project-Varna/Project-Varna/temp/test_model.py) implements the identical dual-space skin mask, Canny parameters, focal contrast, and entropy limits.
 
 3. **Automated Verification:**  
-   `__tests__/ml-policy.test.js` contains 50 automated unit tests testing:
+   `__tests__/ml/ml-policy.test.js` contains 50 automated unit tests testing:
    - Boundary acceptance (0.15 agreement, 0.22 single detector, 120 variance, 0.0003 edge density, 3.5 focal contrast, 35% confidence).
    - Rejection diagnostics (correct reason string emitted for each failure mode).
    - Synthetic image fixture contracts.
