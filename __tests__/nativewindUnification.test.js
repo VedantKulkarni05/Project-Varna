@@ -227,7 +227,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
       'src/features/dashboard/screens/DashboardScreen.tsx',
       'app/(tabs)/history.tsx',
       'src/features/learn/screens/LearnScreen.tsx',
-      'app/(tabs)/profile.tsx',
+      'src/features/profile/screens/ProfileScreen.tsx',
       'app/(tabs)/scan/index.tsx',
       'components/scan/UrgentResult.tsx',
       'app/compare-scans.tsx',
