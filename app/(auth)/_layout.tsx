@@ -1,4 +1,4 @@
-import { PendingSignIn } from '@/components/auth/PendingSignIn'
+import { PendingSignIn } from '@/src/features/auth/components/PendingSignIn'
 import { useSession } from '@/src/context/SessionContext'
 import { useClerk, useSession as useClerkSession } from '@clerk/expo'
 import { Redirect, Slot, useRouter } from 'expo-router'
