@@ -1,52 +1,22 @@
-/**
- * Scan Screen
- *
- * White, scrollable layout based on assets/SC/Skin Scan.pdf, with an
- * embedded camera card and actions above the floating tab bar.
- */
-
 import { getPreviewControls } from '@/src/camera/previewControls'
-import ScanViewfinder from '@/src/features/scan/components/ScanViewfinder'
-import type { SkinAssessmentResult } from '@/src/ml'
-import { runSkinAssessment } from '@/src/ml'
-import { cropToScanGuide } from '@/src/ml/scanImage'
-import { saveScanResult } from '@/src/storage'
-import { removeTemporaryScanFile } from '@/src/storage/photos/scanFiles'
 import { ownerScreen, useSession } from '@/src/context/SessionContext'
 import { COLORS } from '@/src/theme/theme'
 import { Ionicons } from '@expo/vector-icons'
-import { useIsFocused } from '@react-navigation/native'
-import * as Haptics from 'expo-haptics'
-import * as ImagePicker from 'expo-image-picker'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { useSQLiteContext } from 'expo-sqlite'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native'
+import React, { useCallback, useState } from 'react'
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  Camera,
-  useCameraDevice,
-  useCameraPermission,
-  usePhotoOutput,
-} from 'react-native-vision-camera'
-import UrgentResult from '@/src/features/scan/components/UrgentResult'
-
-// ─── Component ────────────────────────────────────────────────────────────────
+import { Camera } from 'react-native-vision-camera'
+import ScanViewfinder from '../components/ScanViewfinder'
+import UrgentResult from '../components/UrgentResult'
+import { useSaveScan } from '../hooks/useSaveScan'
+import { useScanAssessment } from '../hooks/useScanAssessment'
+import { useScanCamera } from '../hooks/useScanCamera'
 
 function ScanScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const isFocused = useIsFocused()
-  const { activeOwnerId, isCurrentOwner, takeScanContext } = useSession()
+  const { takeScanContext } = useSession()
   const [{ bodySite, symptomNotes }, setScanContext] = useState({ bodySite: '', symptomNotes: '' })
 
   useFocusEffect(useCallback(() => {
@@ -54,171 +24,18 @@ function ScanScreen() {
     setScanContext(draft ?? { bodySite: '', symptomNotes: '' })
   }, [takeScanContext]))
 
-  const [result, setResult] = useState<SkinAssessmentResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
-  const [zoom, setZoom] = useState(1.0)
-  const [isTorchOn, setIsTorchOn] = useState(false)
-  const [appState, setAppState] = useState(AppState.currentState)
-  const [readyDeviceId, setReadyDeviceId] = useState<string | null>(null)
-  const [isCapturing, setIsCapturing] = useState(false)
-  const captureInFlight = useRef(false)
-  const [cameraPosition, setCameraPosition] = useState<'back' | 'front'>('back')
-
-  const isSavingRef = useRef(false)
-  const capturedTempUri = useRef<string | null>(null)
-  const mounted = useRef(false)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-      if (!isSavingRef.current) void removeTemporaryScanFile(capturedTempUri.current)
-    }
-  }, [])
-  const db = useSQLiteContext()
-  const backDevice = useCameraDevice('back')
-  const frontDevice = useCameraDevice('front')
-  const device = cameraPosition === 'back' ? backDevice : frontDevice
-  const { hasPermission, requestPermission } = useCameraPermission()
-  const photoOutput = usePhotoOutput()
-  const isCameraActive = hasPermission && isFocused && appState === 'active' && !isLoading && !result && !error
-  const isCameraReady = isCameraActive && !!device && readyDeviceId === device.id
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', setAppState)
-    return () => subscription.remove()
-  }, [])
-
-  useEffect(() => {
-    if (!isCameraActive || !hasPermission) setReadyDeviceId(null)
-  }, [isCameraActive, hasPermission])
-
-  // ─── Assessment Logic ───────────────────────────────────────────────────────
-
-  const performAssessment = async (filePath: string) => {
-    let crop: string | undefined
-    try {
-      if (!mounted.current || !isCurrentOwner()) return
-      setIsLoading(true)
-      setError(null)
-      crop = await cropToScanGuide(filePath)
-      if (!mounted.current || !isCurrentOwner()) return
-      const assessment = await runSkinAssessment(crop)
-      if (!mounted.current || !isCurrentOwner()) return
-      if (assessment.success) {
-        capturedTempUri.current = crop
-        crop = undefined
-      }
-      setResult(assessment)
-    } catch {
-      if (mounted.current && isCurrentOwner()) setError('Could not process this image. Please try another photo.')
-    } finally {
-      await Promise.all([removeTemporaryScanFile(filePath), removeTemporaryScanFile(crop)])
-      if (mounted.current) setIsLoading(false)
-    }
-  }
-
-  const runImageInput = async (getFile: () => Promise<string | undefined>, failure: string) => {
-    if (captureInFlight.current || !isCurrentOwner()) return
-    captureInFlight.current = true
-    setIsCapturing(true)
-    try {
-      const file = await getFile()
-      if (file) await performAssessment(file)
-    } catch {
-      if (mounted.current && isCurrentOwner()) Alert.alert(failure, 'Please try again.')
-    } finally {
-      captureInFlight.current = false
-      if (mounted.current) setIsCapturing(false)
-    }
-  }
-
+  const {
+    result, error, isLoading, isSaving, isCapturing, workflow,
+    runImageInput, handleGalleryUpload, resetAssessment,
+  } = useScanAssessment()
+  const {
+    device, hasPermission, requestPermission, isCameraActive, isCameraReady,
+    readyDeviceId, setReadyDeviceId, photoOutput, takePhoto, viewfinder,
+  } = useScanCamera(!isLoading && !result && !error, isCapturing)
+  const handleSaveToHistory = useSaveScan(workflow, result, bodySite, symptomNotes)
   const handleCapture = async () => {
-    if (!isCameraReady) return
-    await runImageInput(async () => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-      return (await photoOutput.capturePhotoToFile({}, {})).filePath
-    }, 'Could not take photo')
+    if (isCameraReady) await runImageInput(takePhoto, 'Could not take photo')
   }
-
-  const handleGalleryUpload = async () => {
-    await runImageInput(async () => {
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 1,
-      })
-      return picked.canceled ? undefined : picked.assets[0]?.uri
-    }, 'Could not open gallery')
-  }
-
-  const handleZoomChange = (targetZoom: number) => {
-    if (!isCameraReady || isCapturing) return
-    if (zoom !== targetZoom) {
-      void Haptics.selectionAsync()
-      setZoom(targetZoom)
-    }
-  }
-
-  const handleToggleTorch = () => {
-    if (!isCameraReady || isCapturing || !device?.hasTorch) return
-    void Haptics.selectionAsync()
-    setIsTorchOn(t => !t)
-  }
-
-  const handleSwitchCamera = () => {
-    if (!isCameraReady || isCapturing) return
-    setReadyDeviceId(null)
-    void Haptics.selectionAsync()
-    setIsTorchOn(false)
-    setZoom(1.0)
-    setCameraPosition(position => position === 'back' ? 'front' : 'back')
-  }
-
-  // ─── Save Flow ──────────────────────────────────────────────────────────────
-
-  const handleSaveToHistory = useCallback(async () => {
-    if (!isCurrentOwner()) return
-    if (isSavingRef.current || !result || !capturedTempUri.current) {
-      if (!result || !capturedTempUri.current) {
-        Alert.alert('Unable to save scan', 'Please retake the photo and try again.')
-      }
-      return
-    }
-
-    try {
-      isSavingRef.current = true
-      setIsSaving(true)
-      await saveScanResult(db, capturedTempUri.current, result, {
-        ownerId: activeOwnerId,
-        isCurrent: isCurrentOwner,
-        bodySite: bodySite || null,
-        symptomNotes: symptomNotes || null,
-      })
-      await removeTemporaryScanFile(capturedTempUri.current)
-      capturedTempUri.current = null
-      if (!isCurrentOwner() || !mounted.current) return
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      router.push('/(tabs)/history')
-    } catch {
-      if (isCurrentOwner() && mounted.current) Alert.alert('Unable to save scan', 'Your scan was not saved. Please try again.')
-    } finally {
-      isSavingRef.current = false
-      if (mounted.current) setIsSaving(false)
-      if (!isCurrentOwner() || !mounted.current) await removeTemporaryScanFile(capturedTempUri.current)
-    }
-  }, [db, result, router, activeOwnerId, bodySite, symptomNotes, isCurrentOwner])
-
-  const resetAssessment = () => {
-    if (isSavingRef.current) return
-    void removeTemporaryScanFile(capturedTempUri.current)
-    capturedTempUri.current = null
-    setResult(null)
-    setError(null)
-  }
-
-  // ─── Render ─────────────────────────────────────────────────────────────────
 
   if (result?.success && result.riskAssessment && result.modelOutput) {
     return (
@@ -247,8 +64,6 @@ function ScanScreen() {
       </View>
     )
   }
-
-  const isCameraAvailable = hasPermission && !!device
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -289,17 +104,7 @@ function ScanScreen() {
           )}
         </View>
 
-        <ScanViewfinder
-          isCameraAvailable={isCameraAvailable}
-          canUseTorch={isCameraReady && !isCapturing && !!device?.hasTorch}
-          isTorchOn={isTorchOn}
-          onToggleTorch={handleToggleTorch}
-          canSwitchCamera={isCameraReady && !isCapturing && !!backDevice && !!frontDevice}
-          onSwitchCamera={handleSwitchCamera}
-          zoom={zoom}
-          canZoom={isCameraReady && !isCapturing && !!device && device.maxZoom >= 2}
-          onZoomChange={handleZoomChange}
-        >
+        <ScanViewfinder {...viewfinder}>
           {hasPermission && device ? (
             <Camera
               key={device.id}
@@ -315,11 +120,11 @@ function ScanScreen() {
                 active: isCameraActive,
                 deviceId: device.id,
                 readyDeviceId,
-                zoom,
+                zoom: viewfinder.zoom,
                 minZoom: device.minZoom,
                 maxZoom: device.maxZoom,
                 hasTorch: device.hasTorch,
-                torchOn: isTorchOn,
+                torchOn: viewfinder.isTorchOn,
               })}
               // TextureView allows the preview to scroll and clip to the rounded card on Android.
               implementationMode="compatible"
