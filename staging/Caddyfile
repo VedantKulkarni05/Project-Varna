@@ -1,8 +1,0 @@
-{
-  default_sni {$VARNA_HOST}
-}
-
-https://{$VARNA_HOST}:8443 {
-  tls internal
-  reverse_proxy api:3000
-}

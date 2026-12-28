@@ -99,8 +99,6 @@ assets/architecture/
 android/
 ios/
 
-# Keep only the Expo config plugin for staging development builds
+# Backend deployment files
 /server/
 /render.yaml
-/staging/*
-!/staging/withLocalTrust.js

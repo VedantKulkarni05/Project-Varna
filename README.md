@@ -52,7 +52,6 @@ assets/
 ├── images/               App graphics and splash artwork
 └── logo/                 Branding assets
 server/                   Express API, Clerk verification and MongoDB persistence
-staging/                  Local synthetic sync infrastructure
 __tests__/                Auth, storage, notifications, and other regression tests
 docs/
 ├── architecture/         App design, data storage, and notifications
@@ -87,7 +86,7 @@ eas build --platform android --profile preview --non-interactive --freeze-creden
 
 ### Source handoff
 
-Keep the mobile app, `server/`, `staging/`, tests and documentation together on the main development branch. The staging folder reproduces the local synthetic test setup. Render deploys the separate backend-only `varna-render` branch. See [repository and build contents](docs/contributing.md#repository-and-build-contents) for what to share.
+Keep the mobile app, `server/`, tests and documentation together on the main development branch. Render deploys the separate backend-only `varna-render` branch. See [repository and build contents](docs/contributing.md#repository-and-build-contents) for what to share.
 
 ## Setup for local development
 

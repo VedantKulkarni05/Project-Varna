@@ -87,7 +87,7 @@ This was a source and build-artifact review. The fresh dependency audit reproduc
 
 ## Stage II Android Preview · December 24, 2026
 
-The [staging runbook](architecture/cloud-sync.md) covers the isolated Android development build, Clerk test sessions, synthetic fixtures, local HTTPS stack, and snapshot drill. Production keeps real assessments local. The [hosted preview](preview-sync.md) has a separate synthetic demo package and a gated real-result mode. The regular Preview service is live on Render Singapore with Atlas connected. Health and unauthenticated access checks passed. The owner reported successful uploads, cross-device downloads, offline sync, single deletion, erasure on disable, account wipe and account isolation. Privacy review remains open.
+Local Staging has been retired. Production keeps real assessments local. The [hosted preview](preview-sync.md) has a separate synthetic demo package and a gated real-result mode. The regular Preview service is live on Render Singapore with Atlas connected. Health and unauthenticated access checks passed. The owner reported successful uploads, cross-device downloads, offline sync, single deletion, erasure on disable, account wipe and account isolation. Privacy review remains open.
 
 The [Stage II review](stage-ii-review.md) records the latest 187 mobile and 5 server test passes, dependency audit, Android export, stale code and remaining release decisions.
 
@@ -103,7 +103,7 @@ A local Android prebuild verified the staging app ID and the debug certificate c
 - SQLite schema v4 stores scan/reminder records and pending privacy cleanup; photos are app-private files referenced by relative paths. Clerk authenticates accounts; SecureStore holds the local session mirror.
 - Guest ownership uses `''`; signed-in ownership uses the Clerk user ID. The user can choose to move guest records into the signed-in owner after authenticating.
 - `app/_layout.tsx` requires `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` before routes mount. Guest operation without a configured key is unavailable.
-- Local staging accepts only synthetic results. Screening and photos remain on-device. Regular Preview supports opt-in result sync through Clerk-authenticated Express and Atlas.
+- The hosted Demo accepts only synthetic results. Screening and photos remain on-device. Regular Preview supports opt-in result sync through Clerk-authenticated Express and Atlas.
 
 ## Run 3 restoration and future research
 

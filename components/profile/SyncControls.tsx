@@ -1,6 +1,6 @@
 import { Alert, Pressable, Text, View } from 'react-native'
 import { useSession } from '@/src/context/SessionContext'
-import { preview } from '@/src/sync/staging'
+import { preview } from '@/src/sync/syncMode'
 import { useSync } from '@/src/sync/SyncProvider'
 
 const labels = {

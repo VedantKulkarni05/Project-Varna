@@ -5,7 +5,7 @@ import { AppState } from 'react-native'
 import { useSession } from '../context/SessionContext'
 import { account, check, deleteData, toggle, type Account, type Local } from './local'
 import { synchronize } from './engine'
-import { saveFixture, preview, syncUrl } from './staging'
+import { saveFixture, preview, syncUrl } from './syncMode'
 
 interface SyncValue {
   state: Account['state']

@@ -86,6 +86,6 @@ To prevent memory exhaustion and UI stutter when processing high-resolution came
 
 `deleteOwnerScans(db, ownerId, scanId?)` removes only matching database rows and queues corresponding photos and alarms in SQLite. An unsuccessful owner check queues nothing. Failed native deletion remains in the queue; the app retries jobs on launch, foreground, or at the user's request. Bulk deletion includes any prior soft-deleted records for the owner and removes their staged exports.
 
-## 5. SQLite v4 and synthetic staging
+## 5. SQLite v4 and hosted Demo
 
-The v4 migration adds per-owner sync state, a durable operation queue and a seed eligibility flag. Existing rows default to ineligible and the legacy singleton setting grants no account consent. Regular Preview and [synthetic staging](cloud-sync.md) queue eligible saves in the insert transaction. A restored result has empty path strings and uses the shared placeholder. Local and remote deletions use the same transaction helper for row removal and retryable file and alarm cleanup. Applying incoming commands advances the owner cursor or wipe version atomically with deletion.
+The v4 migration adds per-owner sync state, a durable operation queue and a seed eligibility flag. Existing rows default to ineligible and the legacy singleton setting grants no account consent. Regular Preview and [hosted Demo](cloud-sync.md) queue eligible saves in the insert transaction. A restored result has empty path strings and uses the shared placeholder. Local and remote deletions use the same transaction helper for row removal and retryable file and alarm cleanup. Applying incoming commands advances the owner cursor or wipe version atomically with deletion.

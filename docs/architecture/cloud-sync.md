@@ -1,6 +1,6 @@
 # Stage II cloud sync
 
-**Status, December 24, 2026.** Local staging is implemented for synthetic results. The [hosted preview](../preview-sync.md) uses regular Preview mode. Production keeps all scan data local. The owner reported all seven sync flows working. See the [release review](../stage-ii-review.md). See the [roadmap](../roadmap.md) and [current storage architecture](storage.md).
+**Status.** Use the separate hosted Demo for synthetic results. The [hosted preview](../preview-sync.md) uses regular Preview mode. Production keeps all scan data local. The owner reported all seven sync flows working. See the [release review](../stage-ii-review.md). See the [roadmap](../roadmap.md) and [current storage architecture](storage.md).
 
 ## Product behavior
 
@@ -27,89 +27,7 @@ When the server accepts a disable request, block cloud reads and writes for that
 
 Disclose live erasure and backup expiry separately. Use a **seven-day maximum backup retention** as the planned launch default and verify that the chosen configuration enforces it. Keep a minimal record of account revocations outside the database restore boundary. Apply those revocations before a restored database can serve requests so erased results cannot return. [MongoDB Atlas backup policies](https://www.mongodb.com/docs/atlas/backup/cloud-backup/configure-backup-policy/)
 
-## Staging runbook
-
-Staging is a separate copy of Varna for testing with made-up scans. Expo builds the Android app. Your computer runs both the test API and Metro, which delivers the JavaScript to the phones.
-
-### Start the local server
-
-Use Node 24+, Docker Compose, a dedicated Clerk development instance, and two phones on the same Wi-Fi as the computer. Use the same test account on both phones for sync checks. Use a second account to verify isolation. Run `ip -4 addr` on Linux and choose the active Wi-Fi interface's address. Both devices need to reach TCP ports 8443 and 8081.
-
-In a Bash terminal at the repository root, replace the example IP and public key. Enter the Clerk test secret at the hidden prompt. Keep this secret in the server terminal.
-
-```bash
-export VARNA_HOST=192.168.1.20
-export VARNA_CLERK_PUBLISHABLE_KEY=pk_test_REPLACE_ME
-read -rsp "Clerk staging secret key " VARNA_CLERK_SECRET_KEY
-export VARNA_CLERK_SECRET_KEY
-docker compose --env-file /dev/null -f staging/compose.yaml up -d --build
-docker compose --env-file /dev/null -f staging/compose.yaml cp https:/data/caddy/pki/authorities/local/root.crt staging/root.pem
-```
-
-Check that the server responds with HTTP 401 to a request without a session. This confirms the TLS certificate and the authentication requirement.
-
-```sh
-curl -i --cacert staging/root.pem "https://$VARNA_HOST:8443/v1/sync/control?after=0"
-```
-
-### Build and test through Expo EAS
-
-The `staging` profile extends the Android development profile with a separate application ID. The regular `development` profile runs the mobile app with local-only storage. In the linked Expo project's **Environment variables** settings, add these values to **development**. [Expo environment variables](https://docs.expo.dev/eas/environment-variables/) · [Build variants](https://docs.expo.dev/build-reference/variants/)
-
-| Variable | Type | Value |
-| --- | --- | --- |
-| `VARNA_HOST` | Plain text | The computer's Wi-Fi IPv4 address without a port |
-| `VARNA_CLERK_PUBLISHABLE_KEY` | Plain text | The test publishable key used above |
-| `VARNA_CA_FILE` | File | Upload the public certificate at `staging/root.pem` |
-
-Open a fresh terminal at the project root. Use the same host and public key. The EAS profile sets the staging flag during the build. Metro needs that flag locally as well.
-
-```sh
-export EXPO_NO_DOTENV=1
-export VARNA_HOST=192.168.1.20
-export VARNA_CLERK_PUBLISHABLE_KEY=pk_test_REPLACE_ME
-npm ci
-npx eas-cli@latest login
-npx eas-cli@latest build --platform android --profile staging
-```
-
-Install the APK from the completed build link on both phones. Start Metro from that second terminal and open its QR code in **Varna Staging** on each phone. Leave Metro and Docker running. [Expo development builds](https://docs.expo.dev/develop/development-builds/use-development-builds/)
-
-```sh
-VARNA_STAGING=1 npx expo start --dev-client --lan
-```
-
-1. Sign in on both devices. On phone A, open **Profile → Privacy & Security**. Use **Save synthetic scan** 12 times, then **Enable sync**. On phone B tap **Sync now**. A fresh account should show the newest 10 results on B with image placeholders.
-2. Save another synthetic scan on A. Tap **Sync now** on B and check for 11 results. Delete that result on B and confirm that A removes the matching scan on refresh.
-3. With the app already loaded on B, disconnect it and save another fixture. Turn sync off on A, reconnect B and verify local history survives while cloud results are erased.
-4. On the disposable account only, repeat the offline save and choose **Delete All My Data** on A. Reconnect B. Verify the other phone clears this account's history, including the offline fixture, and leaves sync off.
-
-If the staging controls are missing, check the installed app name and Metro flag. If sync fails, verify the IP address, firewall, Docker services, and that both ends use the same Clerk test instance. If Caddy generates a new root certificate, replace the EAS file and rebuild the APK.
-
-### Local Android build alternative
-
-In a separate mobile shell set the same host and test publishable key. Use a fresh native project directory for staging. Expo prebuild generates the staging package and puts the Caddy public CA in debug resources. Rebuild after changing the CA. Run the Android command for each device and use the same Metro server.
-
-```sh
-export EXPO_NO_DOTENV=1 VARNA_STAGING=1
-npm ci
-npx expo prebuild --platform android
-npx expo run:android --device
-```
-
-The staging package is `com.vedantkulkarni.projectvarna.staging`. The native ID, development mode and staging flag must all match. Create synthetic scans in **Profile → Privacy & Security → Save synthetic scan**. The app uses the bundled icon as a local photo. Camera and gallery assessments stay local. Tap **Sync now** for deterministic checks. The worker also runs on launch, reconnect, foreground, and every 30 seconds in the foreground. A device that has signed out applies pending commands when the same owner returns.
-
-### Protocol and restore
-
-The Express service under `/v1/sync` uses a Clerk session bearer token and a matching `X-Varna-Session` header. `GET /control` supplies the account state, generation, wipe version and paged deletion IDs. `GET /results` reads a generation with a sequence cursor. `POST /enable` submits consent and the frozen seed. `POST /results`, `/delete-scan`, `/disable` and `/wipe` use operation IDs for retries. The shared [contract](../../src/sync/contract.ts) validates synthetic output at both ends.
-
-MongoDB keeps revocations, operation receipts, erasure status and deletion markers in `varna_control`. Only `varna_results` is included in application snapshots. Restore merges rows whose generation remains active and whose ID has no deletion marker. The snapshots share the staging MongoDB instance and serve as a restore drill. They expire for restore at six days with a TTL index for physical cleanup. Verify actual physical retention against the seven-day ceiling before any real-data rollout.
-
-```sh
-docker compose --env-file /dev/null -f staging/compose.yaml exec api npm run snapshot -- save drill
-# Delete records or turn off sync, then wait for erasure to complete.
-docker compose --env-file /dev/null -f staging/compose.yaml exec api npm run snapshot -- restore drill
-```
+## Integration tests
 
 Run the integration suite with a disposable replica set. The default test URL is `mongodb://127.0.0.1:27184/?directConnection=true&replicaSet=rs0`. Override it with `TEST_MONGO_URI` for another isolated test replica set. Tests generate signed synthetic sessions locally, use two independent SQLite databases and drop only their random test databases.
 
@@ -121,6 +39,6 @@ npm --prefix server test
 
 ## Acceptance
 
-1. **Backend first.** Use synthetic data in staging to verify ownership checks, the field allowlist, duplicate retries, concurrent requests, and account erasure. Keep result data and tokens out of logs. Monitor failed syncs and unfinished deletion jobs.
+1. **Backend first.** Use synthetic data in isolated tests to verify ownership checks, the field allowlist, duplicate retries, concurrent requests, and account erasure. Keep result data and tokens out of logs. Monitor failed syncs and unfinished deletion jobs.
 2. **Mobile integration behind a release flag.** Test accounts with 0, fewer than 10, and more than 10 local results. Check that later saves sync, restored results work without photos, and sign-out and account switching isolate local queues and records.
 3. **Two-device verification.** Turn sync off while one device is offline and another has writes queued. Verify live erasure, rejection of stale uploads, and preservation of local records. Re-enable and verify the fresh 10-result limit. Run a backup-restore drill to confirm erased results stay erased.

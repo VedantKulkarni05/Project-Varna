@@ -1,6 +1,6 @@
 import type { SkinAssessmentResult } from '../ml/types.ts'
 import type { SQLiteDatabase } from 'expo-sqlite'
-import { preview } from '../sync/staging'
+import { preview } from '../sync/syncMode'
 import { insertSyncScan } from '../sync/local'
 import { createScan } from './repositories/scanRepository'
 import { deleteScanPhotos, processAndSaveScan } from './photos/photoStorage'

@@ -9,14 +9,12 @@ import { fixtureModel, fixtureResult } from './contract'
 import { insertSyncScan, type Local } from './local'
 
 const extra = Constants.expoConfig?.extra
-export const staging = __DEV__ && applicationId === 'com.vedantkulkarni.projectvarna.staging' &&
-  extra?.syncStaging === true
 export const demo = !__DEV__ && applicationId === 'com.vedantkulkarni.projectvarna.demo' && extra?.syncMode === 'demo'
 export const preview = !__DEV__ && applicationId === 'com.vedantkulkarni.projectvarna' && extra?.syncMode === 'preview'
-export const syncUrl = staging || demo || preview ? String(extra?.syncUrl) : ''
+export const syncUrl = demo || preview ? String(extra?.syncUrl) : ''
 
 export async function saveFixture(local: Local) {
-  if (!staging && !demo) throw new Error('Synthetic mode required')
+  if (!demo) throw new Error('Synthetic mode required')
   const image = await Asset.fromModule(require('../../assets/images/favicon.png')).downloadAsync()
   if (!image.localUri) throw new Error('Missing fixture asset')
   const id = generateSecureUuid()

@@ -56,7 +56,7 @@ Guest records use an empty owner ID and account records use the Clerk user ID. R
 
 Photos are stored as files with relative paths in SQLite. Saving coordinates file creation and record creation, with rollback on failure. Profile uses `exportUserData`, `deleteOwnerScans` and the sync provider for account-wide removal. Deletion cancels the owner's reminders and removes only that owner's records and photo folders. See [storage](storage.md) and [notifications](notifications.md).
 
-The [Stage II staging service](cloud-sync.md) accepts only synthetic fixture results. Regular [Android Preview](../preview-sync.md) offers opt-in result sync. Production keeps results local. JSON exports and shared text reports require explicit user actions.
+The [hosted Demo service](cloud-sync.md) accepts only synthetic fixture results. Regular [Android Preview](../preview-sync.md) offers opt-in result sync. Production keeps results local. JSON exports and shared text reports require explicit user actions.
 
 ## Verification boundaries
 
