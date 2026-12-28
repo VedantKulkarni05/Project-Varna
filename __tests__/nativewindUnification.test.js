@@ -226,7 +226,7 @@ describe('NativeWind Style Unification & Migration Audit', () => {
     const screens = [
       'app/(tabs)/index.tsx',
       'app/(tabs)/history.tsx',
-      'app/(tabs)/learn.tsx',
+      'src/features/learn/screens/LearnScreen.tsx',
       'app/(tabs)/profile.tsx',
       'app/(tabs)/scan/index.tsx',
       'components/scan/UrgentResult.tsx',
