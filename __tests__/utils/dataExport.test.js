@@ -11,7 +11,7 @@ const {
   formatExportLocationLabel,
   isPickerCancelledError,
   isProtectedAndroidFolderError,
-} = require('../src/utils/dataExport.ts');
+} = require('../../src/utils/dataExport.ts');
 
 describe('Data Export Helpers', () => {
   test('buildExportFileName appends .json extension deterministically', () => {

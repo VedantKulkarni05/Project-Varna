@@ -2,9 +2,9 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const makeConfig = require('../app.config.js');
-const { expo: config } = require('../app.json');
-const { build } = require('../eas.json');
+const makeConfig = require('../../app.config.js');
+const { expo: config } = require('../../app.json');
+const { build } = require('../../eas.json');
 
 test('development and production use the regular app without local trust settings', () => {
   const before = process.env;

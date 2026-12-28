@@ -4,7 +4,7 @@ require('ts-node/register/transpile-only');
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { getActiveAccount, selectLocalSession, getStartupRoute } = require('../src/auth/sessionPolicy.ts');
+const { getActiveAccount, selectLocalSession, getStartupRoute } = require('../../src/auth/sessionPolicy.ts');
 
 const ownerA = { role: 'signed_in', userId: 'user_a' };
 const ownerB = { role: 'signed_in', userId: 'user_b' };

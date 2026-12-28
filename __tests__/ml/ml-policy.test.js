@@ -9,9 +9,9 @@ const {
   validateFocalContrast,
   validateSkinCoverageWithAgreement,
   validateStructuralMetrics,
-} = require('../src/ml/gatekeeperPolicy.ts');
-const { assessRiskAtThreshold } = require('../src/ml/riskLogic.ts');
-const { clinical_threshold: mobileThreshold } = require('../assets/models/model_manifest.json');
+} = require('../../src/ml/gatekeeperPolicy.ts');
+const { assessRiskAtThreshold } = require('../../src/ml/riskLogic.ts');
+const { clinical_threshold: mobileThreshold } = require('../../assets/models/model_manifest.json');
 
 test('mobile manifest keeps the inclusive 0.575 boundary independent of training fixtures', () => {
   assert.equal(mobileThreshold, 0.575);

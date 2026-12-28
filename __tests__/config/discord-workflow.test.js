@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const WORKFLOW_PATH = path.join(__dirname, '..', '.github', 'workflows', 'discord.yml');
+const WORKFLOW_PATH = path.join(__dirname, '..', '..', '.github', 'workflows', 'discord.yml');
 const workflowText = fs.readFileSync(WORKFLOW_PATH, 'utf8');
 
 /**

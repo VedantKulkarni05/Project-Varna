@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const {
   finalizePasswordAttempt, needsSignInEmailCode, pendingSignInMessage, requireClerkSuccess,
   beginPasswordReset, verifyPasswordResetCode, completePasswordReset,
-} = require('../src/auth/passwordFlow.ts');
+} = require('../../src/auth/passwordFlow.ts');
 
 test('completed password attempts finalize their Clerk session', async () => {
   let finalized = 0;

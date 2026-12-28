@@ -4,7 +4,7 @@ require('ts-node/register/transpile-only');
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { generateSecureUuid, generateReminderId } = require('../src/utils/uuid.ts');
+const { generateSecureUuid, generateReminderId } = require('../../src/utils/uuid.ts');
 
 describe('Cryptographic UUID & Reminder ID Generator', () => {
   test('generates valid RFC 4122 v4 UUID format', () => {

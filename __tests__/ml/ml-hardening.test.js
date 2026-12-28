@@ -8,8 +8,8 @@ const { readFileSync, readdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
-const manifest = require('../assets/models/model_manifest.json');
-const fixtureManifest = require('./fixtures/ml/manifest.json');
+const manifest = require('../../assets/models/model_manifest.json');
+const fixtureManifest = require('../fixtures/ml/manifest.json');
 const {
   createNormalizedTensor,
   IMAGENET_MEAN,
@@ -17,11 +17,11 @@ const {
   MODEL_INPUT_LAYOUT,
   MODEL_INPUT_SIZE,
   normalizePixel,
-} = require('../src/ml/preprocessingPolicy.ts');
-const { validateModelOutput } = require('../src/ml/modelContract.ts');
+} = require('../../src/ml/preprocessingPolicy.ts');
+const { validateModelOutput } = require('../../src/ml/modelContract.ts');
 
-const modelPath = join(__dirname, '..', 'assets', 'models', manifest.model_file);
-const fixtureDirectory = join(__dirname, 'fixtures', 'ml');
+const modelPath = join(__dirname, '..', '..', 'assets', 'models', manifest.model_file);
+const fixtureDirectory = join(__dirname, '..', 'fixtures', 'ml');
 
 describe('Phase 1 model contract', () => {
   test('matches the checked-in model artifact hash and output contract', () => {

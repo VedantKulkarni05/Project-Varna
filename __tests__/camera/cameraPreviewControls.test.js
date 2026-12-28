@@ -1,7 +1,7 @@
 require('ts-node/register/transpile-only');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { getPreviewControls } = require('../src/camera/previewControls.ts');
+const { getPreviewControls } = require('../../src/camera/previewControls.ts');
 
 const camera = { active: true, deviceId: 'back', readyDeviceId: null, zoom: 1, minZoom: 1, maxZoom: 4, hasTorch: true, torchOn: false };
 

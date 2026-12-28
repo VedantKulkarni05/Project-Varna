@@ -8,10 +8,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const tailwindConfig = require('../tailwind.config.js');
-const { COLORS, FONTS } = require('../src/theme/theme.ts');
+const tailwindConfig = require('../../tailwind.config.js');
+const { COLORS, FONTS } = require('../../src/theme/theme.ts');
 
-const ROOT_DIR = path.resolve(__dirname, '..');
+const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const APP_DIR = path.join(ROOT_DIR, 'app');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
 

@@ -9,7 +9,7 @@ const {
   formatClinicalSummary,
   formatEvolutionSummary,
   formatAssessmentResult,
-} = require('../src/utils/reportFormatter.ts');
+} = require('../../src/utils/reportFormatter.ts');
 
 const sampleScan = {
   id: 'scan-1234',
